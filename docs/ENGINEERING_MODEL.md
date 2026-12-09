@@ -1,0 +1,273 @@
+# LoopLab 2.0 — Engineering model reference
+
+© 2026 Nour Mustafa. All rights reserved.
+
+This document says what the simulator computes, how, and which conclusions it can support. LoopLab is a
+**training simulator for process control**. It reproduces the qualitative and semi-quantitative behaviour that
+matters for learning control: gains, time constants, dead zones, saturation, interaction and failure modes.
+It is **not** a design or rating tool. Do not size equipment, set relief valves or verify safety systems with it.
+
+Source files are named in brackets.
+
+---
+
+## 1. Time integration  (`core/simulation.js`, `ui/sim.js`)
+
+- Explicit Euler with a fixed step of **0.1 s**. Each step runs these stages in order:
+  1. faults
+  2. signal blocks, in topological order, using the previous step's process values
+  3. final elements
+  4. hydraulics
+  5. stream properties
+  6. vessel holdups
+- **Real-time pacing.** A wall-clock accumulator, driven by a timer rather than screen frames, decides how many 0.1 s steps to run.
+  - Process time keeps the chosen speed (1×, 5×, 20×) when the window is hidden or minimised.
+  - Each call spends at most 40 ms stepping.
+  - If a very large sheet cannot keep up, the backlog is capped at 30 s and the status bar shows "behind".
+- **Determinism.** Each step is a fixed 0.1 s and random numbers come from a seeded generator, so the same sheet, seed and operator actions reproduce the same run step for step. Exam grading depends on this.
+
+## 2. Hydraulics  (`physics/flow-solver.js`, `physics/valves.js`, `physics/pumps.js`)
+
+### Network structure
+
+- A sheet is compiled into **segments**. A segment runs from one node (feed, tank, drum, mixer, tee) through inline equipment (pipes, valves, pumps, strainers, heaters, exchangers) to the next node.
+- Every segment has a driving pressure D = P_start + H_pumps − P_end.
+
+### Pressures at the ends of a segment
+
+- **Feeds:**
+  - pressure feeds are at their set pressure
+  - fixed-flow feeds are a nominal 40 bar(a) source with a flow cap
+- **Tanks:**
+  - outlets see the hydrostatic head, 0.0981 bar per metre of water; the second outlet sits at 80 % depth
+  - inlets are atmospheric
+- **Drums and junctions:** the node pressure.
+- **Products:** their back-pressure.
+
+### Flow law: a per-project choice (Simulation › Model options)
+
+The choice is stored in the project file.
+
+**Linear (`hyd: "lin"`)**
+- F = G·ΔP for every restriction in series.
+- This is LoopLab 1.0's law.
+- Every built-in example, lesson, troubleshooting scenario and exam uses it, as does any project saved without the option. Their behaviour is therefore exactly as before; the v1 regression test checks this.
+
+**Square-root (`hyd: "sqrt"`)**
+- The default for new projects.
+- Valves and relief devices follow the turbulent orifice law.
+  - **Liquid:** ΔP = (F / (G·f(x)))², so F = G·f(x)·√ΔP. G is the flow at 1 bar across the fully open valve.
+  - **Gas** (a segment touching a gas drum or containing a compressor): ΔP = (F / (G·f(x)))² / P̄, where P̄ is the mean absolute pressure. Flow therefore grows with √(ΔP·P̄).
+  - **Choked flow:** the usable ΔP is limited to 0.5·P_upstream, a simple critical-pressure-ratio limit.
+- Pipes and strainers stay linear (laminar-like losses).
+- Pumps keep their curves.
+- The segment flow solves a·F² + b·F = D exactly, using a cancellation-free root.
+
+### Valve trims (f(x))
+
+- Linear: x.
+- Equal percentage: 50^(x−1), and 0 when shut.
+
+### Pumps
+
+- **Centrifugal:**
+  - H(F) = H0·s²·(1 − F/(Fr·s)), the affinity laws in speed fraction s
+  - degraded by impeller faults
+- **Positive displacement:** a stiff 60 bar source with a flow cap Fpd·s.
+- Both stop when tripped, switched off, or at speed ≤ 1 %. "Dry run" is flagged when the suction tank is empty.
+
+### Junction pressures
+
+- Found by bisection on each junction's mass balance, with Gauss–Seidel sweeps over all junctions.
+- Flow is conserved at every junction to the solver tolerance; a test checks this.
+- The search is bounded to 0.01–45 bar(a).
+
+### Relief devices
+
+| Device | Behaviour |
+|---|---|
+| PSV | pops at set; reseats below 93 % of set (blowdown) |
+| Rupture disk | latches open |
+| Back-pressure regulator | modulates over 3 % of set |
+| Pressure-reducing regulator | closes over a 10 % band below its outlet set point |
+
+### Not modelled
+
+- Reverse flow: flow is ≥ 0 in every segment, so each one behaves as if it had a check valve.
+- Pipe inertia, water hammer and transport delay in pipes.
+- Cavitation, NPSH, and flashing in valves.
+- Real gas-flow equations (expansion factor, k-ratio).
+
+## 3. Vessels  (`physics/vessels.js`)
+
+### Tanks
+
+- Open, liquid, perfectly mixed.
+- **Holdup:** dV/dt = F_in − F_out.
+- **Mixing:** temperature, composition, pH and heat capacity are mixed.
+- **Overflow:** spills at the vessel volume and raises an alarm.
+- **Boiling:** at 100 °C. Excess sensible heat evaporates water with a latent heat of 2257 kJ/kg; the pressure stays atmospheric.
+
+### Gas drums
+
+- A linear capacitance: dP/dt = (F_in − F_out)/C. This is not an ideal-gas law.
+- A drum ruptures above 1.5 × MAWP.
+
+### Mixing volume
+
+- The volume used for mixing is floored at 20 L (tanks) or 5 L (drums), for numerical stability when nearly empty.
+
+## 4. Heat  (`physics/heat-transfer.js`, `physics/vessels.js`)
+
+### Heat capacity
+
+- Feeds set cp, either from their chemical or entered directly.
+- Since 2.0, cp is carried through vessels, junctions and exchangers.
+  - When streams of different cp mix, temperature is mixed by heat capacity, i.e. a real energy balance, and the vessel's cp is mixed by volume.
+  - Density is taken as 1 kg/L throughout.
+- Sheets whose streams all have the same cp (all v1 examples) give exactly the v1 result.
+
+### Heat-exchange equipment
+
+| Equipment | Model |
+|---|---|
+| Heater | ΔT = Q/(cp·F); capped at 400 °C; no lag |
+| Furnace | same law; capped at 600 °C; 40 s coil lag |
+| Exchanger | counter-current ε-NTU using each side's own cp; 15 s lag on each outlet |
+| Cooler | T → T − (T − T_cw)·eff·duty |
+| Tank heater | dT/dt = Q/(cp·V) |
+
+### Not modelled
+
+- Heat losses to ambient.
+- Phase change other than tank boiling.
+- Temperature-dependent properties.
+- Fouling, except the exchanger "UA" fault.
+
+## 5. Composition and pH  (`core/constants.js`, `core/models.js`, `core/chemicals.js`)
+
+- Composition x is a single tracer (0–100 %) that mixes linearly by volume.
+- pH model, chosen per project (Simulation › Model options):
+
+**Teaching curve (`pH: "smooth"`)**
+- The default; used by every built-in example.
+- Streams mix c = 0.5·sinh((pH−7)/2) linearly.
+- This gives a gentle S-shaped titration curve, so pH loops are easy to tune.
+- It is not quantitatively real.
+
+**Strong acid / strong base (`pH: "strong"`)**
+- Streams mix the excess base E = [OH⁻] − [H⁺] (mol/L, Kw = 1e-14, 25 °C) linearly by volume.
+- pH = −log10[H⁺] with [H⁺] = (−E + √(E² + 4Kw))/2.
+- This is exact for fully dissociated acids and bases with no buffering, so it reproduces the real, very steep curve near pH 7. Mixing 1 % excess of 0.1 M acid into 0.1 M base gives pH ≈ 3.3; the teaching curve stays near 7.
+- **Limitation:** weak acids and bases (acetic acid, ammonia, carbonate, phosphate) are treated as strong ones with the same pH. Real buffered solutions need much more reagent to move pH than the model predicts.
+
+**Chemical feeds**
+- They set pH, cp and temperature only.
+- Not modelled:
+  - density
+  - viscosity
+  - concentration changes beyond the pH model
+  - heat of neutralisation or dilution
+  - reactions
+  - gas release
+- Hazard notes are reference text only.
+
+## 6. Instruments  (`instruments/transmitters.js`, `core/faults.js`)
+
+### Transmitter output
+
+- A transmitter measures the true value at its target (a vessel, junction or pipe).
+- Instrument faults then turn the true value into the **measured** value:
+  - frozen
+  - drift
+  - noise
+  - signal loss
+  - out of range
+  - calibration error
+  - wrong range
+- The output is % of span, like a 4–20 mA signal.
+
+### Alarms
+
+- HH/H/L/LL limits.
+- 2 s on-delay; 1 % of span deadband on clear.
+
+### What uses the measured value
+
+- Every controller, trip and alarm uses the **measured** value, never the true one. A failed transmitter can therefore defeat a control loop or a trip, as it can in a plant.
+- Instructors and exam objectives can see the true value.
+
+### Not modelled
+
+- Transmitter dynamics beyond the fault models.
+- Analyser sample delay.
+- Signal quantisation.
+
+## 7. Control blocks  (`control/pid.js`, `control/signal-blocks.js`)
+
+### PID
+
+- Positional form, working in % of span.
+- **Action:** reverse or direct.
+- **Anti-windup:** back-calculation; when OP saturates, I is reset so OP sits exactly at the limit.
+- **Derivative:** on PV, through a first-order filter with T_f = T_d/10 (added in 2.0; no v1 example uses derivative).
+- **Modes:**
+  - MAN, with bumpless transfer: I tracks and SP tracks PV
+  - AUTO
+  - CAS, with SP from the primary
+  - IMAN: the primary follows the secondary while the secondary is not in CAS, or while the final element is tripped
+- **Bad PV:** the controller sheds to MAN.
+
+### Other blocks
+
+| Block | Behaviour |
+|---|---|
+| Ratio | output = input × ratio, in % of span |
+| Sum / difference | in % of span |
+| Selectors | high or low select |
+| Gain / bias | output = k × input + b |
+| Lead–lag | first-order lead–lag, for dynamic feedforward |
+| Split range | input below 50 % opens output A, above 50 % opens output B |
+| HIC | manual loader: a fixed output set by the operator |
+| Trips | 1 s on-delay; optional latch and bypass; act on the measured value |
+| ESD | manual |
+
+- Ratio and sum work in % of span, not engineering units, so a ratio set on spans differs from a mass ratio unless the spans are chosen to match.
+
+### Final elements
+
+| Element | Behaviour |
+|---|---|
+| Control valve | follows its signal |
+| XV | on/off |
+| Check valves and orifices | always open |
+| Trip demand | drives the valve to its fail position (FC/FO) and stops pumps and heaters |
+
+## 8. Safety and abnormal states
+
+Detected and alarmed:
+- overflow
+- boiling
+- drum rupture
+- relief lifting or burst
+- pump trip
+- dry run
+- bad PV
+- out-of-range transmitter
+- trips
+
+NaN/∞ guards keep one bad value from spreading. The engine stops with a visible message instead of failing silently.
+
+## 9. What conclusions are valid
+
+**Supported:**
+- Comparing control strategies on the same sheet (feedback vs. feedforward, cascade, ratio, override).
+- The effect of tuning (Kc, Ti, Td) and of valve characteristics and sizing on loop behaviour.
+- Recognising instrument and equipment failures from trends and alarms.
+- How safety layers interact with control, including a failed transmitter defeating a trip.
+- With the square-root and strong-acid models: realistic valve gain curves and the extreme sensitivity of pH control near neutrality.
+
+**Not supported:**
+- Absolute numbers for a real plant: line sizes, pump selection, relief loads, heat duties, reagent consumption.
+- Anything that depends on reverse flow, transient pressure surges, two-phase flow, reaction kinetics or buffering.
+- Safety-integrity (SIL) verification of any kind.

@@ -1,0 +1,81 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* Pressure–flow network.
+   A segment runs from one node (feed, tank, drum, junction) through inline equipment to the next node.
+   Driving pressure D = Pa + H − Pb (H = pump head).
+   - hyd "lin" (v1): F = min(cap, max(0, G·D)), G = 1/Σ(1/Gi) of pipes and restrictions in series.
+   - hyd "sqrt": restrictions obey ΔP = a·F², pipes and pumps ΔP = b·F, so a·F² + b·F = D and
+       F = 2D / (b + √(b² + 4aD))   (exact for the series chain; reduces to D/b when a = 0, √(D/a) when b = 0).
+     Gas segments: a depends on the mean pressure P̄ (compressible flow) and D is limited to 0.5·Pa (choked).
+   Junction (mixer/tee) pressures are found by bisection so Σin = Σout (warm-started). Bisection only needs
+   F to rise with the pressure difference, which both laws satisfy.
+   Known limitations: no reverse flow (F ≥ 0 everywhere, every segment acts as if it had a check valve);
+   fixed-flow feeds are a nominal 40 bar(a) source with a flow cap; the junction search is bounded at 45 bar(a). */
+import { PATM, GPIPE } from "../core/constants.js";
+import { vchar, reliefOpening, strainerInv } from "./valves.js";
+import { pumpTerms } from "./pumps.js";
+
+/** Pressure at the start of a segment, bar(a). Tank outlets see hydrostatic head (out2 sits at 80 % depth). */
+export function PA(g) {
+ const u = g.a.u;
+ if (u.type === "feed") return u.p.mode === "F" ? 40 : u.p.P + PATM;
+ if (u.type === "tank") return PATM + 0.0981 * u.s.V / (u.p.area * 1000) * (g.a.port === "out2" ? 0.8 : 1);
+ return u.s.P
+}
+/** Pressure at the end of a segment, bar(a). Tanks are open (atmospheric inlet). */
+export function PB(g) { const u = g.b.u; if (u.type === "product") return u.p.P + PATM; if (u.type === "tank") return PATM; return u.s.P }
+
+/** Flow the pressures would drive, before the flow cap. */
+export function rawFlow(g, Pa, Pb) {
+ let D = Pa + g.H - Pb; if (D <= 0 || g.zero) return 0;
+ if (g.hyd !== "sqrt") return g.G * D;
+ let a = g.qa; if (g.qg) { a += g.qg / Math.max(0.05, (Pa + Pb) / 2); D = Math.min(D, 0.5 * Pa + g.H) }
+ const b = g.lin; if (a <= 0) return b > 0 ? D / b : 0;
+ return 2 * D / (b + Math.sqrt(b * b + 4 * a * D))
+}
+export function flowOf(g, Pa, Pb) { return Math.min(g.cap, rawFlow(g, Pa, Pb)) }
+/** Gas service: the segment touches a gas vessel or holds a compressor (used by hyd "sqrt"). */
+const isGas = g => g.a.u.type === "drum" || (g.b && g.b.u.type === "drum") || g.items.some(it => it.el && it.el.type === "comp");
+
+/** Builds the segment coefficients and flow cap from the current equipment state. */
+export function conductances(segs, dt) {
+ for (const g of segs) {
+  const sq = g.hyd === "sqrt", gas = sq && isGas(g);
+  let inv = 0, qa = 0, qg = 0, H = 0, zero = !g.b; g.cap = Infinity;
+  const restrict = G => { if (G <= 1e-6) { zero = true; return } if (!sq) inv += 1 / G; else if (gas) qg += 1 / (G * G); else qa += 1 / (G * G) };
+  for (const it of g.items) {
+   if (it.st) { inv += 1 / GPIPE; continue } const e = it.el;
+   if (e.type === "valve") restrict(e.p.Gmax * vchar(e));
+   else if (e.type === "psv") restrict(e.p.Gmax * reliefOpening(e, PA(g) - PATM, (g.b ? PB(g) : PATM) - PATM));
+   else if (e.type === "pump" || e.type === "comp") { const r = pumpTerms(e, g); if (r.zero) zero = true; else { H += r.H; inv += r.inv; if (r.cap !== undefined) g.cap = Math.min(g.cap ?? Infinity, r.cap) } }
+   else if (e.type === "filter") inv += strainerInv(e, dt);
+   else inv += 1 / GPIPE
+  }
+  const a = g.a.u; if (a.type === "tank" && a.s.V <= 0.5) zero = true;
+  g.zero = zero; g.G = zero ? 0 : 1 / inv; g.lin = inv; g.qa = qa; g.qg = qg; g.gas = gas; g.H = H;
+  g.cap = Math.min(g.cap ?? Infinity, a.type === "feed" && a.p.mode === "F" ? Math.max(0, a.p.F) : Infinity)
+ }
+}
+
+/** Gauss–Seidel sweeps over junctions; each junction pressure by bisection on its mass balance. */
+export function solveJunctions(juncs, io) {
+ for (let sw = 0; sw < 10; sw++) {
+  let mv = 0;
+  for (const j of juncs) {
+   const I = io[j.id].ins, O = io[j.id].outs; if (!I.length && !O.length) continue;
+   const net = P => { let n = 0; for (const g of I) n += flowOf(g, PA(g), P); for (const g of O) n -= g.b ? flowOf(g, P, PB(g)) : 0; return n }; const P0 = j.s.P;
+   let lo = Math.max(0.01, P0 - 0.5), hi = P0 + 0.5; if (!(net(lo) > 0 && net(hi) < 0)) { lo = 0.01; hi = 45; if (net(lo) <= 0) { j.s.P = lo; mv = Math.max(mv, Math.abs(lo - P0)); continue } if (net(hi) >= 0) { j.s.P = hi; mv = Math.max(mv, Math.abs(hi - P0)); continue } }
+   for (let k = 0; k < 40 && hi - lo > 1e-6; k++) { const m = (lo + hi) / 2; if (net(m) > 0) lo = m; else hi = m } j.s.P = (lo + hi) / 2; mv = Math.max(mv, Math.abs(j.s.P - P0))
+  }
+  if (mv < 1e-5) break
+ }
+}
+
+/** Final segment flows. `capped` = the flow limit (fixed-flow feed or PD pump), not the pressures, sets F. */
+export function segmentFlows(segs) {
+ for (const g of segs) {
+  if (!g.b) { g.F = 0; g.capped = false; continue }
+  g.Pa = PA(g); g.Pb = PB(g); const raw = rawFlow(g, g.Pa, g.Pb); g.F = Math.min(g.cap, raw);
+  g.capped = isFinite(g.cap) && !g.zero && raw > g.cap;
+ }
+}

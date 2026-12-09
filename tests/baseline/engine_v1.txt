@@ -1,0 +1,91 @@
+﻿
+== level: TK-101 L=50.0 T=20.0 pH=7.00 x=0.000 | LIC-101 pv=50.0 spP=50.0 op=56.8
+  [Inlet 7.5 L/s] -> TK-101 L=50.1 T=20.0 pH=7.00 x=0.000 | LIC-101 pv=50.1 spP=50.0 op=90.2
+  [Inlet 2.5 L/s] -> TK-101 L=50.0 T=20.0 pH=7.00 x=0.000 | LIC-101 pv=50.0 spP=50.0 op=26.8
+  [SP 70%] -> TK-101 L=69.9 T=20.0 pH=7.00 x=0.000 | LIC-101 pv=69.9 spP=70.0 op=39.2
+  [MAN] -> TK-101 L=50.0 T=20.0 pH=7.00 x=0.000 | LIC-101 pv=50.0 spP=50.0 op=56.8
+  [Ti ÷10] -> TK-101 L=50.0 T=20.0 pH=7.00 x=0.000 | LIC-101 pv=50.0 spP=50.0 op=56.8
+  bump LIC-101: given direct kc 6 ti 140 | test direct kc 7.13 ti 137.3 K -0.621 tau 152.0 th 9 integ false
+
+== fb: TK-100 L=60.0 T=70.0 pH=7.00 x=0.000 | TIC-100 pv=35.0 spP=35.0 op=34.8
+  [Feed 5 °C] -> TK-100 L=60.0 T=69.9 pH=7.00 x=0.000 | TIC-100 pv=35.0 spP=35.0 op=45.3
+  [Feed 7 L/s] -> TK-100 L=83.2 T=69.9 pH=7.00 x=0.000 | TIC-100 pv=34.9 spP=35.0 op=48.8
+  [SP 80 °C] -> TK-100 L=60.0 T=80.0 pH=7.00 x=0.000 | TIC-100 pv=40.0 spP=40.0 op=41.8
+  [SP 60 °C] -> TK-100 L=60.0 T=60.0 pH=7.00 x=0.000 | TIC-100 pv=30.0 spP=30.0 op=27.9
+  [MAN] -> TK-100 L=60.0 T=70.0 pH=7.00 x=0.000 | TIC-100 pv=35.0 spP=35.0 op=34.8
+  bump TIC-100: given reverse kc 5 ti 150 | test reverse kc 6.22 ti 151.3 K 0.709 tau 167.0 th 10 integ false
+
+== ff: V-200 P=4.16
+  [Gas 14 L/s] -> V-200 P=4.17
+  [Gas 7 L/s] -> V-200 P=4.15
+  [Header +1 bar] -> V-200 P=5.16
+  [FF gain 0.8] -> V-200 P=5.20
+
+== fffb: V-300 P=4.14 | PIC-300 pv=41.4 spP=41.4 op=50.3
+  [Gas 14 L/s] -> V-300 P=4.14 | PIC-300 pv=41.4 spP=41.4 op=50.5
+  [Header +1 bar] -> V-300 P=4.14 | PIC-300 pv=41.4 spP=41.4 op=66.4
+  [FF off] -> V-300 P=4.14 | PIC-300 pv=41.4 spP=41.4 op=50.3
+  [FF on] -> V-300 P=4.14 | PIC-300 pv=41.4 spP=41.4 op=50.3
+  [FB off] -> V-300 P=4.14 | PIC-300 pv=41.4 spP=41.4 op=50.3
+  bump PIC-300: given direct kc 1.5 ti 15 | test direct kc 5.46 ti 15.5 K -0.631 tau 15.5 th 1.5 integ false
+
+== ratio: FIC-402 pv=15.0 spP=15.0 op=37.6
+  [A 9 L/s] -> FIC-402 pv=22.5 spP=22.5 op=56.5
+  [A 3 L/s] -> FIC-402 pv=7.5 spP=7.5 op=18.8
+  [Ratio 0.4] -> FIC-402 pv=24.0 spP=24.0 op=60.2
+  [B supply 2 barg] -> FIC-402 pv=15.0 spP=15.0 op=75.4
+  bump FIC-402: given reverse kc 0.3 ti 2 | test reverse kc 0.50 ti 0.5 K 0.398 tau 0.5 th 0.5 integ false
+
+== ratioauto: FIC-402 pv=15.0 spP=15.0 op=37.6 | AIC-403 pv=20.0 spP=20.0 op=25.0
+  [B weaker] -> FIC-402 pv=24.0 spP=24.0 op=60.2 | AIC-403 pv=20.0 spP=20.0 op=40.0
+  [Spec 25%] -> FIC-402 pv=20.0 spP=20.0 op=50.2 | AIC-403 pv=25.0 spP=25.0 op=33.3
+  [A 9 L/s] -> FIC-402 pv=22.5 spP=22.5 op=56.5 | AIC-403 pv=20.0 spP=20.0 op=25.0
+  bump FIC-402: given reverse kc 0.3 ti 2 | test reverse kc 0.50 ti 0.5 K 0.398 tau 0.5 th 0.5 integ false
+  bump AIC-403: given reverse kc 6 ti 12 | test reverse kc 8.75 ti 12.0 K 0.571 tau 15.0 th 0.5 integ false
+
+== cascade: TK-500 L=60.5 T=20.0 pH=6.50 x=0.000 | AIC-501 pv=46.4 spP=46.4 op=35.0 | FIC-502 pv=35.0 spP=35.0 op=35.1
+  [NaOH 1.5 barg] -> TK-500 L=60.5 T=20.0 pH=6.50 x=0.000 | AIC-501 pv=46.4 spP=46.4 op=35.0 | FIC-502 pv=35.0 spP=35.0 op=70.2
+  [Waste 12 L/s] -> TK-500 L=90.4 T=20.0 pH=6.49 x=0.000 | AIC-501 pv=46.4 spP=46.4 op=52.6 | FIC-502 pv=52.6 spP=52.6 op=52.6
+  [Waste pH 3.5] -> TK-500 L=66.6 T=20.0 pH=6.49 x=0.000 | AIC-501 pv=46.4 spP=46.4 op=65.9 | FIC-502 pv=65.9 spP=65.9 op=66.0
+  [Break cascade] -> TK-500 L=60.5 T=20.0 pH=6.50 x=0.000 | AIC-501 pv=46.4 spP=46.4 op=35.0 | FIC-502 pv=35.0 spP=35.0 op=35.1
+  bump AIC-501: given reverse kc 6 ti 125 | test reverse kc 7.53 ti 124.0 K 0.458 tau 124.0 th 12 integ false
+  bump FIC-502: given reverse kc 0.3 ti 2 | test reverse kc 0.20 ti 0.5 K 0.998 tau 0.5 th 0.5 integ false
+
+== split: TK-100 L=42.3 T=20.0 pH=6.00 x=0.000 | AIC-100 pv=42.9 spP=42.9 op=44.5
+  [Feed pH 9] -> TK-100 L=47.2 T=20.0 pH=6.00 x=0.000 | AIC-100 pv=42.9 spP=42.9 op=32.1
+  [Feed pH 4] -> TK-100 L=46.2 T=20.0 pH=6.00 x=0.000 | AIC-100 pv=42.8 spP=42.9 op=65.3
+  [SP 8] -> TK-100 L=42.3 T=20.0 pH=8.00 x=0.000 | AIC-100 pv=57.1 spP=57.1 op=55.5
+  bump AIC-100: given reverse kc 3 ti 105 | test reverse kc 3.51 ti 105.7 K 1.223 tau 113.5 th 7.5 integ false
+
+== diff: D-800 P=2.00 | PDIC-800 pv=10.0 spP=10.0 op=25.0
+  [Header 2 barg] -> D-800 P=3.00 | PDIC-800 pv=10.0 spP=10.0 op=31.2
+  [Header 0 barg] -> D-800 P=1.00 | PDIC-800 pv=10.0 spP=10.0 op=20.8
+  [ΔP SP 2 bar] -> D-800 P=3.00 | PDIC-800 pv=20.0 spP=20.0 op=62.6
+  bump PDIC-800: given reverse kc 8 ti 15 | test reverse kc 10.65 ti 14.5 K 0.303 tau 14.5 th 1.5 integ false
+
+== hx: TIC-101 pv=46.7 spP=46.7 op=21.0
+  [Process 6 L/s] -> TIC-101 pv=46.7 spP=46.7 op=62.3
+  [Process 10 °C] -> TIC-101 pv=46.7 spP=46.7 op=27.9
+  [Hot oil 150 °C] -> TIC-101 pv=46.7 spP=46.7 op=36.1
+  [SP 80 °C] -> TIC-101 pv=53.3 spP=53.3 op=33.2
+  [MAN] -> TIC-101 pv=46.7 spP=46.7 op=21.0
+  bump TIC-101: given reverse kc 5 ti 15 | test reverse kc 6.29 ti 14.5 K 0.512 tau 14.5 th 1.5 integ false
+
+== furnace: TIC-102 pv=70.0 spP=70.0 op=44.0
+  [Feed 6.5 L/s] -> TIC-102 pv=70.0 spP=70.0 op=57.2
+  [Feed 120 °C] -> TIC-102 pv=70.0 spP=70.0 op=50.6
+  [SP 330 °C] -> TIC-102 pv=66.0 spP=66.0 op=39.6
+  [MAN] -> TIC-102 pv=70.0 spP=70.0 op=44.0
+  bump TIC-102: given reverse kc 4 ti 37 | test reverse kc 4.48 ti 37.3 K 0.909 tau 38.0 th 3 integ false
+
+== trip: TK-101 L=50.0 T=20.0 pH=7.00 x=0.000 | LIC-101 pv=50.0 spP=50.0 op=48.3
+  [Outlet blocked] -> TK-101 L=90.3 T=20.0 pH=7.00 x=0.000 | LIC-101 pv=90.3 spP=90.3 op=0.0
+  [Bypass trip] -> TK-101 L=50.0 T=20.0 pH=7.00 x=0.000 | LIC-101 pv=50.0 spP=50.0 op=48.3
+  [Supply 6 barg] -> TK-101 L=55.3 T=20.0 pH=7.00 x=0.000 | LIC-101 pv=55.3 spP=50.0 op=100.0
+  bump LIC-101: given direct kc 6 ti 140 | test direct kc 6.43 ti 104.3 K -0.683 tau 114.5 th 7 integ false
+
+== psv: V-201 P=4.14 | PIC-201 pv=41.4 spP=41.4 op=50.3
+  [Outlet blocked] -> V-201 P=5.62 | PIC-201 pv=55.8 spP=55.8 op=0.0
+  [Gas 14 L/s] -> V-201 P=4.14 | PIC-201 pv=41.4 spP=41.4 op=70.5
+  [PSV stuck] -> V-201 P=4.14 | PIC-201 pv=41.4 spP=41.4 op=50.3
+  bump PIC-201: given direct kc 5 ti 15 | test direct kc 5.46 ti 15.5 K -0.631 tau 15.5 th 1.5 integ false

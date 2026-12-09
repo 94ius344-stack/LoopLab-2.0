@@ -1,0 +1,247 @@
+LOOPLAB - PROJECT REPORT
+========================
+
+1. WHAT IT IS
+-------------
+LoopLab is a process-control trainer that runs in the browser, in the style of
+a simplified HYSYS dynamic simulator. You build a small plant on a flowsheet,
+add sensors and controllers, then simulate it and watch how the loops behave
+when something upsets the process. The design goal was "easy enough for
+cavemen": as little text on screen as possible and no explanations or
+speeches in the interface.
+
+Link:      https://claude.ai/artifact/LieMhhR2xdEv11ysMSdjjw
+           (private to you until you share it)
+Version:   1796822704-0919 (4th published version)
+Language:  plain JavaScript, HTML and CSS. No libraries, no build step.
+
+
+2. FILES
+--------
+index.html     Page layout: home screen, toolbar, parts palette, canvas,
+               trend panel, side panel, menus.
+style.css      All styling: dark industrial-display look, desktop and phone
+               layouts, Build/Simulate styles.
+engine.js      The simulator: equipment types, pressure-flow solver, tanks
+               and vessels, heat transfer, signal blocks, PID, alarms, trips,
+               relief valves, checks, tuning.
+scenarios.js   13 ready-made example plants, each with its own disturbance
+               buttons.
+symbols.js     Drawing of every equipment symbol (ISA-5.1 style).
+library.js     The parts catalogue (8 sections, 60+ parts) and the
+               "Add next" suggestions for each type.
+app.js         Everything you interact with: modes, editing, palette,
+               picking targets, side panel, trend, alarms, score card,
+               save/load.
+tests/         engine.test.js and tune.test.js, automated checks run in
+               Node. Not published.
+
+
+3. HOW YOU USE IT
+-----------------
+Home screen
+  New sheet, Import, the 13 example cards, and your saved sheets.
+
+Build mode (simulation paused)
+  - Tap a part in the palette:
+      * If something is selected, the new part is added connected to it.
+      * If nothing is selected, it is placed in empty space.
+  - Drag a part from the palette to a spot. Dropping a valve, pump or
+    similar onto a pipe inserts it into that pipe.
+  - Select a part to get its "+ Add next" buttons. For example, a tank
+    offers Outlet, Pump out, Level, Temp., Inlet and Trip.
+  - Sensors, controllers and trips ask you to tap what they measure or
+    move. If there is only one possible choice, the app picks it without
+    asking.
+  - New controllers tune themselves: the app runs a bump test, sets the
+    gains and puts the loop in AUTO.
+  - Every part gets an automatic tag (TK-101, LV-101, LIC-101, PSV-202...).
+    Duplicate tags are refused.
+  - Other tools: undo/redo, flip, delete, wiring ports by hand, and an
+    issues chip that shows warnings and errors.
+  - Live preview: while you build, the sheet is quietly solved to steady
+    state, so you see realistic numbers before you run it.
+
+Pressing Simulate runs a pre-flight check
+  - Errors block the run. Examples: empty sheet, no feed, a sensor with
+    nothing to measure, a trip with no target.
+  - Warnings offer "Run anyway". Examples: a controller not yet tuned, a
+    pressure feed with no valve, a vessel with no relief valve, a tank with
+    no outlet.
+  - Tapping an item in the list selects that part so you can fix it.
+
+Simulate mode
+  - The layout is locked. You can still pan and zoom.
+  - Operating controls stay live: setpoint, MAN/AUTO/CAS, valve opening,
+    pump run and speed, heater duty, trip reset and bypass, the ESD button,
+    filter cleaning, vessel repair.
+  - Speeds: 1x, 5x and 20x, plus pause.
+  - Disturbance buttons for each example.
+  - Alarm strip: sev-1 alarms show as an amber triangle, sev-2/3 as a red
+    diamond. The matching marks also appear on the equipment.
+  - Trend panel: PV, SP and OP for the selected loop, in engineering units
+    over the last 5 minutes, with event markers.
+  - Score card after a disturbance: IAE over 5 minutes, settle time,
+    pass/fail, and your best score is remembered.
+
+Menu
+  Save (in the browser), Export/Import as text, Reset, Clear sheet.
+
+
+4. PARTS LIBRARY (8 SECTIONS)
+-----------------------------
+Sources   feed, product, steam, cooling water, flare, drain
+Vessels   open tank, reactor, horizontal drum, bullet, sphere, mixer,
+          splitter
+Valves    control, butterfly, on/off (XV), globe, gate, ball, plug,
+          diaphragm, needle, check, orifice, strainer
+Movers    centrifugal pump, positive-displacement pump, compressor, blower
+Heat      shell-and-tube exchanger, plate exchanger, electric heater, steam
+          heater, water cooler, air cooler, furnace
+Safety    relief valve, rupture disk, back-pressure regulator,
+          pressure-reducing regulator, trip, ESD
+Sensors   transmitters: flow, level, pressure, temperature, pH, composition
+          switches:     level, pressure, temperature, flow
+          local gauges: pressure, temperature, level
+Control   PID, hand controller, ratio, sum, gain, split range, high select,
+          low select, lead-lag, difference
+
+
+5. SIMULATION ENGINE
+--------------------
+Flow
+  Flow through each pipe run is driven by the pressure difference:
+  F = G x (Pa + pump head - Pb). Pipe junctions are solved by bisection,
+  starting each step from the previous answer.
+
+Valves
+  - Opening follows a linear or equal-percentage trim (R = 50).
+  - Each valve has a fail position: fail closed or fail open.
+  - Manual valves have no actuator.
+  - Check valves block reverse flow.
+
+Pumps and compressors
+  - Head falls with flow along a curve, H x s^2 x (1 - F/(Fr x s)), with
+    speed control through a VSD.
+  - A positive-displacement pump is a fixed flow x speed.
+  - A pump runs dry and shows an alarm when its suction is empty.
+
+Tanks
+  Level from volume, mixing temperature, pH and composition. They overflow
+  when full, and at 100 C they stop heating and evaporate.
+
+Drums
+  Gas pressure from stored volume. Above 1.5 x MAWP the drum ruptures.
+
+Heat transfer
+  - Exchangers use the e-NTU method with a small thermal lag.
+  - Heaters and furnaces have a duty limit; coolers have an effectiveness.
+  - Each feed carries its own heat capacity.
+
+Strainers
+  Foul over time, so their pressure drop rises until you clean them.
+
+Signals
+  Blocks are evaluated in order. The PID has:
+  - cascade and setpoint tracking in MAN,
+  - back-calculation (IMAN) when the loop below it isn't ready,
+  - a fall-back to MAN on a bad PV.
+
+
+6. SAFETY LAYER
+---------------
+Alarms
+  Each transmitter has optional HH/H/L/LL limits, with a 1 % deadband and a
+  2 s delay.
+
+Trips
+  A trip compares a sensor with a limit (above or below), waits 1 s,
+  latches, and can be bypassed. When it fires, the final element goes safe:
+  - valves go to their fail position,
+  - pumps and compressors stop,
+  - heaters go to zero.
+  Reset only works once the cause has cleared.
+
+Relief devices
+  - Relief valves pop at the set pressure and reseat at 93 % of it.
+  - Rupture disks burst and stay open until replaced.
+  - Regulators modulate.
+
+ESD
+  Forces every trip target safe at once.
+
+
+7. TUNING
+---------
+- Auto-tune runs a step test on a copy of the plant and fits gain, time
+  constant and dead time.
+- Gains come from the SIMC rules:
+    tanks (integrating):  closed-loop time = max(3 x theta, 15 s)
+    self-regulating:      closed-loop time = max(2 x theta, tau/6, 2 s)
+- A closed-loop check then lowers the controller gain until overshoot is at
+  or below 15 %.
+- Compared with the earlier fixed settings, loops settle 2-7x faster with no
+  more than 5 % overshoot.
+
+
+8. EXAMPLES (13)
+----------------
+Tank level, heated vessel temperature, feedforward only, feedforward +
+feedback, ratio blending, auto-adjusted ratio, cascade pH, split-range pH,
+override, heat exchanger, furnace, overfill trip, relief valve.
+Each one opens in Simulate at steady state.
+
+
+9. TESTING
+----------
+Engine tests (Node)
+  - All 13 examples settle.
+  - Overfill trip: holds the level near 90 %.
+  - Relief valve: pops between 5.4 and 6.0 barg.
+  - Stuck relief valve: leads to rupture.
+
+In the browser (desktop)
+  - Build flow: feed -> tank -> outlet -> sensor -> auto-tuned controller.
+  - Simulate starts at steady state.
+  - The pre-run check shows warnings with "Run anyway".
+  - The trip and the relief valve behave as in the engine tests.
+
+At phone size (emulated, not a real phone)
+  - The build view looked right.
+
+Fix not re-tested
+  - The score card didn't count when the controller was in manual. I fixed
+    it but didn't re-run that example afterwards. It wouldn't happen in the
+    trip example as it is now.
+
+
+10. NOT DONE YET
+----------------
+- Testing on a real phone (only phone-size emulation so far).
+- Ratio and difference blocks still work in % of span instead of real units.
+- The pH curve is gentler than a real one.
+- Valve flow is linear in pressure drop. More realistic flow would mean
+  retuning every example.
+- No transport delay (dead time) in pipes.
+- Tuning runs on the main thread, so it can pause the page briefly on big
+  sheets.
+
+
+11. TECHNOLOGY CHOICE
+---------------------
+JavaScript is the right fit: it is the only language that runs directly in
+a browser and in these artifacts, and the simulation is light enough for
+it. The natural upgrade is TypeScript (JavaScript with type checking).
+Rust or C++ compiled to run in the browser only pays off for very large
+plants.
+
+
+12. SOURCES
+-----------
+- Tameson, valve symbols: https://tameson.com/pages/valve-symbols-pid
+- Kimray, control valve symbols: https://kimray.com/node/1208
+- control.com, instrument identification tags:
+  https://control.com/education/textbook-redirect/instrument-identification-tags
+- ISA-5.1, instrumentation symbols and identification:
+  https://www.isa.org/isa5-1
+- ISA-101, HMI design (grey equipment, colour only for alarms)

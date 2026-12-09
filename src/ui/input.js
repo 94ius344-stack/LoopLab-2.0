@@ -1,0 +1,71 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* Canvas pointer input: select (click, Ctrl/Shift+click, Shift+drag box), drag one or many units, pan, pinch,
+   wheel zoom. Keyboard shortcuts are handled centrally (shell.js → commands). */
+import { clamp, unitBy, boxOf, attachNearest, TYPES, portOf } from "../engine.js";
+import { snapG } from "../storage/import-export.js";
+import { ui, $, mobile, building, cv, settings } from "./state.js";
+import { applyCam, whyNot } from "./canvas.js";
+import { snap, changed, select, selectedUnits, toggleSel, setSel, toWorld } from "./edit.js";
+import { pill, pickTap, handlePort, dropOpen } from "./build.js";
+import { inRect } from "../app/arrange.js";
+import { poke } from "./registry.js";
+
+export const ptrs=new Map();let drag=null,pan=null,pinch=null,portDown=null,box=null;
+export function zoomAt(cx,cy,k,c0){const r=cv.getBoundingClientRect();const wx=(cx-r.left-c0.x)/c0.k,wy=(cy-r.top-c0.y)/c0.k;ui.cam={k,x:cx-r.left-wx*k,y:cy-r.top-wy*k};applyCam();if(building())ui.dirty=true;poke()}
+export function zoomBy(f){const r=cv.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,clamp(ui.cam.k*f,0.25,3),ui.cam)}
+const boxes=()=>ui.fs.units.map(u=>{const b=TYPES[u.type].box,f=u.flip?-1:1;return{id:u.id,x:u.x,y:u.y,box:[Math.min(b[0]*f,b[2]*f),b[1],Math.max(b[0]*f,b[2]*f),b[3]]}});
+function drawBand(){const r=$("band");if(!box){r.setAttribute("width",0);r.setAttribute("height",0);return}const a=toWorld(box.x0,box.y0),b=toWorld(box.x1,box.y1),t=`translate(${ui.cam.x} ${ui.cam.y}) scale(${ui.cam.k})`;
+ r.setAttribute("transform",t);r.setAttribute("x",Math.min(a.x,b.x));r.setAttribute("y",Math.min(a.y,b.y));r.setAttribute("width",Math.abs(a.x-b.x));r.setAttribute("height",Math.abs(a.y-b.y))}
+cv.addEventListener("pointerdown",e=>{if(!ui.fs||e.button===2)return;try{cv.setPointerCapture(e.pointerId)}catch(_){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,c:{...ui.cam}};drag=null;pan=null;box=null;return}
+ const t=e.target,multi=e.ctrlKey||e.metaKey||e.shiftKey;
+ if(ui.pick){pan={x:e.clientX,y:e.clientY,cx:ui.cam.x,cy:ui.cam.y,moved:false,tap:t};return}
+ const pt=t.closest("[data-pt]");if(pt&&building()){const[a,b]=pt.dataset.pt.split("|");const was=ui.connecting;handlePort(a,b);if(!was&&ui.connecting)portDown={u:a,n:b,sx:e.clientX,sy:e.clientY,moved:false};return}
+ const un=t.closest("[data-u]");if(un){const u=unitBy(ui.fs,un.dataset.u);if(u){
+  if(multi){toggleSel(u.id);return}
+  const group=selectedUnits().some(x=>x.id===u.id)&&selectedUnits().length>1?selectedUnits():[u];
+  drag={u,group,start:group.map(x=>({u:x,x:x.x,y:x.y})),sx:e.clientX,sy:e.clientY,moved:false};return}}
+ const st=t.closest("[data-s]");if(st&&!multi){select({s:st.dataset.s});return}
+ const sg=t.closest("[data-g]");if(sg&&!multi){select({g:sg.dataset.g});return}
+ if(e.shiftKey){box={x0:e.clientX,y0:e.clientY,x1:e.clientX,y1:e.clientY,add:e.ctrlKey||e.metaKey};return}
+ pan={x:e.clientX,y:e.clientY,cx:ui.cam.x,cy:ui.cam.y,moved:false}});
+cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()];zoomAt(pinch.cx,pinch.cy,clamp(pinch.c.k*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,0.25,3),pinch.c);return}
+ if(box){box.x1=e.clientX;box.y1=e.clientY;drawBand();return}
+ if(portDown){if(!portDown.moved&&Math.hypot(e.clientX-portDown.sx,e.clientY-portDown.sy)<6)return;portDown.moved=true;drawWire(e);return}
+ if(drag){if(!building())return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(!drag.moved&&Math.hypot(dx,dy)<6)return;if(!drag.moved){snap();drag.moved=true}
+  for(const s of drag.start){s.u.x=snapG(s.x+dx/ui.cam.k);s.u.y=snapG(s.y+dy/ui.cam.k)}ui.dirty=true;return}
+ if(pan){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(!pan.moved&&Math.hypot(dx,dy)<6)return;pan.moved=true;ui.cam.x=pan.cx+dx;ui.cam.y=pan.cy+dy;applyCam()}});
+/* rubber-band wire while a port is dragged. Port under the pointer, looking through overlays (prompt banner, ghost). */
+const portAt=(x,y)=>{for(const el of document.elementsFromPoint(x,y)){const p=el.closest&&el.closest("[data-pt]");if(p)return p}return null};
+/* The wire being drawn snaps to the port under the pointer: accent = will connect, red = will not (reason in the pill). */
+function drawWire(e){const c=ui.connecting;if(!c)return;const u=unitBy(ui.fs,c.u),p=u&&portOf(u,c.n);if(!p)return;let w=toWorld(e.clientX,e.clientY),st="";
+ const hit=portAt(e.clientX,e.clientY);
+ if(hit){const[a,b]=hit.dataset.pt.split("|"),tu=unitBy(ui.fs,a),tp=tu&&portOf(tu,b);if(tp&&!(a===c.u&&b===c.n)){const why=whyNot(c,tu,tp);w={x:tp.x,y:tp.y};st=why?" bad":" good";$("pillT").textContent=why||"Release to connect"}}
+ else pill();
+ $("ghost").innerHTML=`<line class="wire ${c.k}${st}" x1="${p.x}" y1="${p.y}" x2="${w.x}" y2="${w.y}"/>`}
+/* Hold Ctrl in Build mode to show every port. */
+const setPorts=on=>{on=!!(on&&ui.fs&&building()&&$("sheet").classList.contains("on"));if(ui.ports!==on){ui.ports=on;ui.dirty=true}};
+window.addEventListener("keydown",e=>{if(e.key==="Control"&&!e.repeat){const t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;setPorts(true)}else if(!e.ctrlKey)setPorts(false)});
+window.addEventListener("keyup",e=>{if(e.key==="Control")setPorts(false)});
+window.addEventListener("blur",()=>setPorts(false));
+export function pUp(e){ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}
+ if(box){const a=toWorld(box.x0,box.y0),b=toWorld(box.x1,box.y1),ids=inRect(boxes(),{x0:a.x,y0:a.y,x1:b.x,y1:b.y});const keep=box.add?selectedUnits().map(u=>u.id):[];box=null;drawBand();setSel([...new Set([...keep,...ids])]);return}
+ if(portDown){const p0=portDown;portDown=null;$("ghost").innerHTML="";const el=document.elementFromPoint(e.clientX,e.clientY),pt=portAt(e.clientX,e.clientY);
+  if(pt&&ui.connecting){const[a,b]=pt.dataset.pt.split("|");if(a!==p0.u||b!==p0.n){handlePort(a,b);if(p0.moved&&ui.connecting){ui.connecting=null;ui.dirty=true;pill()}}return}
+  if(p0.moved&&ui.connecting){const w=toWorld(e.clientX,e.clientY),open=el&&el.closest&&el.closest("#cv")&&!el.closest("[data-u]");if(!(open&&dropOpen(w.x,w.y))){ui.connecting=null;ui.dirty=true;pill()}}
+  return}
+ if(drag){const u=drag.u;if(!drag.moved){select({u:u.id})}else{for(const s of drag.start){const x=s.u;if(x.type==="tx"){const old=x.p.tg;if(!attachNearest(ui.fs,x,x.x,x.y,200))x.p.tg=old}}changed(true)}drag=null}
+ else if(pan){if(!pan.moved){if(pan.tap){const t=pan.tap,un=t.closest&&t.closest("[data-u]"),st=t.closest&&t.closest("[data-s]");if(un)pickTap({u:unitBy(ui.fs,un.dataset.u)});else if(st)pickTap({s:ui.fs.streams.find(x=>x.id===st.dataset.s)})}
+  else if(ui.connecting){ui.connecting=null;ui.dirty=true;pill()}else if(ui.sel||ui.msel.length)select(null)}pan=null}}
+cv.addEventListener("pointerup",pUp);cv.addEventListener("pointercancel",pUp);
+cv.addEventListener("wheel",e=>{e.preventDefault();const zoom=e.ctrlKey||e.metaKey||settings.get("wheelZoom")==="always";
+ if(zoom)zoomAt(e.clientX,e.clientY,clamp(ui.cam.k*Math.exp(-e.deltaY*0.0015),0.25,3),ui.cam);
+ else{ui.cam.x-=e.shiftKey?e.deltaY:e.deltaX;ui.cam.y-=e.shiftKey?0:e.deltaY;applyCam()}},{passive:false});
+export function fit(){if(!ui.fs)return;const W=cv.clientWidth,Hh=cv.clientHeight;if(!W||!Hh)return;if(!ui.fs.units.length){ui.cam={x:W/2,y:Hh/2,k:1};applyCam();poke();return}
+ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const u of ui.fs.units){const b=boxOf(u,24);x0=Math.min(x0,b[0]);y0=Math.min(y0,b[1]-14);x1=Math.max(x1,b[2]);y1=Math.max(y1,b[3]+30)}
+ const top=!building()&&$("acts").children.length?44:10,bot=10;const k=clamp(Math.min(W/(x1-x0),(Hh-top-bot)/(y1-y0)),mobile()?0.5:0.3,1.4);ui.cam={k,x:(W-(x1-x0)*k)/2-x0*k,y:top+(Hh-top-bot-(y1-y0)*k)/2-y0*k};applyCam();ui.dirty=true;poke()}
+$("zin").onclick=()=>zoomBy(1.25);
+$("zout").onclick=()=>zoomBy(1/1.25);
+$("zfit").onclick=fit;

@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CDU-101 Plant HAZOP Simulator</title>
+<meta name="claude:search" content="Interactive HAZOP teaching simulator of a crude unit section: feed tank, charge pumps, fired furnace and distillation column drawn as a live P&amp;ID. Inject failures such as a pump trip, a failed valve, a flame-out or cooling-water loss and watch alarms, interlocks and relief valves respond, or switch the safeguards off and see the consequence. Dark control-room HMI style with alarm list, trends, HAZOP worksheet and symbol legend.">
+<style>
+/* VOICE: control-room HMI, terse and technical
+   IDEA: a DCS operator graphic of a crude unit, P&ID symbology
+   PICTURE: the live P&ID itself
+   COLOUR and TYPE: black ground, white process lines, green running, cyan signals, amber/red alarms; monospace
+   LAYOUT: plant graphic + side panel, alarms and trends below; stacks on phones */
+:root{--bg:#050607;--panel:#0b0d0f;--line:#2a2f35;--txt:#e8ecef;--mute:#8a949c;--on:#19e36a;--cyan:#22d3ee;--red:#ff3b3b;--amb:#ffc107}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:12px/1.45 ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line)}
+.brand{border-left:3px solid var(--cyan);padding-left:8px}.brand b{font-size:16px}.brand span{color:var(--mute);margin-left:8px;font-size:10px;letter-spacing:.1em}
+.badge{border:1px solid var(--cyan);color:var(--cyan);padding:4px 10px;font-size:10px;letter-spacing:.08em;margin-left:auto}
+.clock{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 310px}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
+.canvas{margin:10px;border:1px solid var(--line);border-radius:4px;background:#000;overflow-x:auto}
+.canvas svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.canvas.zoom svg{width:1400px;max-width:none}
+.side{border-left:1px solid var(--line);padding:12px 16px;background:var(--panel);display:grid;gap:4px;align-content:start}
+@media(max-width:1000px){.side{border-left:0;border-top:1px solid var(--line)}}
+.sec{font-size:10px;letter-spacing:.14em;color:var(--mute);border-bottom:1px solid var(--line);padding:12px 0 4px;margin-bottom:4px}
+.sec:first-child{padding-top:0}
+.sub{font-size:9.5px;letter-spacing:.1em;color:var(--cyan);padding:6px 0 0}
+.state{font-weight:700;font-size:13px;color:var(--cyan)}.state.r{color:var(--red)}.state.g{color:var(--on)}.state.a{color:var(--amb)}
+button{font:inherit;font-size:10.5px;letter-spacing:.06em;background:#000;color:var(--txt);border:1px solid #4a525a;padding:7px 10px;cursor:pointer;border-radius:2px;min-height:34px}
+button:hover{border-color:var(--cyan);color:var(--cyan)}button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button.warn{border-color:#7a2a2a}button.warn:hover{border-color:var(--red);color:var(--red)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.tg{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;cursor:pointer}
+.tg input{appearance:none;flex:none;width:34px;height:16px;border:1px solid #4a525a;border-radius:8px;position:relative;cursor:pointer;margin:0}
+.tg input:after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#4a525a;transition:.15s}
+.tg input:checked{border-color:var(--on)}.tg input:checked:after{left:20px;background:var(--on)}
+.tg input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.alarms{border-top:1px solid var(--line);padding:8px 14px 14px}
+.ahead{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.ahead b{letter-spacing:.1em}.ahead .m{color:var(--mute)}.ahead button{margin-left:auto}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:6px;font-size:11px}
+th{text-align:left;color:var(--mute);font-weight:400;font-size:9.5px;letter-spacing:.12em;border-bottom:1px solid var(--line);padding:4px 6px}
+td{padding:4px 6px;border-bottom:1px solid #15191d;vertical-align:top}
+tr.p1 td.pr{color:var(--red)}tr.p2 td.pr{color:var(--amb)}tr.p3 td.pr{color:var(--cyan)}
+tr.new.p1{animation:b1 1s steps(1) infinite}@keyframes b1{50%{background:#3a0b0b}}
+tr.new.p2{animation:b2 1s steps(1) infinite}@keyframes b2{50%{background:#3a2c05}}
+.fo{color:#000;background:var(--red);padding:0 4px;font-size:9px;margin-left:4px}
+.hit{cursor:pointer}.hit .hl{fill:var(--cyan);opacity:0}.hit:hover .hl,.hit:focus-visible .hl,.hit.sel .hl{opacity:.15}.hit:focus{outline:none}
+.flow{fill:none;stroke:var(--on);stroke-width:2.2;stroke-dasharray:6 10;animation:run .7s linear infinite}
+@keyframes run{to{stroke-dashoffset:-16}}
+.fl{animation:fk .3s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}@keyframes fk{to{transform:scaleY(1.15)}}
+.flash{animation:fs .6s steps(1) infinite}@keyframes fs{50%{opacity:.2}}
+.seg button.sel,.tabs button.sel,.spd button.sel{border-color:var(--cyan);color:#000;background:var(--cyan);font-weight:700}
+.tg.off{opacity:.35;pointer-events:none}
+.res{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:11px}
+.res li{border-left:3px solid var(--line);padding:2px 0 2px 8px}.res .r{border-color:var(--red)}.res .g{border-color:var(--on)}.res .a{border-color:var(--amb)}.res .m{color:var(--mute);border:0;padding:0}
+.res b{display:block;font-size:10px;letter-spacing:.08em;color:var(--mute);font-weight:400}
+.hint{color:var(--mute);font-size:10.5px;padding:0 12px 8px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 10px 0}
+.tabs,.spd{display:flex;gap:4px}
+.bar .sp{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;margin:10px 10px 0}
+.kpi{border:1px solid var(--line);padding:5px 8px;background:var(--panel)}
+.kpi span{display:block;font-size:9px;letter-spacing:.12em;color:var(--mute)}
+.kpi b{font-size:15px;font-variant-numeric:tabular-nums;color:var(--cyan)}.kpi.a b{color:var(--amb)}.kpi.r b{color:var(--red)}.kpi.g b{color:var(--on)}
+.trend{margin:0 10px 10px;border:1px solid var(--line);background:#000;padding:6px 8px}
+.trend canvas{display:block;width:100%;height:170px}
+.lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:10px;color:var(--mute)}.lg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:4px}
+.view{display:none}.view.on{display:block}
+.ws{margin:10px;overflow-x:auto}
+.ws table{font-size:11px;min-width:900px}.ws td{line-height:1.45}
+.ws tr.node td{background:#0b1418;color:var(--cyan);font-weight:700;letter-spacing:.08em}
+.ws td.gw{color:var(--amb);font-weight:700;white-space:nowrap}
+.ws ul{margin:0;padding-left:14px}
+.leg{margin:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.leg div{border:1px solid var(--line);background:var(--panel);padding:8px;display:flex;gap:10px;align-items:center}
+.leg svg{flex:none;width:70px;height:46px}
+.leg p{margin:0;font-size:11px}.leg p b{display:block;color:var(--cyan);font-size:10.5px}
+.letters{margin:10px}.letters table{max-width:760px}
+#sheet{position:fixed;right:16px;bottom:16px;width:360px;max-width:calc(100vw - 20px);max-height:70vh;overflow:auto;background:#0b1418;border:1px solid var(--cyan);padding:12px 14px;z-index:50;display:none;box-shadow:0 8px 30px rgba(0,0,0,.7)}
+#sheet.on{display:block}
+#sheet h3{margin:0 0 2px;font-size:13px;color:var(--cyan);letter-spacing:.06em}
+#sheet .k{color:var(--mute);font-size:10px;letter-spacing:.1em}
+#sheet p{margin:8px 0;font-size:11.5px}
+#sheet .live{font-size:13px;font-weight:700;margin:6px 0;color:var(--on)}
+#sheet .x{position:absolute;top:6px;right:6px;min-height:28px;padding:2px 8px}
+@media(max-width:600px){#sheet{left:0;right:0;bottom:0;width:auto;max-width:none;border-width:1px 0 0}.brand span{display:none}}
+</style></head><body>
+<div class="top">
+ <div class="brand"><b>CDU-101</b><span>CRUDE CHARGE · FURNACE H-101 · COLUMN T-101 · HAZOP NODES 1–5</span></div>
+ <div class="badge">SIMULATED · TEACHING EXAMPLE · not plant data</div>
+ <div class="clock" id="clock">00:00:00</div>
+</div>
+
+<div class="grid">
+<div>
+<div class="bar">
+ <div class="tabs"><button data-v="plant" class="sel">P&amp;ID</button><button data-v="ws">HAZOP WORKSHEET</button><button data-v="leg">LEGEND</button></div>
+ <span class="sp"></span>
+ <div class="spd"><button data-s="0">❚❚</button><button data-s="1" class="sel">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></div>
+ <button id="zoomB">ZOOM</button>
+</div>
+
+<div class="view on" id="v-plant">
+<div class="kpis" id="kpis"></div>
+<div class="canvas" id="cv">
+<svg viewBox="0 0 1400 600" aria-label="P&amp;ID of crude unit section">
+<defs>
+ <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8ecef"/></marker>
+ <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#22d3ee"/></marker>
+</defs>
+
+<!-- ===== process lines ===== -->
+<g fill="none" stroke="#e8ecef" stroke-width="1.8">
+ <path d="M10 120H75V170"/>
+ <path d="M120 330H252"/>
+ <path d="M270 312V290H600"/>
+ <path d="M150 330h1" marker-end="url(#ar)"/><path d="M380 290h1" marker-end="url(#ar)"/><path d="M570 290h1" marker-end="url(#ar)"/>
+ <path d="M800 200H960V300H1080" /><path d="M1000 300h1" marker-end="url(#ar)"/>
+ <path d="M430 505H700V412"/><path d="M470 505h1" marker-end="url(#ar)"/>
+ <path d="M1115 80V60H1222M1258 60H1395"/><path d="M1380 60h1" marker-end="url(#ar)"/>
+ <path d="M1115 470V530H1204M1220 514V500H1395"/><path d="M1380 500h1" marker-end="url(#ar)"/>
+</g>
+<text x="12" y="84" font-size="10" fill="#8a949c">CRUDE FROM STORAGE</text>
+<text x="1395" y="22" font-size="10" fill="#8a949c" text-anchor="end">OVHD → RECEIVER</text>
+<text x="1395" y="522" font-size="10" fill="#8a949c" text-anchor="end">TO STORAGE</text>
+
+<!-- ===== flow overlays ===== -->
+<path id="fSup" class="flow" d="M10 120H75V170"/>
+<path id="fIn" class="flow" d="M120 330H200"/>
+<path id="fA" class="flow" d="M200 330H252M270 312V290H330"/>
+<path id="fB" class="flow" d="M200 330V430H252M270 412V400H330V290"/>
+<path id="fOut" class="flow" d="M330 290H600"/>
+<path id="fCoil" class="flow" d="M600 290H625V160H655V330H685V160H715V330H745V160H775V200H800"/>
+<path id="fOutl" class="flow" d="M800 200H960V300H1080"/>
+<path id="fFuel" class="flow" d="M430 505H700V412" style="stroke:#ff9a2e"/>
+<path id="fOv" class="flow" d="M1115 80V60H1395"/>
+<path id="fBot" class="flow" d="M1115 470V530H1204M1220 514V500H1395"/>
+<path id="fCW" class="flow" d="M1240 118V78" style="stroke:#22d3ee"/>
+<path id="fPsv" class="flow" d="M1026 90H995" style="stroke:#ff3b3b;stroke-width:3"/>
+
+<!-- ===== NODE 1: feed tank ===== -->
+<g class="hit" data-k="TK101" tabindex="0" role="button" aria-label="Feed tank TK-101">
+ <rect class="hl" x="26" y="164" width="98" height="222"/>
+ <path d="M30 190L75 168L120 190V380H30Z" fill="none" stroke="#e8ecef" stroke-width="1.8"/>
+ <rect id="tankLiq" x="31" y="254" width="88" height="125" fill="#0e3b4a"/>
+</g>
+<text x="75" y="400" font-size="12" font-weight="700" fill="#e8ecef" text-anchor="middle">TK-101</text>
+<text x="75" y="413" font-size="9.5" fill="#8a949c" text-anchor="middle">FEED TANK</text>
+
+<!-- XV-100 inlet shut-off -->
+<g class="hit" data-k="XV100" tabindex="0" role="button" aria-label="XV-100 tank inlet valve">
+ <rect class="hl" x="26" y="86" width="40" height="48"/>
+ <path id="xv0" d="M31 110v20l28-20v20z" fill="#19e36a" stroke="#19e36a" stroke-width="1.6" stroke-linejoin="round"/>
+ <g class="inst"><path d="M45 120V102M37 94h16v8h-16z" fill="#000" stroke="#e8ecef" stroke-width="1.3"/><text x="45" y="101" font-size="7" fill="#e8ecef" text-anchor="middle">S</text></g>
+</g>
+<text id="xv0St" x="45" y="146" font-size="9" fill="#8a949c" text-anchor="middle">XV-100</text>
+
+<!-- LT-101 + I-102 -->
+<g class="inst">
+ <path d="M120 250H134" stroke="#e8ecef" stroke-width="1.2"/>
+ <g class="hit" data-k="LT101" tabindex="0" role="button" aria-label="LT-101 tank level">
+  <rect class="hl" x="132" y="232" width="36" height="36"/>
+  <circle id="ltC" cx="150" cy="250" r="16" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+  <text x="150" y="248" font-size="9" font-weight="700" fill="#e8ecef" text-anchor="middle">LT</text><text x="150" y="259" font-size="8.5" fill="#e8ecef" text-anchor="middle">101</text>
+ </g>
+ <text id="ltV" x="172" y="243" font-size="11" font-weight="700" fill="#22d3ee">70 %</text>
+ <g data-sg="sgTk">
+  <path d="M150 234V200" fill="none" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3"/>
+  <g class="hit" data-k="I102" tabindex="0" role="button" aria-label="Interlock I-102">
+   <rect class="hl" x="136" y="176" width="28" height="28"/>
+   <path d="M150 180L160 190L150 200L140 190Z" fill="#000" stroke="#22d3ee" stroke-width="1.3"/>
+   <text x="150" y="194" font-size="10" font-weight="700" fill="#22d3ee" text-anchor="middle">I</text>
+  </g>
+  <path d="M150 180V150H45V134" fill="none" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#ac)"/>
+  <text x="166" y="186" font-size="8.5" fill="#22d3ee">I-102 · LALL → TRIP P-101A/B</text>
+  <text x="166" y="197" font-size="8.5" fill="#22d3ee">LAHH → CLOSE XV-100</text>
+ </g>
+</g>
+
+<!-- Y-strainer + PDI-101 -->
+<g class="hit" data-k="STR" tabindex="0" role="button" aria-label="Y-strainer">
+ <rect class="hl" x="160" y="300" width="36" height="56"/>
+ <path id="strBody" d="M166 330H190M172 330l12 14M178 350l12-12" fill="none" stroke="#e8ecef" stroke-width="1.8"/>
+ <text id="strSt" x="178" y="318" font-size="10" fill="#8a949c" text-anchor="middle">Y-STR</text>
+</g>
+<g class="inst hit" data-k="PDI101" tabindex="0" role="button" aria-label="PDI-101 strainer differential pressure">
+ <rect class="hl" x="183" y="266" width="28" height="28"/>
+ <path d="M197 294V308" stroke="#e8ecef" stroke-width="1.1"/>
+ <circle id="pdiC" cx="197" cy="281" r="13" fill="#000" stroke="#e8ecef" stroke-width="1.3"/>
+ <text x="197" y="280" font-size="7.5" font-weight="700" fill="#e8ecef" text-anchor="middle">PDI</text><text x="197" y="289" font-size="7.5" fill="#e8ecef" text-anchor="middle">101</text>
+</g>
+
+<!-- pumps -->
+<g class="hit" data-k="P101A" tabindex="0" role="button" aria-label="Pump P-101A">
+ <rect class="hl" x="244" y="300" width="54" height="60"/>
+ <path d="M258 346L252 356H288L282 346" fill="none" stroke="#e8ecef" stroke-width="1.5"/>
+ <circle id="pA" cx="270" cy="330" r="18" fill="#19e36a" stroke="#19e36a" stroke-width="1.8"/>
+</g>
+<text x="300" y="350" font-size="12" font-weight="700" fill="#e8ecef">P-101A</text>
+<text id="stA" x="300" y="364" font-size="10" fill="#8a949c">running</text>
+<g id="spareG" class="inst">
+ <path d="M200 330V430H252M270 412V400H330V290" fill="none" stroke="#e8ecef" stroke-width="1.8"/>
+ <g class="hit" data-k="P101B" tabindex="0" role="button" aria-label="Pump P-101B">
+  <rect class="hl" x="244" y="400" width="54" height="60"/>
+  <path d="M258 446L252 456H288L282 446" fill="none" stroke="#e8ecef" stroke-width="1.5"/>
+  <circle id="pB" cx="270" cy="430" r="18" fill="#000" stroke="#e8ecef" stroke-width="1.8"/>
+ </g>
+ <text x="300" y="450" font-size="12" font-weight="700" fill="#e8ecef">P-101B</text>
+ <text id="stB" x="300" y="464" font-size="10" fill="#8a949c">standby</text>
+ <path d="M292 393v14l16-14v14z" fill="#000" stroke="#e8ecef" stroke-width="1.4" stroke-linejoin="round"/><path d="M300 393l8 7-8 7z" fill="#e8ecef"/>
+</g>
+<path d="M292 283v14l16-14v14z" fill="#000" stroke="#e8ecef" stroke-width="1.4" stroke-linejoin="round"/><path d="M300 283l8 7-8 7z" fill="#e8ecef"/>
+<text x="300" y="276" font-size="8.5" fill="#8a949c" text-anchor="middle">NRV</text>
+
+<!-- PSL-101 + I-101 -->
+<g id="pslG" class="inst">
+ <path d="M352 290V264" stroke="#e8ecef" stroke-width="1.2"/>
+ <g class="hit" data-k="PSL101" tabindex="0" role="button" aria-label="PSL-101">
+  <rect class="hl" x="334" y="230" width="36" height="36"/>
+  <circle id="pslC" cx="352" cy="248" r="16" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+  <text x="352" y="246" font-size="9" font-weight="700" fill="#e8ecef" text-anchor="middle">PSL</text><text x="352" y="257" font-size="8.5" fill="#e8ecef" text-anchor="middle">101</text>
+ </g>
+ <text id="pslSt" x="352" y="224" font-size="9.5" font-weight="700" fill="#8a949c" text-anchor="middle">P OK</text>
+ <g data-sg="sgB">
+  <path d="M336 248H240M230 258V420H250" fill="none" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#ac)"/>
+  <g class="hit" data-k="I101" tabindex="0" role="button" aria-label="Interlock I-101">
+   <rect class="hl" x="216" y="234" width="28" height="28"/>
+   <path d="M230 238L240 248L230 258L220 248Z" fill="#000" stroke="#22d3ee" stroke-width="1.3"/>
+   <text x="230" y="252" font-size="10" font-weight="700" fill="#22d3ee" text-anchor="middle">I</text>
+  </g>
+  <text x="226" y="230" font-size="8.5" fill="#22d3ee" text-anchor="end">I-101 AUTO-START</text>
+ </g>
+</g>
+
+<!-- ===== NODE 2: flow loop ===== -->
+<g class="inst">
+ <path d="M500 290V262" stroke="#e8ecef" stroke-width="1.2"/>
+ <g class="hit" data-k="FT101" tabindex="0" role="button" aria-label="FT-101">
+  <rect class="hl" x="480" y="224" width="40" height="40"/>
+  <circle cx="500" cy="244" r="18" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+  <text x="500" y="241" font-size="10" font-weight="700" fill="#e8ecef" text-anchor="middle">FT</text><text x="500" y="253" font-size="9" fill="#e8ecef" text-anchor="middle">101</text>
+ </g>
+ <g class="hit" data-k="FICA101" tabindex="0" role="button" aria-label="FICA-101">
+  <rect class="hl" x="408" y="148" width="44" height="44"/>
+  <circle id="ficaC" cx="430" cy="170" r="20" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+  <path d="M410 170H450" stroke="#e8ecef" stroke-width="1.2"/>
+  <text x="430" y="165" font-size="9.5" font-weight="700" fill="#e8ecef" text-anchor="middle">FICA</text><text x="430" y="182" font-size="9" fill="#e8ecef" text-anchor="middle">101</text>
+ </g>
+ <text id="ficaV" x="456" y="150" font-size="13" font-weight="700" fill="#22d3ee">100.0 %</text>
+ <text id="falTx" x="456" y="198" font-size="10" font-weight="700" fill="#ffc107" opacity="0">FAL · LOW FLOW</text>
+ <text x="456" y="211" font-size="8.5" fill="#22d3ee" data-sg="sgTr">FSLL → I-103 FUEL TRIP</text>
+ <path d="M482 244L448 180" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3" fill="none"/>
+ <path d="M420 190L420 256" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3" fill="none" marker-end="url(#ac)"/>
+ <g data-sg="sgLH">
+  <g class="hit" data-k="I104" tabindex="0" role="button" aria-label="Interlock I-104">
+   <rect class="hl" x="358" y="176" width="28" height="28"/>
+   <path d="M372 180L382 190L372 200L362 190Z" fill="#000" stroke="#22d3ee" stroke-width="1.3"/>
+   <text x="372" y="194" font-size="10" font-weight="700" fill="#22d3ee" text-anchor="middle">I</text>
+  </g>
+  <text x="372" y="172" font-size="8.5" fill="#22d3ee" text-anchor="middle">I-104 · LAHH-104</text>
+  <path d="M378 198L408 260" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3" fill="none" marker-end="url(#ac)"/>
+ </g>
+</g>
+<g class="hit" data-k="FV101" tabindex="0" role="button" aria-label="FV-101 control valve">
+ <rect class="hl" x="402" y="254" width="40" height="60"/>
+ <path id="vBody" d="M406 280v20l28-20v20z" fill="#19e36a" stroke="#19e36a" stroke-width="1.6" stroke-linejoin="round"/>
+ <path class="act" d="M420 290V268M409 268a11 9 0 0 1 22 0z" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+ <path class="hand" d="M420 290V272M410 272H430" fill="none" stroke="#e8ecef" stroke-width="1.6"/>
+</g>
+<text id="vTag" x="372" y="318" font-size="11" fill="#e8ecef">FV-101</text>
+<text id="vPos" x="372" y="331" font-size="10" fill="#8a949c">open</text>
+
+<!-- ===== NODE 3: furnace ===== -->
+<g class="hit" data-k="H101" tabindex="0" role="button" aria-label="Furnace H-101">
+ <rect class="hl" x="600" y="110" width="200" height="300"/>
+ <path d="M600 110H800V410H600Z" fill="none" stroke="#e8ecef" stroke-width="1.8"/>
+ <path d="M670 110L680 80H720L730 110" fill="none" stroke="#e8ecef" stroke-width="1.5"/>
+ <path id="coil" d="M600 290H625V160H655V330H685V160H715V330H745V160H775V200H800" fill="none" stroke="#e8ecef" stroke-width="1.6"/>
+ <g id="flames" fill="#ff9a2e"><path class="fl" d="M634 406q7-20 0-32q14 12 7 32z"/><path class="fl" d="M664 406q7-20 0-32q14 12 7 32z" style="animation-delay:.1s"/>
+  <path class="fl" d="M694 406q7-20 0-32q14 12 7 32z" style="animation-delay:.2s"/><path class="fl" d="M724 406q7-20 0-32q14 12 7 32z" style="animation-delay:.05s"/><path class="fl" d="M754 406q7-20 0-32q14 12 7 32z" style="animation-delay:.15s"/></g>
+ <rect id="gasCloud" x="604" y="330" width="192" height="76" fill="#b8d94a" opacity="0"/>
+</g>
+<text x="700" y="70" font-size="12" font-weight="700" fill="#e8ecef" text-anchor="middle">H-101 FURNACE</text>
+<g class="inst">
+ <path d="M800 160H813" stroke="#e8ecef" stroke-width="1.2"/>
+ <g class="hit" data-k="TI101" tabindex="0" role="button" aria-label="TI-101 tube skin temperature">
+  <rect class="hl" x="811" y="141" width="38" height="38"/>
+  <circle cx="830" cy="160" r="17" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+  <text x="830" y="158" font-size="9.5" font-weight="700" fill="#e8ecef" text-anchor="middle">TI</text><text x="830" y="169" font-size="8.5" fill="#e8ecef" text-anchor="middle">101</text>
+ </g>
+ <text id="tubeV" x="852" y="146" font-size="13" font-weight="700" fill="#22d3ee">360 °C</text>
+ <text x="852" y="132" font-size="8.5" fill="#8a949c">TUBE SKIN</text>
+ <!-- TT-102 / TIC-102 -->
+ <path d="M880 200V224" stroke="#e8ecef" stroke-width="1.2"/>
+ <g class="hit" data-k="TT102" tabindex="0" role="button" aria-label="TT-102">
+  <rect class="hl" x="862" y="222" width="36" height="36"/>
+  <circle cx="880" cy="240" r="16" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+  <text x="880" y="238" font-size="9" font-weight="700" fill="#e8ecef" text-anchor="middle">TT</text><text x="880" y="249" font-size="8.5" fill="#e8ecef" text-anchor="middle">102</text>
+ </g>
+ <path d="M880 256V300" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3"/>
+ <g class="hit" data-k="TIC102" tabindex="0" role="button" aria-label="TIC-102">
+  <rect class="hl" x="858" y="298" width="44" height="44"/>
+  <circle id="ticC" cx="880" cy="320" r="20" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+  <path d="M860 320H900" stroke="#e8ecef" stroke-width="1.2"/>
+  <text x="880" y="315" font-size="9.5" font-weight="700" fill="#e8ecef" text-anchor="middle">TIC</text><text x="880" y="332" font-size="9" fill="#e8ecef" text-anchor="middle">102</text>
+ </g>
+ <text id="cotV" x="906" y="314" font-size="13" font-weight="700" fill="#22d3ee">360 °C</text>
+ <text id="ticM" x="906" y="328" font-size="8.5" fill="#8a949c">COT · AUTO SP 360</text>
+ <text x="906" y="342" font-size="8.5" fill="#22d3ee" data-sg="sgTH">TAHH → I-103</text>
+ <path id="ticSig" d="M880 340V425H640V466" fill="none" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#ac)" data-sg="sgTIC"/>
+ <!-- BS-104 flame scanner -->
+ <path d="M586 372H600" stroke="#e8ecef" stroke-width="1.2"/>
+ <g class="hit" data-k="BS104" tabindex="0" role="button" aria-label="BS-104 flame scanner">
+  <rect class="hl" x="558" y="358" width="28" height="28"/>
+  <circle id="bsC" cx="572" cy="372" r="14" fill="#000" stroke="#e8ecef" stroke-width="1.3"/>
+  <text x="572" y="371" font-size="8" font-weight="700" fill="#e8ecef" text-anchor="middle">BS</text><text x="572" y="380" font-size="7.5" fill="#e8ecef" text-anchor="middle">104</text>
+ </g>
+ <text x="572" y="400" font-size="8.5" fill="#22d3ee" text-anchor="middle" data-sg="sgBS">BSL → I-103</text>
+ <!-- PT-105 fuel gas -->
+ <path d="M490 505V484" stroke="#e8ecef" stroke-width="1.2"/>
+ <g class="hit" data-k="PT105" tabindex="0" role="button" aria-label="PT-105 fuel gas pressure">
+  <rect class="hl" x="476" y="456" width="28" height="28"/>
+  <circle id="pt5C" cx="490" cy="470" r="14" fill="#000" stroke="#e8ecef" stroke-width="1.3"/>
+  <text x="490" y="469" font-size="8" font-weight="700" fill="#e8ecef" text-anchor="middle">PT</text><text x="490" y="478" font-size="7.5" fill="#e8ecef" text-anchor="middle">105</text>
+ </g>
+ <text x="490" y="448" font-size="8.5" fill="#22d3ee" text-anchor="middle" data-sg="sgPF">PSLL → I-103</text>
+ <!-- I-103 fuel trip + XV-101 -->
+ <g class="hit" data-k="I103" tabindex="0" role="button" aria-label="Interlock I-103 fuel trip">
+  <rect class="hl" x="546" y="441" width="28" height="28"/>
+  <path d="M560 445L570 455L560 465L550 455Z" fill="#000" stroke="#22d3ee" stroke-width="1.3"/>
+  <text x="560" y="459" font-size="10" font-weight="700" fill="#22d3ee" text-anchor="middle">I</text>
+ </g>
+ <path d="M560 465V472" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="3 2"/>
+ <text x="575" y="447" font-size="8" fill="#22d3ee">I-103 FUEL TRIP</text>
+ <text x="575" y="457" font-size="7.5" fill="#8a949c">FSLL TAHH BSL</text>
+ <text x="575" y="466" font-size="7.5" fill="#8a949c">PSLL PAHH</text>
+ <g class="hit" data-k="XV101" tabindex="0" role="button" aria-label="XV-101 fuel trip valve">
+  <rect class="hl" x="542" y="472" width="36" height="46"/>
+  <path id="xv" d="M546 495v20l28-20v20z" fill="#19e36a" stroke="#19e36a" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M560 505V482M552 474h16v8h-16z" fill="#000" stroke="#e8ecef" stroke-width="1.3"/><text x="560" y="481" font-size="7" fill="#e8ecef" text-anchor="middle">S</text>
+ </g>
+ <text id="xvSt" x="560" y="530" font-size="9.5" font-weight="700" fill="#19e36a" text-anchor="middle">XV-101 open</text>
+</g>
+<g class="hit" data-k="FG" tabindex="0" role="button" aria-label="Fuel gas supply">
+ <rect class="hl" x="426" y="510" width="80" height="36"/>
+ <text x="430" y="524" font-size="10" fill="#8a949c">FUEL GAS</text>
+ <text id="fgV" x="430" y="539" font-size="10" font-weight="700" fill="#ff9a2e">100 %</text>
+</g>
+<g class="hit" data-k="TV102" tabindex="0" role="button" aria-label="TV-102 fuel control valve">
+ <rect class="hl" x="622" y="466" width="36" height="52"/>
+ <path id="tvBody" d="M626 495v20l28-20v20z" fill="#19e36a" stroke="#19e36a" stroke-width="1.6" stroke-linejoin="round"/>
+ <path class="act" d="M640 505V480M629 480a11 9 0 0 1 22 0z" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+ <path class="hand" d="M640 505V484M630 484H650" fill="none" stroke="#e8ecef" stroke-width="1.6"/>
+</g>
+<text id="tvTag" x="640" y="530" font-size="9.5" fill="#e8ecef" text-anchor="middle">TV-102</text>
+<text id="tvPos" x="640" y="543" font-size="9" fill="#8a949c" text-anchor="middle">60 %</text>
+
+<!-- ===== NODE 4/5: column ===== -->
+<g class="hit" data-k="T101" tabindex="0" role="button" aria-label="Column T-101">
+ <rect class="hl" x="1076" y="76" width="78" height="398"/>
+ <path d="M1080 100A35 20 0 0 1 1150 100V450A35 20 0 0 1 1080 450Z" fill="#000" stroke="#e8ecef" stroke-width="1.8"/>
+ <g stroke="#4a525a" stroke-width="1" stroke-dasharray="5 4"><path d="M1084 140H1146M1084 175H1146M1084 210H1146M1084 245H1146M1084 280H1146M1084 330H1146M1084 360H1146"/></g>
+ <rect id="colLiq" x="1081" y="415" width="68" height="45" fill="#0e3b4a"/>
+</g>
+<text x="1072" y="46" font-size="12" font-weight="700" fill="#e8ecef" text-anchor="end">T-101</text>
+<text x="1072" y="58" font-size="9" fill="#8a949c" text-anchor="end">COLUMN</text>
+<!-- PSV-103 -->
+<g class="inst hit" data-k="PSV103" tabindex="0" role="button" aria-label="PSV-103 relief valve">
+ <rect class="hl" x="1020" y="66" width="40" height="44"/>
+ <path d="M1080 120H1040V104" fill="none" stroke="#e8ecef" stroke-width="1.6"/>
+ <path id="psvB" d="M1032 104L1048 104L1040 90ZM1026 82L1026 98L1040 90Z" fill="#000" stroke="#e8ecef" stroke-width="1.4" stroke-linejoin="round"/>
+ <path d="M1040 90V70M1036 86l8-3-8-3 8-3-8-3" fill="none" stroke="#e8ecef" stroke-width="1.2"/>
+ <path d="M1026 90H995" fill="none" stroke="#e8ecef" stroke-width="1.6" marker-end="url(#ar)"/>
+ <text x="990" y="86" font-size="9" fill="#8a949c" text-anchor="end">TO FLARE</text>
+ <text id="psvSt" x="990" y="98" font-size="9" fill="#8a949c" text-anchor="end">PSV-103</text>
+</g>
+<!-- E-102 condenser + CW -->
+<g class="hit" data-k="E102" tabindex="0" role="button" aria-label="E-102 condenser and cooling water">
+ <rect class="hl" x="1218" y="38" width="44" height="96"/>
+ <circle cx="1240" cy="60" r="18" fill="#000" stroke="#e8ecef" stroke-width="1.6"/>
+ <path d="M1240 78V72l-9-6 18-6-18-6 9-6V44" fill="none" stroke="#e8ecef" stroke-width="1.2"/>
+ <path d="M1240 128V78" fill="none" stroke="#22d3ee" stroke-width="1.4"/>
+ <path id="cwV" d="M1230 92h20l-20 20h20z" fill="#000" stroke="#22d3ee" stroke-width="1.4" stroke-linejoin="round"/>
+ <text id="cwSt" x="1256" y="106" font-size="9" fill="#22d3ee">CW</text>
+</g>
+<text x="1240" y="30" font-size="10" font-weight="700" fill="#e8ecef" text-anchor="middle">E-102</text>
+<!-- PT-103 / PIC-103 / PV-103 -->
+<g class="inst">
+ <path d="M1150 130H1169" stroke="#e8ecef" stroke-width="1.2"/>
+ <g class="hit" data-k="PT103" tabindex="0" role="button" aria-label="PT-103">
+  <rect class="hl" x="1167" y="112" width="36" height="36"/>
+  <circle cx="1185" cy="130" r="16" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+  <text x="1185" y="128" font-size="9" font-weight="700" fill="#e8ecef" text-anchor="middle">PT</text><text x="1185" y="139" font-size="8.5" fill="#e8ecef" text-anchor="middle">103</text>
+ </g>
+ <path d="M1201 132L1268 152" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3"/>
+ <g class="hit" data-k="PIC103" tabindex="0" role="button" aria-label="PIC-103">
+  <rect class="hl" x="1264" y="140" width="44" height="44"/>
+  <circle id="picC" cx="1286" cy="162" r="20" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+  <path d="M1266 162H1306" stroke="#e8ecef" stroke-width="1.2"/>
+  <text x="1286" y="157" font-size="9.5" font-weight="700" fill="#e8ecef" text-anchor="middle">PIC</text><text x="1286" y="174" font-size="9" fill="#e8ecef" text-anchor="middle">103</text>
+ </g>
+ <text id="pcV" x="1312" y="158" font-size="13" font-weight="700" fill="#22d3ee">50 %</text>
+ <text id="picM" x="1312" y="172" font-size="8.5" fill="#8a949c">AUTO SP 50</text>
+ <text x="1312" y="186" font-size="8.5" fill="#22d3ee" data-sg="sgPH">PAHH → I-103</text>
+ <path d="M1306 152H1352V30H1334" fill="none" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#ac)" data-sg="sgPIC"/>
+</g>
+<g class="hit" data-k="PV103" tabindex="0" role="button" aria-label="PV-103 pressure control valve">
+ <rect class="hl" x="1302" y="24" width="36" height="50"/>
+ <path id="pvBody" d="M1306 50v20l28-20v20z" fill="#19e36a" stroke="#19e36a" stroke-width="1.6" stroke-linejoin="round"/>
+ <path class="act" d="M1320 60V38M1309 38a11 9 0 0 1 22 0z" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+ <path class="hand" d="M1320 60V42M1310 42H1330" fill="none" stroke="#e8ecef" stroke-width="1.6"/>
+</g>
+<text id="pvTag" x="1320" y="86" font-size="9.5" fill="#e8ecef" text-anchor="middle">PV-103</text>
+<text id="pvPos" x="1320" y="98" font-size="9" fill="#8a949c" text-anchor="middle">50 %</text>
+<!-- LT-104 / LIC-104 / LV-104 / P-102 -->
+<g class="inst">
+ <path d="M1150 420H1169" stroke="#e8ecef" stroke-width="1.2"/>
+ <g class="hit" data-k="LT104" tabindex="0" role="button" aria-label="LT-104">
+  <rect class="hl" x="1167" y="402" width="36" height="36"/>
+  <circle cx="1185" cy="420" r="16" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+  <text x="1185" y="418" font-size="9" font-weight="700" fill="#e8ecef" text-anchor="middle">LT</text><text x="1185" y="429" font-size="8.5" fill="#e8ecef" text-anchor="middle">104</text>
+ </g>
+ <text x="1205" y="398" font-size="8.5" fill="#22d3ee">LAHH → I-104 · LALL → I-105</text>
+ <path d="M1201 422L1247 430" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3"/>
+ <g class="hit" data-k="LIC104" tabindex="0" role="button" aria-label="LIC-104">
+  <rect class="hl" x="1243" y="408" width="44" height="44"/>
+  <circle id="licC" cx="1265" cy="430" r="20" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+  <path d="M1245 430H1285" stroke="#e8ecef" stroke-width="1.2"/>
+  <text x="1265" y="425" font-size="9.5" font-weight="700" fill="#e8ecef" text-anchor="middle">LIC</text><text x="1265" y="442" font-size="9" fill="#e8ecef" text-anchor="middle">104</text>
+ </g>
+ <text id="lcV" x="1292" y="418" font-size="13" font-weight="700" fill="#22d3ee">50 %</text>
+ <path d="M1285 438H1320V466" fill="none" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#ac)" data-sg="sgLIC"/>
+ <g data-sg="sgLL">
+  <path d="M1185 436V458" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3"/>
+  <g class="hit" data-k="I105" tabindex="0" role="button" aria-label="Interlock I-105">
+   <rect class="hl" x="1171" y="454" width="28" height="28"/>
+   <path d="M1185 458L1195 468L1185 478L1175 468Z" fill="#000" stroke="#22d3ee" stroke-width="1.3"/>
+   <text x="1185" y="472" font-size="10" font-weight="700" fill="#22d3ee" text-anchor="middle">I</text>
+  </g>
+  <path d="M1190 476L1207 512" stroke="#22d3ee" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#ac)"/>
+ </g>
+</g>
+<g class="hit" data-k="P102" tabindex="0" role="button" aria-label="Pump P-102">
+ <rect class="hl" x="1198" y="508" width="44" height="50"/>
+ <path d="M1208 543L1202 552H1238L1232 543" fill="none" stroke="#e8ecef" stroke-width="1.5"/>
+ <circle id="p2" cx="1220" cy="530" r="16" fill="#19e36a" stroke="#19e36a" stroke-width="1.8"/>
+</g>
+<text x="1246" y="548" font-size="11" font-weight="700" fill="#e8ecef">P-102</text>
+<text id="p2St" x="1246" y="561" font-size="9.5" fill="#8a949c">running</text>
+<g class="hit" data-k="LV104" tabindex="0" role="button" aria-label="LV-104 level control valve">
+ <rect class="hl" x="1302" y="466" width="36" height="50"/>
+ <path id="lvBody" d="M1306 490v20l28-20v20z" fill="#19e36a" stroke="#19e36a" stroke-width="1.6" stroke-linejoin="round"/>
+ <path class="act" d="M1320 500V480M1309 480a11 9 0 0 1 22 0z" fill="#000" stroke="#e8ecef" stroke-width="1.4"/>
+ <path class="hand" d="M1320 500V484M1310 484H1330" fill="none" stroke="#e8ecef" stroke-width="1.6"/>
+</g>
+<text id="lvTag" x="1320" y="530" font-size="9.5" fill="#e8ecef" text-anchor="middle">LV-104</text>
+<text id="lvPos" x="1320" y="543" font-size="9" fill="#8a949c" text-anchor="middle">50 %</text>
+
+<!-- fire / explosion -->
+<g id="fire" opacity="0" transform="translate(700 410)">
+ <circle id="boom" r="90" fill="#ff9a2e" opacity="0"/>
+ <path class="fl" fill="#ff3b3b" d="M-70 0q16-70 0-110q36 40 18 110zM-18 0q16-90 0-140q36 50 18 140zM34 0q16-70 0-110q36 40 18 110z"/>
+ <path class="fl" fill="#ff9a2e" d="M-58 0q9-40 0-62q22 24 11 62zM-6 0q9-50 0-76q22 30 11 76zM46 0q9-40 0-62q22 24 11 62z" style="animation-delay:.15s"/>
+</g>
+<g id="banner" opacity="0"><rect x="20" y="562" width="600" height="28" fill="#ff3b3b"/>
+ <text id="bannerTx" x="320" y="581" font-size="12" font-weight="700" fill="#000" text-anchor="middle">—</text></g>
+</svg>
+</div>
+<div class="hint">Tap any pump, valve, instrument or vessel to inspect it or make it fail. Dashed cyan lines are instrument signals; ◇ are interlocks.</div>
+<div class="trend">
+ <div class="lg" id="lg"></div>
+ <canvas id="tr"></canvas>
+</div>
+</div>
+
+<div class="view" id="v-ws">
+ <div class="hint" style="padding-top:10px">Guideword HAZOP of the five nodes. ▶ runs the deviation on the P&amp;ID in the current design mode, so you can watch the listed safeguards act (or switch them off and see the consequence).</div>
+ <div class="ws"><table><thead><tr><th>GUIDEWORD</th><th>DEVIATION</th><th>CAUSES</th><th>CONSEQUENCES</th><th>SAFEGUARDS</th><th>RECOMMENDATIONS</th><th></th></tr></thead><tbody id="wsBody"></tbody></table></div>
+</div>
+
+<div class="view" id="v-leg">
+ <div class="leg" id="legBody"></div>
+ <div class="letters tw"><table><thead><tr><th>LETTER</th><th>AS FIRST LETTER (measured variable)</th><th>AS SUCCEEDING LETTER (function)</th></tr></thead><tbody id="letBody"></tbody></table>
+ <table style="margin-top:14px"><thead><tr><th>TAG</th><th>EQUIPMENT CLASS (XX-YZZ A/B)</th></tr></thead><tbody>
+ <tr><td>P-101A/B</td><td>Pump · area 1 · item 01 · A = duty, B = spare</td></tr><tr><td>H-101</td><td>Fired heater (furnace)</td></tr><tr><td>T-101</td><td>Tower (column)</td></tr><tr><td>TK-101</td><td>Storage tank</td></tr><tr><td>E-102</td><td>Heat exchanger (overhead condenser)</td></tr><tr><td>V- / R- / C-</td><td>Vessel / reactor / compressor (not in this node)</td></tr></tbody></table></div>
+</div>
+</div>
+
+<div class="side">
+ <div class="sec">DESIGN</div>
+ <div class="btns seg"><button id="mBare">NO INSTRUMENTS</button><button id="mFull" class="sel">WITH SAFEGUARDS</button></div>
+ <div class="sec">STATE</div><div class="state" id="state">normal</div>
+ <div class="sec">SCENARIOS · INJECT A FAILURE</div>
+ <div class="btns" id="scBtns"></div>
+ <div class="btns" style="margin-top:6px"><button id="rstTrip">RESET TRIPS</button><button id="reset" class="warn">RESET PLANT</button></div>
+ <div class="sec">SAFEGUARDS · LAYERS OF PROTECTION</div>
+ <div id="sgBox"></div>
+ <div class="sec">RESULTS · SAME FAILURE, DIFFERENT DESIGNS</div>
+ <ul class="res" id="res"><li class="m">Run a scenario in each design to compare.</li></ul>
+</div>
+</div>
+
+<div class="alarms">
+ <div class="ahead"><b>ALARMS</b><span class="m" id="aSum">0 active</span><button id="ack">ACK ALL</button></div>
+ <div class="tw"><table><thead><tr><th>TIME</th><th>TAG</th><th>DESCRIPTION</th><th>PRIORITY</th><th>STATUS</th></tr></thead><tbody id="aBody"></tbody></table></div>
+</div>
+
+<div id="sheet" role="dialog" aria-label="Item details"><button class="x" id="shX">✕</button><div id="shBody"></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const ON="#19e36a",W="#e8ecef",R="#ff3b3b",M="#8a949c",C="#22d3ee",A="#ffc107",O="#ff9a2e";
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+let s,bare=false,speed=1,sel=null;const results=[];let hist=[];
+
+/* ---------- safeguards ---------- */
+const SG={sgAl:"Operator alarms (H/L, equipment status)",sgTk:"I-102 · LALL-101 trips pumps / LAHH-101 closes XV-100",sgB:"I-101 · PSL-101 auto-starts P-101B",
+ sgTr:"I-103 · FSLL-101 low-flow fuel trip",sgTIC:"TIC-102 outlet temperature control",sgTH:"I-103 · TAHH-102 high COT trip",sgBS:"I-103 · BSL-104 flame-failure trip",
+ sgPF:"I-103 · PSLL-105 low fuel-gas trip",sgPg:"Purge permissive before relight",sgPIC:"PIC-103 column pressure control",sgPH:"I-103 · PAHH-103 high pressure trip",
+ sgPSV:"PSV-103 relief valve to flare",sgLIC:"LIC-104 bottoms level control",sgLH:"I-104 · LAHH-104 cuts feed (FV-101)",sgLL:"I-105 · LALL-104 trips P-102"};
+const GROUPS=[["GENERAL",["sgAl"]],["NODE 1 · FEED TANK & PUMPS",["sgTk","sgB"]],["NODE 2 · CHARGE FLOW",["sgTr"]],["NODE 3 · FIRING",["sgTIC","sgTH","sgBS","sgPF","sgPg"]],["NODE 4 · COLUMN OVERHEAD",["sgPIC","sgPH","sgPSV"]],["NODE 5 · COLUMN BOTTOMS",["sgLIC","sgLH","sgLL"]]];
+$("sgBox").innerHTML=GROUPS.map(([h,ids])=>`<div class="sub">${h}</div>`+ids.map(id=>`<label class="tg"><span>${SG[id]}</span><input type="checkbox" id="${id}" checked></label>`).join("")).join("");
+const sg=()=>{const o={};for(const k in SG)o[k]=!bare&&$(k).checked;return o};
+
+/* ---------- scenarios ---------- */
+const SCN=[["supOff","Feed supply lost",1],["strBlock","Strainer blocks",1],["aTrip","P-101A trips",1],["fvFail","FV-101 fails closed",2],
+ ["tvFail","TV-102 fails open",3],["flameOut","Burner flame-out",3],["fgLow","Fuel gas pressure dip",3],["cwFail","Cooling water fails",4],
+ ["pvFail","PV-103 fails closed",4],["p2Trip","P-102 trips",5],["lvFail","LV-104 fails open",5]];
+const SCNAME=Object.fromEntries(SCN.map(x=>[x[0],x[1]]));
+$("scBtns").innerHTML=SCN.map(([k,n,nd])=>`<button data-sc="${k}">${n.toUpperCase()}</button>`).join("");
+
+const fmt=t=>{t=Math.floor(t);return[t/3600|0,(t/60|0)%60,t%60].map(n=>String(n).padStart(2,"0")).join(":")};
+function init(){
+ s={t:0,sup:true,tankL:70,S:"clear",A:"run",B:"standby",V:"ok",feedCut:false,lall:false,P:100,flow:100,bT:0,lowT:0,dryT:0,
+  fgP:100,fgDip:0,xv:"open",xvWhy:"",tv:"ok",tvPos:60,tvBias:60,lit:true,gas:0,bsT:0,Tout:360,Tt:360,dmg:0,
+  cw:true,pv:"ok",pvPos:50,pvBias:50,Pc:50,psv:false,p2:"run",p2ll:false,lv:"ok",lvPos:50,lvBias:50,Lc:50,dry2:0,
+  end:null,run:null,al:[],firstOut:false,sampleT:0};
+ hist=[];render();refreshSheet()}
+function alarm(tag,desc,pri,force){
+ if(!force&&!sg().sgAl)return;
+ if(s.run&&!s.run.done&&s.run.alarmT===null&&tag!=="CONSEQUENCE"&&!s.run.cause.includes(tag))s.run.alarmT=s.t;
+ if(s.al.some(a=>a.tag===tag&&a.on))return;
+ s.al.unshift({time:fmt(s.t),tag,desc,pri,on:true,ack:false,fo:false});if(s.al.length>60)s.al.length=60}
+function clear(tag){s.al.forEach(a=>{if(a.tag===tag)a.on=false})}
+function startRun(name,cause){if(!s.run)s.run={sc:name,cause,t0:s.t,mode:bare?"NO INSTRUMENTS":"WITH SAFEGUARDS",alarmT:null}}
+function finish(txt,c){if(!s.run||s.run.done)return;s.run.done=true;const r=s.run;
+ const al=r.alarmT===null?"no warning before it happened":`first warning after ${(r.alarmT-r.t0).toFixed(1)} s`;
+ results.unshift({h:`${r.mode} · ${r.sc}`,txt:`${txt} · ${c==="r"?al:c==="a"?"relief to flare":"no damage"}`,c});results.length=Math.min(results.length,8);
+ $("res").innerHTML=results.map(x=>`<li class="${x.c}"><b>${x.h}</b>${x.txt}</li>`).join("")}
+function protect(tag,desc,txt){
+ alarm(tag,desc,"P1",true);
+ if(!s.firstOut){s.firstOut=true;const a=s.al.find(a=>a.tag===tag);if(a)a.fo=true}
+ if(s.run)finish(`SAFE · ${txt} after ${(s.t-s.run.t0).toFixed(1)} s`,"g")}
+const LOC={furnace:[700,410],pumps:[270,345],column:[1115,300],p102:[1220,545],tank:[75,380]};
+function endPlant(txt,loc,boom){
+ s.end={txt,loc,boom};s.flow=0;s.lit=false;alarm("CONSEQUENCE",txt,"P1",true);
+ if(s.run)finish(`${txt.split(" · ")[0]} after ${(s.t-s.run.t0).toFixed(1)} s`,"r")}
+function tripFuel(tag,why){if(s.xv!=="open")return;s.xv="closed";s.xvWhy=tag;s.lit=false;protect(tag,why+" → XV-101 fuel closed",`${tag} tripped the burners`)}
+
+/* ---------- actions ---------- */
+const ACT={
+ supOff:()=>{s.sup=false;alarm("FI-100","Crude supply to TK-101 lost","P3");return["Feed supply lost","FI-100"]},
+ supOn:()=>{if(s.tankL>=90&&sg().sgTk)return;s.sup=true;clear("FI-100")},
+ strBlock:()=>{s.S="blocked";return["Strainer blocks","PDI-101"]},
+ strClear:()=>{s.S="clear";clear("PDI-101")},
+ aTrip:()=>{s.A="trip";alarm("P-101A","Charge pump trip","P2");return["P-101A trips","P-101A"]},
+ aStart:()=>{if(s.lall)return;s.A="run";clear("P-101A")},
+ bStart:()=>{if(s.lall)return;s.B="run"},bStop:()=>{s.B="off"},bAuto:()=>{s.B="standby"},
+ fvFail:()=>{s.V="closed";alarm("FV-101","Valve failed closed","P2");return["FV-101 fails closed","FV-101"]},
+ fvOk:()=>{s.V="ok";clear("FV-101")},
+ tvFail:()=>{s.tv="open";alarm("TV-102","Fuel valve failed open","P2");return["TV-102 fails open","TV-102"]},
+ tvOk:()=>{s.tv="ok";s.tvBias=s.tvPos;clear("TV-102")},
+ flameOut:()=>{if(!s.lit)return;s.lit=false;return["Burner flame-out","BSL-104"]},
+ fgLow:()=>{s.fgDip=9;return["Fuel gas pressure dip","PSL-105"]},
+ burnOff:()=>{s.xv="closed";s.xvWhy="operator";s.lit=false},
+ xvReset:()=>{const g=sg();
+  if(g.sgPg&&s.gas>5){alarm("BMS","Relight refused · purge not complete","P3",true);return}
+  if(s.gas>20){endPlant("FIREBOX EXPLOSION · relit into unburnt fuel","furnace",true);return}
+  if(s.flow<30&&g.sgTr){alarm("BMS","Relight refused · no charge flow","P3",true);return}
+  clear(s.xvWhy);s.xv="open";s.xvWhy="";s.lit=true;s.bsT=0;s.tvBias=40},
+ cwFail:()=>{s.cw=false;alarm("E-102","Cooling water failure","P2");return["Cooling water fails","E-102"]},
+ cwOk:()=>{s.cw=true;clear("E-102")},
+ pvFail:()=>{s.pv="closed";alarm("PV-103","Valve failed closed","P2");return["PV-103 fails closed","PV-103"]},
+ pvOk:()=>{s.pv="ok";s.pvBias=s.pvPos;clear("PV-103")},
+ p2Trip:()=>{s.p2="trip";alarm("P-102","Bottoms pump trip","P2");return["P-102 trips","P-102"]},
+ p2Start:()=>{if(s.p2ll&&s.Lc<20)return;s.p2="run";s.p2ll=false;clear("P-102")},
+ lvFail:()=>{s.lv="open";alarm("LV-104","Valve failed open","P2");return["LV-104 fails open","LV-104"]},
+ lvOk:()=>{s.lv="ok";s.lvBias=s.lvPos;clear("LV-104")}
+};
+function doAct(k){if(s.end)return;const r=ACT[k]();if(r)startRun(r[0],r[1]);render();refreshSheet()}
+function resetTrips(){if(s.end)return;
+ if(s.lall&&s.tankL>15){s.lall=false;clear("LALL-101")}
+ if(s.feedCut&&s.Lc<85){s.feedCut=false;clear("LAHH-104")}
+ if(s.p2ll&&s.Lc>15){s.p2ll=false;clear("LALL-104")}
+ render();refreshSheet()}
+
+/* ---------- process model ---------- */
+function step(dt){
+ if(s.end)return;s.t+=dt;const g=sg();
+ // Node 1 · tank
+ s.tankL=clamp(s.tankL+((s.sup?100:0)-s.flow)*0.02*dt,0,100);
+ if(s.tankL<25)alarm("LAL-101","Feed tank level low","P2");else if(s.tankL>30)clear("LAL-101");
+ if(s.tankL>85)alarm("LAH-101","Feed tank level high","P2");else if(s.tankL<80)clear("LAH-101");
+ if(g.sgTk&&s.tankL<10&&!s.lall&&(s.A==="run"||s.B==="run")){s.lall=true;s.A="trip";s.B="off";protect("LALL-101","Tank low-low level · P-101A/B tripped","LALL-101 stopped the pumps before they ran dry")}
+ if(g.sgTk&&s.tankL>92&&s.sup){s.sup=false;alarm("LAHH-101","Tank high-high · XV-100 closed","P1",true)}
+ if(s.tankL>=100&&s.sup){endPlant("TK-101 OVERFILL · crude spill and vapour cloud","tank");return}
+ const pumping=s.A==="run"||s.B==="run",suction=s.tankL>2&&s.S==="clear",path=s.V==="ok"&&!s.feedCut;
+ if(s.S==="blocked"&&pumping)alarm("PDI-101","Strainer dP high · blocked","P2");
+ if(pumping&&s.tankL<=2){s.dryT+=dt;if(s.dryT>4){endPlant("P-101 RUNNING DRY · seal failure · crude fire at pumps","pumps");return}}else s.dryT=0;
+ const Ptar=pumping&&suction?(path?100:118):8;s.P+=(Ptar-s.P)*Math.min(1,dt*3);
+ if(s.P<60){alarm("PSL-101","Low pump discharge pressure","P2");
+  if(g.sgB&&s.B==="standby"&&!s.lall){s.bT+=dt;if(s.bT>=1){s.B="run";alarm("I-101","P-101B auto-started by PSL-101","P3",true)}}}
+ else{clear("PSL-101");s.bT=0}
+ if(s.P>110)alarm("PAH-101","Pump deadheading · discharge pressure high","P2");else clear("PAH-101");
+ if(s.run&&!s.run.done&&s.B==="run"&&s.A==="trip"&&s.flow>90&&!s.lall)finish(`SAFE · PSL-101 started P-101B, flow back after ${(s.t-s.run.t0).toFixed(1)} s`,"g");
+ // Node 2 · charge flow
+ const target=pumping&&suction&&path?100:0;
+ s.flow+=(target-s.flow)*Math.min(1,dt*2.5);if(Math.abs(s.flow-target)<.3)s.flow=target;
+ if(s.flow<60)alarm("FAL-101","Low charge flow to furnace","P2");else clear("FAL-101");
+ if(s.flow<30&&s.xv==="open"){s.lowT+=dt;if(g.sgTr&&s.lowT>=2)tripFuel("FSLL-101","Charge flow low-low")}else s.lowT=0;
+ // Node 3 · fuel & firing
+ if(s.fgDip>0)s.fgDip-=dt;
+ const fgT=s.fgDip>0?22:100;s.fgP+=(fgT-s.fgP)*Math.min(1,dt*0.9);
+ if(s.fgP<60)alarm("PAL-105","Fuel gas pressure low","P2");else clear("PAL-105");
+ if(g.sgPF&&s.fgP<45&&s.xv==="open")tripFuel("PSLL-105","Fuel gas low-low pressure");
+ const f=s.flow/100;
+ if(s.tv==="open")s.tvPos=100;
+ else if(g.sgTIC&&s.xv==="open"){const e=360-s.Tout;s.tvBias=clamp(s.tvBias+0.06*e*dt,0,100);s.tvPos=clamp(s.tvBias+0.4*e,0,100)}
+ else if(!g.sgTIC)s.tvPos=60;
+ const Qf=s.xv==="open"?s.tvPos*s.fgP/100:0;
+ if(s.lit&&(s.fgP<35||Qf<2)){s.lit=false;if(Qf>=2||s.fgP<35)alarm("BSL-104","Flame failure · burners out","P1")}
+ if(!s.lit&&Qf>0){s.gas+=Qf*0.11*dt;s.bsT+=dt;if(g.sgBS&&s.bsT>1)tripFuel("BSL-104","Flame failure")}
+ else{s.bsT=0;s.gas=Math.max(0,s.gas-(s.lit?100:3)*dt)}
+ if(s.gas>8)alarm("FIREBOX","Unburnt fuel accumulating in firebox","P1");else clear("FIREBOX");
+ if(s.gas>=60){endPlant("FIREBOX EXPLOSION · unburnt fuel ignited on hot refractory","furnace",true);return}
+ const Q=s.lit?Qf:0;
+ const ToutEq=f>0.15?Math.min(900,250+110*(Q/60)/f):220;
+ s.Tout+=(ToutEq-s.Tout)*Math.min(1,dt*0.35);
+ const TtEq=Math.min(950,250+110*Math.pow(Q/60,2.4)/Math.max(f,0.05));
+ s.Tt+=(TtEq-s.Tt)*Math.min(1,dt*(Q>0?0.16:0.12));
+ if(s.Tout>395)alarm("TAH-102","Coil outlet temperature high","P2");else if(s.Tout<385)clear("TAH-102");
+ if(g.sgTH&&s.Tout>420)tripFuel("TAHH-102","Coil outlet temp high-high");
+ if(s.Tt>520)alarm("TAH-101","Tube skin temperature high · coking","P1");else if(s.Tt<490)clear("TAH-101");
+ if(s.Tt>540)s.dmg+=(s.Tt-540)/20*dt;
+ if(s.Tt>=680||s.dmg>=100){endPlant("TUBE RUPTURE · fire in firebox","furnace");return}
+ // Node 4 · overhead
+ const Vgen=f*(0.5+0.5*clamp((s.Tout-250)/110,0,1.5))*(s.Tout>240?1:0.3);
+ if(s.pv==="closed")s.pvPos=0;
+ else if(g.sgPIC){const e=s.Pc-50;s.pvBias=clamp(s.pvBias+0.5*e*dt,0,100);s.pvPos=clamp(s.pvBias+3*e,0,100)}
+ else s.pvPos=50;
+ const relief=g.sgPSV&&s.Pc>100?(s.Pc-100)*0.3:0;
+ if(relief>0.01&&!s.psv){s.psv=true;alarm("PSV-103","Relief valve lifted · venting to flare","P1",true);if(s.run)finish(`PSV-103 lifted to flare after ${(s.t-s.run.t0).toFixed(1)} s (last layer)`,"a")}
+ if(relief<=0.01&&s.psv&&s.Pc<95){s.psv=false;clear("PSV-103")}
+ const Vout=(s.cw?0.7:0.1)+s.pvPos/100*0.6+relief;
+ s.Pc=Math.max(8,s.Pc+(Vgen-Vout)*12*dt);
+ if(s.Pc>75)alarm("PAH-103","Column pressure high","P2");else if(s.Pc<70)clear("PAH-103");
+ if(g.sgPH&&s.Pc>90)tripFuel("PAHH-103","Column pressure high-high");
+ if(s.Pc>=130){endPlant("T-101 OVERPRESSURE · shell rupture · vapour cloud fire","column",true);return}
+ // Node 5 · bottoms
+ if(s.lv==="open")s.lvPos=100;
+ else if(g.sgLIC){const e=s.Lc-50;s.lvBias=clamp(s.lvBias+0.4*e*dt,0,100);s.lvPos=clamp(s.lvBias+2.5*e,0,100)}
+ else s.lvPos=50;
+ const out=s.p2==="run"&&s.Lc>0.5?s.lvPos/50:0;
+ s.Lc=clamp(s.Lc+(f-out)*3*dt,0,100);
+ if(s.Lc>80)alarm("LAH-104","Column bottoms level high","P2");else if(s.Lc<75)clear("LAH-104");
+ if(s.Lc<20)alarm("LAL-104","Column bottoms level low","P2");else if(s.Lc>25)clear("LAL-104");
+ if(g.sgLH&&s.Lc>92&&!s.feedCut){s.feedCut=true;protect("LAHH-104","Bottoms level high-high · feed cut at FV-101","LAHH-104 cut the feed before flooding")}
+ if(g.sgLL&&s.Lc<8&&s.p2==="run"){s.p2="trip";s.p2ll=true;protect("LALL-104","Bottoms level low-low · P-102 tripped","LALL-104 stopped P-102 before it ran dry")}
+ if(s.Lc>=100){endPlant("T-101 FLOODED · hot oil carryover into overhead","column");return}
+ if(s.p2==="run"&&s.Lc<2){s.dry2+=dt;if(s.dry2>3){endPlant("P-102 RUNNING DRY · seal failure · hot oil fire","p102");return}}else s.dry2=0;
+ // trend sampling
+ s.sampleT+=dt;if(s.sampleT>=0.5){s.sampleT=0;hist.push([s.t,s.flow,s.Tout,s.Tt,s.Pc,s.Lc,s.tankL,s.fgP]);if(hist.length>360)hist.shift()}
+}
+
+/* ---------- render ---------- */
+const set=(id,a,v)=>$(id).setAttribute(a,v),op=(id,v)=>$(id).setAttribute("opacity",v);
+function valve(id,state){/* state: open | closed | fail */const o=state==="open";set(id,"fill",o?ON:"#000");set(id,"stroke",state==="fail"?R:o?ON:W)}
+function pump(id,run,bad){set(id,"fill",run?ON:"#000");set(id,"stroke",run?ON:bad?R:W)}
+function kpi(n,v,c){return`<div class="kpi ${c||""}"><span>${n}</span><b>${v}</b></div>`}
+function render(){
+ const g=sg(),f=s.flow/100,fl=f>.02?Math.max(.35,f):0,dead=!!s.end;
+ document.querySelectorAll(".inst").forEach(e=>e.style.display=bare?"none":"");
+ document.querySelectorAll(".act").forEach(e=>e.style.display=bare?"none":"");
+ document.querySelectorAll(".hand").forEach(e=>e.style.display=bare?"":"none");
+ document.querySelectorAll("[data-sg]").forEach(e=>e.setAttribute("opacity",g[e.dataset.sg]?1:.15));
+ document.querySelectorAll("#sgBox .tg").forEach(l=>l.classList.toggle("off",bare));
+ // flows
+ op("fSup",s.sup&&!dead?1:0);op("fIn",fl);op("fOut",fl);op("fCoil",fl);op("fOutl",fl);op("fA",s.A==="run"?fl:0);op("fB",s.B==="run"?fl:0);
+ op("fFuel",s.xv==="open"&&s.tvPos>1&&!dead?Math.max(.35,s.fgP/100):0);
+ op("fOv",!dead&&s.pvPos>1?clamp(s.Pc/60,.3,1):0);op("fCW",s.cw?1:0);op("fPsv",s.psv&&!dead?1:0);
+ op("fBot",!dead&&s.p2==="run"&&s.Lc>0.5&&s.lvPos>1?clamp(s.lvPos/60,.35,1):0);
+ // node 1
+ const tl=s.tankL*1.25;set("tankLiq","y",379-tl);set("tankLiq","height",tl);
+ valve("xv0",s.sup?"open":"closed");$("xv0St").textContent=s.sup?"XV-100":"XV-100 closed";set("xv0St","fill",s.sup?M:A);
+ $("ltV").textContent=s.tankL.toFixed(0)+" %";set("ltV","fill",s.tankL<25||s.tankL>85?A:C);
+ const sb=s.S==="blocked";set("strBody","stroke",sb?R:W);$("strSt").textContent=sb?"BLOCKED":"Y-STR";set("strSt","fill",sb?R:M);
+ set("pdiC","stroke",sb&&g.sgAl?A:W);
+ const aRun=s.A==="run",bRun=s.B==="run";pump("pA",aRun,!aRun);$("stA").textContent=aRun?"running":s.lall?"TRIPPED · LALL":"TRIPPED";set("stA","fill",aRun?M:R);
+ pump("pB",bRun,false);$("stB").textContent=bRun?"RUNNING":s.B==="off"?(s.lall?"stopped · LALL":"stopped"):"standby";set("stB","fill",bRun?ON:M);
+ const pl=g.sgB&&s.P<60&&!dead;$("pslSt").textContent=s.P>110?"P HIGH":s.P<60?"P LOW":"P OK";set("pslSt","fill",s.P<60||s.P>110?A:M);
+ set("pslC","stroke",pl?A:W);$("pslC").classList.toggle("flash",pl);
+ // node 2
+ const vs=s.V!=="ok"?"fail":s.feedCut?"closed":"open";valve("vBody",vs);
+ $("vTag").textContent=bare?"HAND VALVE":"FV-101";$("vPos").textContent=s.V!=="ok"?"FAILED CLOSED":s.feedCut?"CLOSED · I-104":"open";set("vPos","fill",vs==="open"?M:R);
+ $("ficaV").textContent=s.flow.toFixed(1)+" %";set("ficaV","fill",s.flow<60?A:C);
+ const falOn=g.sgAl&&s.flow<60&&!dead;op("falTx",falOn?1:0);$("falTx").classList.toggle("flash",falOn);set("ficaC","stroke",falOn?A:W);
+ // node 3
+ const h=clamp((s.Tt-380)/(680-380),0,1);
+ set("coil","stroke",h<.05?W:h<.5?O:R);set("coil","stroke-width",1.6+h*3);
+ $("tubeV").textContent=Math.round(s.Tt)+" °C"+(s.dmg>1?` · creep ${Math.min(99,s.dmg).toFixed(0)}%`:"");set("tubeV","fill",s.Tt>520?R:C);
+ $("cotV").textContent=Math.round(s.Tout)+" °C";set("cotV","fill",s.Tout>395?A:C);
+ $("ticM").textContent=bare?"no controller":!g.sgTIC?"COT · MANUAL":s.tv==="open"?"COT · valve failed":"COT · AUTO SP 360";
+ op("flames",s.lit&&!dead?1:0);op("gasCloud",clamp(s.gas/60,0,.75));
+ set("bsC","stroke",!s.lit&&s.xv==="open"&&!dead?R:W);
+ valve("xv",s.xv==="open"?"open":"closed");
+ $("xvSt").textContent=s.xv==="open"?"XV-101 open":s.xvWhy==="operator"?"XV-101 closed":`TRIPPED · ${s.xvWhy}`;set("xvSt","fill",s.xv==="open"?ON:C);
+ valve("tvBody",s.tv==="open"?"fail":s.tvPos>1?"open":"closed");
+ $("tvTag").textContent=bare?"HAND VALVE":"TV-102";$("tvPos").textContent=s.tv==="open"?"FAILED OPEN":s.tvPos.toFixed(0)+" %";set("tvPos","fill",s.tv==="open"?R:M);
+ $("fgV").textContent=s.fgP.toFixed(0)+" %";set("fgV","fill",s.fgP<60?A:O);
+ set("pt5C","stroke",s.fgP<60&&g.sgAl?A:W);
+ // node 4
+ $("pcV").textContent=s.Pc.toFixed(0)+" %";set("pcV","fill",s.Pc>75?(s.Pc>95?R:A):C);
+ $("picM").textContent=!g.sgPIC?"MANUAL":s.pv==="closed"?"valve failed":"AUTO SP 50";
+ valve("pvBody",s.pv==="closed"?"fail":s.pvPos>1?"open":"closed");
+ $("pvTag").textContent=bare?"HAND VALVE":"PV-103";$("pvPos").textContent=s.pv==="closed"?"FAILED CLOSED":s.pvPos.toFixed(0)+" %";set("pvPos","fill",s.pv==="closed"?R:M);
+ set("cwV","fill",s.cw?"#000":"#3a0b0b");set("cwV","stroke",s.cw?C:R);$("cwSt").textContent=s.cw?"CW":"CW FAIL";set("cwSt","fill",s.cw?C:R);
+ set("psvB","fill",s.psv?R:"#000");$("psvSt").textContent=s.psv?"PSV-103 LIFTING":"PSV-103";set("psvSt","fill",s.psv?R:M);
+ // node 5
+ const cl=s.Lc*0.9;set("colLiq","y",460-cl);set("colLiq","height",cl);
+ $("lcV").textContent=s.Lc.toFixed(0)+" %";set("lcV","fill",s.Lc>80||s.Lc<20?A:C);
+ valve("lvBody",s.lv==="open"?"fail":s.lvPos>1?"open":"closed");
+ $("lvTag").textContent=bare?"HAND VALVE":"LV-104";$("lvPos").textContent=s.lv==="open"?"FAILED OPEN":s.lvPos.toFixed(0)+" %";set("lvPos","fill",s.lv==="open"?R:M);
+ const p2r=s.p2==="run";pump("p2",p2r,!p2r);$("p2St").textContent=p2r?"running":s.p2ll?"TRIPPED · LALL":"TRIPPED";set("p2St","fill",p2r?M:R);
+ // consequence
+ if(dead){const[x,y]=LOC[s.end.loc];set("fire","transform",`translate(${x} ${y})`);op("fire",1);op("boom",s.end.boom?.45:0);$("boom").classList.toggle("flash",!!s.end.boom)}else op("fire",0);
+ const warn=!dead&&((s.Tt>520&&s.lit)||s.gas>8||s.Pc>100||s.Lc>95);
+ op("banner",dead||warn?1:0);
+ $("bannerTx").textContent=dead?s.end.txt:s.gas>8?"FLAME OUT · FUEL STILL FLOWING INTO FIREBOX":s.Pc>100?"COLUMN ABOVE DESIGN PRESSURE":s.Lc>95?"COLUMN FLOODING":"LOW FLOW · STILL FIRING · TUBES OVERHEATING";
+ // state line
+ let st="normal",c="";
+ if(dead){st=s.end.txt.split(" · ")[0]+" · press reset";c="r"}
+ else if(warn){st="danger · "+$("bannerTx").textContent.toLowerCase();c="r"}
+ else if(s.xv!=="open"&&s.xvWhy!=="operator"){st=`safe · burners tripped by ${s.xvWhy}`;c="g"}
+ else if(s.psv){st="relieving to flare";c="a"}
+ else if(s.feedCut||s.lall||s.p2ll){st="safe · interlock holding";c="g"}
+ else if(s.flow<30){st="no flow";c="a"}
+ else if(bRun&&!aRun){st="safe · P-101B took over";c="g"}
+ else if(s.al.some(a=>a.on&&a.pri!=="P3")){st="upset · alarms active";c="a"}
+ $("state").textContent=st;$("state").className="state "+c;$("clock").textContent=fmt(s.t);
+ // KPIs
+ $("kpis").innerHTML=kpi("TK-101 LEVEL",s.tankL.toFixed(0)+" %",s.tankL<25||s.tankL>85?"a":"")+kpi("CHARGE FLOW",s.flow.toFixed(0)+" %",s.flow<60?"a":"")+
+  kpi("COIL OUTLET",Math.round(s.Tout)+" °C",s.Tout>395?"a":"")+kpi("TUBE SKIN",Math.round(s.Tt)+" °C",s.Tt>520?"r":"")+
+  kpi("FUEL GAS",s.fgP.toFixed(0)+" %",s.fgP<60?"a":"")+kpi("BURNERS",s.lit&&!dead?"LIT":s.gas>8?"GAS!":"OFF",s.lit&&!dead?"g":s.gas>8?"r":"a")+
+  kpi("T-101 PRESS",s.Pc.toFixed(0)+" %",s.Pc>95?"r":s.Pc>75?"a":"")+kpi("T-101 LEVEL",s.Lc.toFixed(0)+" %",s.Lc>80||s.Lc<20?"a":"");
+ // alarms
+ const n=s.al.filter(a=>a.on).length;$("aSum").textContent=`${n} active · ${s.al.filter(a=>!a.ack).length} unacknowledged`;
+ $("aBody").innerHTML=s.al.map(a=>`<tr class="${a.pri.toLowerCase()} ${a.ack?"":"new"}"><td>${a.time}</td><td>${a.tag}${a.fo?'<span class="fo">FIRST OUT</span>':""}</td><td>${a.desc}</td><td class="pr">${a.pri}</td><td>${a.on?"ACTIVE":"CLEARED"} · ${a.ack?"ACK":"UNACK"}</td></tr>`).join("")||`<tr><td colspan="5" style="color:#8a949c">no alarms</td></tr>`;
+ drawTrend()}
+
+/* ---------- trends ---------- */
+const SER=[["Charge flow %",1,0,100,"#19e36a"],["Coil outlet °C",2,200,700,"#ff9a2e"],["Tube skin °C",3,200,700,"#ff3b3b"],["T-101 press %",4,0,140,"#22d3ee"],["T-101 level %",5,0,100,"#a78bfa"],["TK-101 level %",6,0,100,"#e8ecef"],["Fuel gas %",7,0,100,"#ffc107"]];
+$("lg").innerHTML=SER.map(x=>`<span><i style="background:${x[4]}"></i>${x[0]}</span>`).join("")+`<span>· last 3 min (sim time)</span>`;
+let lastDraw=0;
+function drawTrend(){const now=performance.now();if(now-lastDraw<250)return;lastDraw=now;
+ const cv=$("tr");if(!cv.offsetWidth)return;const dpr=window.devicePixelRatio||1,Wd=cv.offsetWidth,Hd=170;
+ if(cv.width!==Wd*dpr){cv.width=Wd*dpr;cv.height=Hd*dpr}const x=cv.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,Wd,Hd);
+ x.strokeStyle="#15191d";x.lineWidth=1;for(let i=0;i<=4;i++){const y=6+i*(Hd-12)/4;x.beginPath();x.moveTo(0,y);x.lineTo(Wd,y);x.stroke()}
+ if(hist.length<2)return;const t1=hist[hist.length-1][0],t0=t1-180;
+ for(const[,i,lo,hi,col]of SER){x.strokeStyle=col;x.lineWidth=1.5;x.beginPath();hist.forEach((p,j)=>{const px=(p[0]-t0)/180*Wd,py=Hd-6-clamp((p[i]-lo)/(hi-lo),0,1)*(Hd-12);j?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+ if(s.run){const px=(s.run.t0-t0)/180*Wd;if(px>0){x.strokeStyle="#ff3b3b";x.setLineDash([3,3]);x.beginPath();x.moveTo(px,0);x.lineTo(px,Hd);x.stroke();x.setLineDash([]);x.fillStyle="#ff3b3b";x.font="10px monospace";x.fillText("fault",px+3,12)}}}
+
+/* ---------- item sheet ---------- */
+const g_=()=>sg();
+const ITEMS={
+ XV100:{t:"XV-100 · tank inlet shut-off",k:"ON/OFF VALVE · SOLENOID · NODE 1",d:"Remotely operated valve on the crude supply line. Interlock I-102 closes it on tank high-high level (LAHH-101) so the tank cannot be overfilled.",v:()=>s.sup?"OPEN · supply flowing":"CLOSED · no supply",a:()=>s.sup?[["LOSE SUPPLY","supOff",1]]:[["RESTORE SUPPLY","supOn"]]},
+ TK101:{t:"TK-101 · feed tank",k:"STORAGE TANK · CONE ROOF · NODE 1",d:"Buffer of crude for the charge pumps. Too low: pumps lose suction and run dry. Too high: overflow, spill and vapour cloud.",v:()=>`level ${s.tankL.toFixed(0)} %`,a:()=>[]},
+ LT101:{t:"LT-101 · tank level transmitter",k:"FIELD INSTRUMENT · L = level, T = transmit",d:"Gives LAL (25 %) and LAH (85 %) alarms, and LALL (10 %) / LAHH (92 %) trips through I-102.",v:()=>`${s.tankL.toFixed(1)} %`,a:()=>[],sg:"sgTk"},
+ I102:{t:"I-102 · tank level interlock",k:"INTERLOCK (diamond) · NODE 1",d:"LALL-101 trips both charge pumps (dry-run protection). LAHH-101 closes XV-100 (overfill protection). Latched: needs RESET TRIPS once level is back.",v:()=>s.lall?"TRIPPED · pumps stopped":"healthy",a:()=>[],sg:"sgTk"},
+ STR:{t:"Y-strainer",k:"PIPING SPECIALTY · NODE 1",d:"Catches scale and debris before the pumps. If it plugs, the pumps are starved: no flow and cavitation.",v:()=>s.S==="clear"?"clear":"BLOCKED",a:()=>s.S==="clear"?[["BLOCK STRAINER","strBlock",1]]:[["CLEAN STRAINER","strClear"]]},
+ PDI101:{t:"PDI-101 · strainer dP",k:"FIELD · P = pressure, D = differential, I = indicator",d:"Differential pressure across the strainer. A high dP alarm warns of plugging before the pumps starve.",v:()=>s.S==="clear"?"dP normal":"dP HIGH",a:()=>[]},
+ P101A:{t:"P-101A · charge pump (duty)",k:"CENTRIFUGAL PUMP · NODE 1",d:"Duty pump feeding crude through FV-101 to the furnace coil.",v:()=>s.A==="run"?"running":"tripped",a:()=>s.A==="run"?[["TRIP PUMP","aTrip",1]]:[["START PUMP","aStart"]]},
+ P101B:{t:"P-101B · charge pump (spare)",k:"CENTRIFUGAL PUMP · NODE 1",d:"Installed spare on auto-standby. I-101 starts it if PSL-101 sees low discharge pressure. Check valves stop reverse flow through the idle pump.",v:()=>s.B,a:()=>s.B==="run"?[["STOP","bStop"],["SET STANDBY","bAuto"]]:[["START","bStart"],["SET STANDBY","bAuto"]]},
+ PSL101:{t:"PSL-101 · low pressure switch",k:"FIELD · P = pressure, S = switch, L = low",d:"Sees the common discharge. Low pressure means the duty pump stopped or starved. Note: a closed FV-101 makes pressure RISE, so PSL cannot see that failure.",v:()=>`discharge ${s.P.toFixed(0)} %`,a:()=>[],sg:"sgB"},
+ I101:{t:"I-101 · spare pump auto-start",k:"INTERLOCK · NODE 1",d:"PSL-101 low for 1 s → start P-101B. Blocked while I-102 has the pumps tripped.",v:()=>s.B==="run"?"P-101B running":"armed",a:()=>[],sg:"sgB"},
+ FT101:{t:"FT-101 · flow transmitter",k:"FIELD · F = flow, T = transmit (orifice / magnetic meter)",d:"Measures charge flow to the furnace and sends it to FICA-101.",v:()=>`${s.flow.toFixed(1)} %`,a:()=>[]},
+ FICA101:{t:"FICA-101 · flow indicating controller with alarm",k:"BOARD-MOUNTED (line through bubble) · F I C A",d:"Controls charge flow with FV-101, raises FAL below 60 %. Its FSLL (below 30 % for 2 s) trips the burners through I-103: no flow through the coil means the tubes burn.",v:()=>`${s.flow.toFixed(1)} %`,a:()=>[],sg:"sgTr"},
+ FV101:{t:"FV-101 · flow control valve",k:"CONTROL VALVE · DIAPHRAGM ACTUATOR · NODE 2",d:"Final control element of the flow loop. Also closed by I-104 when the column bottoms are about to flood.",v:()=>s.V!=="ok"?"FAILED CLOSED":s.feedCut?"closed by I-104":"open",a:()=>s.V==="ok"?[["FAIL CLOSED","fvFail",1]]:[["REPAIR","fvOk"]]},
+ H101:{t:"H-101 · fired heater",k:"FURNACE · NODE 3",d:"Heats crude in the coil to ~360 °C. Tubes are cooled only by the oil inside: firing without flow overheats them within seconds.",v:()=>`${s.lit?"burners lit":"burners out"} · COT ${Math.round(s.Tout)} °C · skin ${Math.round(s.Tt)} °C`,a:()=>s.lit?[["FLAME-OUT","flameOut",1],["SHUT BURNERS","burnOff"]]:[["RESET XV-101 & RELIGHT","xvReset"]]},
+ TI101:{t:"TI-101 · tube skin temperature",k:"FIELD · T = temperature, I = indicator",d:"Skin thermocouple on the radiant tubes. Above 520 °C: coking alarm. Above 540 °C the tube creeps; at 680 °C, or when creep life is used up, it ruptures.",v:()=>`${Math.round(s.Tt)} °C · creep used ${Math.min(100,s.dmg).toFixed(0)} %`,a:()=>[]},
+ TT102:{t:"TT-102 · coil outlet temperature",k:"FIELD · T = temperature, T = transmit",d:"Outlet thermocouple. With no flow it reads the stagnant line cooling down, so the controller thinks the furnace is cold.",v:()=>`${Math.round(s.Tout)} °C`,a:()=>[]},
+ TIC102:{t:"TIC-102 · outlet temperature controller",k:"BOARD-MOUNTED · T I C",d:"Trims fuel through TV-102 to hold 360 °C. Trap: on loss of flow the outlet reading falls and TIC opens the fuel wider. Also gives TAHH-102 (420 °C) to I-103.",v:()=>`PV ${Math.round(s.Tout)} °C · SP 360 · OUT ${s.tvPos.toFixed(0)} %`,a:()=>[],sg:"sgTIC"},
+ BS104:{t:"BS-104 · flame scanner",k:"FIELD · B = burner/flame, S = switch",d:"UV/IR detector watching the burners. BSL (flame lost while fuel flows for 1 s) trips XV-101 through I-103.",v:()=>s.lit?"flame seen":"NO FLAME",a:()=>[],sg:"sgBS"},
+ PT105:{t:"PT-105 · fuel gas pressure",k:"FIELD · P = pressure, T = transmit",d:"PAL at 60 %, PSLL at 45 % trips the fuel before the flame becomes unstable (flame-out below 35 %).",v:()=>`${s.fgP.toFixed(0)} %`,a:()=>[],sg:"sgPF"},
+ FG:{t:"Fuel gas header",k:"UTILITY · NODE 3",d:"Supply from the refinery fuel gas system. A pressure dip can blow the flames out; when pressure recovers, gas floods an unlit firebox.",v:()=>`${s.fgP.toFixed(0)} %`,a:()=>[["PRESSURE DIP","fgLow",1]]},
+ I103:{t:"I-103 · burner management fuel trip",k:"INTERLOCK · NODE 3",d:"Closes XV-101 on any of: FSLL-101 low flow, TAHH-102 high outlet temp, BSL-104 flame failure, PSLL-105 low fuel gas, PAHH-103 high column pressure. Relight needs purge (no gas in firebox) and charge flow.",v:()=>s.xv==="open"?"armed":`TRIPPED by ${s.xvWhy}`,a:()=>s.xv==="open"?[]:[["RESET & RELIGHT","xvReset"]]},
+ XV101:{t:"XV-101 · fuel trip valve",k:"ON/OFF · SOLENOID (S) · FAIL CLOSED",d:"Final element of I-103. Tap reset to relight once the cause is cleared.",v:()=>s.xv==="open"?"open":`closed (${s.xvWhy})`,a:()=>s.xv==="open"?[["CLOSE (OPERATOR)","burnOff"]]:[["RESET & RELIGHT","xvReset"]]},
+ TV102:{t:"TV-102 · fuel control valve",k:"CONTROL VALVE · NODE 3",d:"Driven by TIC-102. Failing open over-fires the furnace: coking, tube creep, and more vapour to the column.",v:()=>s.tv==="open"?"FAILED OPEN":`${s.tvPos.toFixed(0)} %`,a:()=>s.tv==="ok"?[["FAIL OPEN","tvFail",1]]:[["REPAIR","tvOk"]]},
+ T101:{t:"T-101 · distillation column",k:"TOWER · NODES 4 & 5",d:"Separates the heated crude. Overhead vapour is condensed in E-102; bottoms are pumped out by P-102.",v:()=>`pressure ${s.Pc.toFixed(0)} % · level ${s.Lc.toFixed(0)} %`,a:()=>[]},
+ PSV103:{t:"PSV-103 · pressure safety valve",k:"RELIEF DEVICE · SPRING · TO FLARE",d:"Mechanical last layer: opens at 100 % (set pressure) and vents to flare. No instrument or power needed. Rupture at 130 %.",v:()=>s.psv?"LIFTING":"closed",a:()=>[],sg:"sgPSV"},
+ E102:{t:"E-102 · overhead condenser",k:"HEAT EXCHANGER · COOLING WATER",d:"Condenses most of the overhead vapour. Losing cooling water is the classic overpressure case for the column.",v:()=>s.cw?"CW flowing":"CW FAILED",a:()=>s.cw?[["FAIL COOLING WATER","cwFail",1]]:[["RESTORE CW","cwOk"]]},
+ PT103:{t:"PT-103 · column pressure",k:"FIELD · P = pressure, T = transmit",d:"Feeds PIC-103; PAH at 75 %, PAHH at 90 % trips the furnace fuel (cut the heat, cut the vapour).",v:()=>`${s.Pc.toFixed(0)} %`,a:()=>[],sg:"sgPH"},
+ PIC103:{t:"PIC-103 · pressure controller",k:"BOARD-MOUNTED · P I C",d:"Holds column pressure at 50 % by opening PV-103 to the receiver.",v:()=>`PV ${s.Pc.toFixed(0)} % · OUT ${s.pvPos.toFixed(0)} %`,a:()=>[],sg:"sgPIC"},
+ PV103:{t:"PV-103 · pressure control valve",k:"CONTROL VALVE · NODE 4",d:"If it sticks closed, vapour can only leave through the condenser: pressure climbs.",v:()=>s.pv==="closed"?"FAILED CLOSED":`${s.pvPos.toFixed(0)} %`,a:()=>s.pv==="ok"?[["FAIL CLOSED","pvFail",1]]:[["REPAIR","pvOk"]]},
+ LT104:{t:"LT-104 · bottoms level",k:"FIELD · L = level, T = transmit",d:"LAL 20 % / LAH 80 % alarms. LAHH 92 % cuts the feed (I-104); LALL 8 % stops P-102 (I-105).",v:()=>`${s.Lc.toFixed(0)} %`,a:()=>[]},
+ LIC104:{t:"LIC-104 · bottoms level controller",k:"BOARD-MOUNTED · L I C",d:"Holds bottoms level at 50 % with LV-104.",v:()=>`PV ${s.Lc.toFixed(0)} % · OUT ${s.lvPos.toFixed(0)} %`,a:()=>[],sg:"sgLIC"},
+ LV104:{t:"LV-104 · level control valve",k:"CONTROL VALVE · NODE 5",d:"Failing open drains the column: P-102 runs dry and gas can blow through to storage.",v:()=>s.lv==="open"?"FAILED OPEN":`${s.lvPos.toFixed(0)} %`,a:()=>s.lv==="ok"?[["FAIL OPEN","lvFail",1]]:[["REPAIR","lvOk"]]},
+ P102:{t:"P-102 · bottoms pump",k:"CENTRIFUGAL PUMP · NODE 5",d:"Pumps hot residue to storage. No spare installed (see worksheet recommendation).",v:()=>s.p2==="run"?"running":"tripped",a:()=>s.p2==="run"?[["TRIP PUMP","p2Trip",1]]:[["START PUMP","p2Start"]]},
+ I104:{t:"I-104 · high level feed cut",k:"INTERLOCK · NODE 5 → NODE 2",d:"LAHH-104 closes FV-101 so the column cannot flood. Losing charge flow then trips the burners through FSLL-101: a planned cascade to a safe state.",v:()=>s.feedCut?"TRIPPED · feed cut":"armed",a:()=>[],sg:"sgLH"},
+ I105:{t:"I-105 · low level pump trip",k:"INTERLOCK · NODE 5",d:"LALL-104 stops P-102 before it runs dry and before vapour blows through to storage.",v:()=>s.p2ll?"TRIPPED":"armed",a:()=>[],sg:"sgLL"}
+};
+function openSheet(k){sel=k;document.querySelectorAll(".hit.sel").forEach(e=>e.classList.remove("sel"));document.querySelectorAll(`.hit[data-k="${k}"]`).forEach(e=>e.classList.add("sel"));$("sheet").classList.add("on");refreshSheet(true)}
+function closeSheet(){sel=null;$("sheet").classList.remove("on");document.querySelectorAll(".hit.sel").forEach(e=>e.classList.remove("sel"))}
+let lastSheet="";
+function refreshSheet(force){if(!sel)return;const it=ITEMS[sel];if(!it)return;
+ const acts=s.end?[]:it.a();const g=sg();
+ const sgl=it.sg?`<p style="color:${g[it.sg]?ON:R}">${bare?"Not fitted in the no-instruments design.":g[it.sg]?"Safeguard in service.":"Safeguard bypassed."}</p>`:"";
+ const html=`<h3>${it.t}</h3><div class="k">${it.k}</div><div class="live">${it.v()}</div><p>${it.d}</p>${sgl}<div class="btns">${acts.map(([l,k,f])=>`<button data-a="${k}" class="${f?"warn":""}">${l}</button>`).join("")}${it.sg&&!bare?`<button data-t="${it.sg}">${g[it.sg]?"BYPASS SAFEGUARD":"PUT IN SERVICE"}</button>`:""}</div>`;
+ if(force||html!==lastSheet){lastSheet=html;$("shBody").innerHTML=html}}
+$("shBody").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.a)doAct(b.dataset.a);if(b.dataset.t){$(b.dataset.t).checked=!$(b.dataset.t).checked;render();refreshSheet(true)}});
+$("shX").onclick=closeSheet;
+document.querySelectorAll(".hit[data-k]").forEach(el=>{el.addEventListener("click",e=>{e.stopPropagation();openSheet(el.dataset.k)});el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openSheet(el.dataset.k)}})});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+
+/* ---------- worksheet ---------- */
+const WS=[
+ ["NODE 1 · FEED TANK TK-101, STRAINER, CHARGE PUMPS P-101A/B"],
+ ["NO","No flow into TK-101","Upstream supply lost; inlet valve closed","Tank empties, pumps lose suction and run dry: seal failure, crude leak and fire at pumps. Charge to furnace lost.","LAL-101 alarm · I-102 LALL-101 trips P-101A/B · then FSLL-101 trips burners","Make LALL independent of the LT used for alarms; define operator response time","supOff"],
+ ["MORE","More level in TK-101","Pumps stop while supply continues","Overfill: crude spill, vapour cloud, fire/explosion (Buncefield-type event)","LAH-101 alarm · I-102 LAHH-101 closes XV-100","Independent high-level switch; bunded tank; overfill study",""],
+ ["NO","No flow at pump suction","Y-strainer plugged with scale","Pumps starve and cavitate; no charge to furnace → tube overheating","PDI-101 dP alarm · FAL-101 · FSLL-101 fuel trip","Duplex (switchable) strainer; routine dP checks","strBlock"],
+ ["NO","No flow from charge pumps","P-101A trips (motor, power)","Loss of charge; furnace fires on an empty coil → tube rupture and fire","PSL-101 → I-101 auto-starts P-101B · FAL-101 · FSLL-101 trip","Test auto-start monthly; keep P-101B on standby, not isolated","aTrip"],
+ ["REVERSE","Reverse flow through idle pump","Spare pump stopped while duty pump runs","Idle pump spins backwards; discharge pressure lost to suction","NRV (check valve) on each pump discharge","Include NRVs in inspection plan",""],
+ ["NODE 2 · CHARGE FLOW FT-101 / FICA-101 / FV-101 TO FURNACE COIL"],
+ ["NO","No flow to coil","FV-101 fails closed (air or signal failure)","Pumps deadhead and overheat; coil without flow → tubes overheat → rupture, fire in firebox","FAL-101 alarm · I-103 FSLL-101 fuel trip · PAH-101 deadhead alarm. PSL-101 does NOT help (pressure rises)","Pump minimum-flow recycle line; consider fail-open FV with separate shut-off","fvFail"],
+ ["LESS","Less flow, temperature control fights back","Any partial loss of charge","TT-102 reads low in a stagnant line, so TIC-102 opens fuel wider: makes overheating worse","FSLL-101 trip overrides the control loop","Low-flow override on the TIC output (fuel limited by flow)",""],
+ ["NODE 3 · FIRING: FUEL GAS, XV-101, TV-102, BURNERS, BS-104"],
+ ["MORE","More firing / higher temperature","TV-102 fails open","Overfiring: COT and tube skin rise, coking, creep failure; extra vapour load on T-101","TAH/TAHH-102 → I-103 fuel trip · TAH-101 skin alarm · PAHH-103","Independent TAHH sensor; mechanical travel stop on TV-102","tvFail"],
+ ["NO","No flame","Burner flame-out (air/fuel upset)","Fuel keeps flowing into a hot unlit firebox → explosive mixture → firebox explosion","BS-104 → I-103 BSL trip · purge permissive before relight","BMS to recognised fired-heater standard; proof-of-closure on XV-101","flameOut"],
+ ["LESS","Less fuel gas pressure","Fuel gas header upset (pressure dip)","Flames lift off and go out; when pressure recovers gas floods the firebox","PAL-105 · I-103 PSLL-105 trip · BSL-104 backup","Double block-and-bleed on fuel line","fgLow"],
+ ["NODE 4 · COLUMN T-101 OVERHEAD: E-102, PIC-103, PV-103, PSV-103"],
+ ["MORE","More pressure","Cooling water failure to E-102","Overhead not condensed → pressure rise → column overpressure, rupture, vapour cloud fire","PIC-103 opens PV-103 · PAH/PAHH-103 → I-103 cuts heat · PSV-103 to flare","Size PSV-103 for total CW failure; CW low-flow alarm","cwFail"],
+ ["MORE","More pressure","PV-103 fails closed","As above, slower","PAH/PAHH-103 · PSV-103","Valve position feedback alarm","pvFail"],
+ ["NODE 5 · COLUMN BOTTOMS: LT-104, LIC-104, LV-104, P-102"],
+ ["MORE","More level","P-102 trips","Bottoms rise, column floods → hot oil carryover into overhead and relief system","LAH-104 · I-104 LAHH-104 cuts feed (then FSLL trips burners)","Install spare P-102B with auto-start","p2Trip"],
+ ["LESS","Less / no level","LV-104 fails open","Level lost: P-102 runs dry (seal fire); vapour blow-by to storage tank (overpressure of low-pressure tank)","LAL-104 · I-105 LALL-104 trips P-102","Restriction orifice; check storage tank relief for gas blow-by","lvFail"]
+];
+$("wsBody").innerHTML=WS.map(r=>r.length===1?`<tr class="node"><td colspan="7">${r[0]}</td></tr>`:`<tr><td class="gw">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]?`<button data-run="${r[6]}">▶ RUN</button>`:""}</td></tr>`).join("");
+$("wsBody").addEventListener("click",e=>{const b=e.target.closest("[data-run]");if(!b)return;showView("plant");init();doAct(b.dataset.run);window.scrollTo({top:0,behavior:"smooth"})});
+
+/* ---------- legend ---------- */
+const sv=b=>`<svg viewBox="0 0 70 46" fill="none" stroke="#e8ecef" stroke-width="1.5">${b}</svg>`;
+const LEG=[
+ [sv('<circle cx="35" cy="23" r="15" fill="#000"/><text x="35" y="27" font-size="9" fill="#e8ecef" stroke="none" text-anchor="middle">FT</text>'),"Field-mounted instrument","On the pipe or vessel"],
+ [sv('<circle cx="35" cy="23" r="15" fill="#000"/><path d="M20 23H50"/>'),"Board-mounted","Control room panel / operator console (FICA, TIC, PIC, LIC)"],
+ [sv('<circle cx="35" cy="23" r="15" fill="#000"/><path d="M20 23H50" stroke-dasharray="3 3"/>'),"Behind the board","Mounted behind the control panel"],
+ [sv('<rect x="18" y="6" width="34" height="34"/><circle cx="35" cy="23" r="15"/><path d="M20 23H50"/>'),"DCS function","Shared display / control in the distributed control system"],
+ [sv('<path d="M35 8L50 23L35 38L20 23Z" stroke="#22d3ee"/><text x="35" y="27" font-size="11" fill="#22d3ee" stroke="none" text-anchor="middle">I</text>'),"Interlock","Trip logic (I-101 … I-105)"],
+ [sv('<path d="M5 23H65"/>'),"Process line","Main process piping"],
+ [sv('<path d="M5 23H65" stroke="#22d3ee" stroke-dasharray="4 3"/>'),"Electrical signal","Instrument signal (dashed)"],
+ [sv('<path d="M5 23H65"/><path d="M25 17l-6 12M33 17l-6 12M41 17l-6 12M49 17l-6 12" stroke-width="1"/>'),"Pneumatic signal","Instrument air line (double hatch shown simplified)"],
+ [sv('<path d="M5 30H65"/><path d="M21 20v20l28-20v20z" fill="#000"/><path d="M35 30V12M24 12a11 9 0 0 1 22 0z" fill="#000"/>'),"Control valve","Diaphragm actuator (FV, TV, PV, LV)"],
+ [sv('<path d="M5 30H65"/><path d="M21 20v20l28-20v20z" fill="#000"/><path d="M35 30V12M25 12H45"/>'),"Hand valve","Manually set (the no-instruments design)"],
+ [sv('<path d="M5 30H65"/><path d="M21 20v20l28-20v20z" fill="#000"/><path d="M35 30V16M27 8h16v8h-16z" fill="#000"/>'),"On/off trip valve","Solenoid-operated, fail closed (XV)"],
+ [sv('<path d="M5 23H65"/><path d="M27 16v14l16-14v14z" fill="#000"/><path d="M35 16l8 7-8 7z" fill="#e8ecef"/>'),"Check valve (NRV)","Stops reverse flow"],
+ [sv('<path d="M35 44V32"/><path d="M27 32L43 32L35 20ZM21 12L21 28L35 20Z" fill="#000"/><path d="M35 20V4"/><path d="M21 20H4"/>'),"Pressure safety valve","Spring relief to flare"],
+ [sv('<circle cx="35" cy="22" r="13" fill="#19e36a" stroke="#19e36a"/><path d="M25 32L20 40H50L45 32"/>'),"Centrifugal pump","Green = running, black = stopped, red ring = tripped"],
+ [sv('<path d="M5 23H65"/><path d="M25 23l12 14M31 43l12-12"/>'),"Y-strainer","Removes solids before the pump"],
+ [sv('<circle cx="35" cy="23" r="15" fill="#000"/><path d="M35 38V32l-8-5 16-5-16-5 8-5V8"/>'),"Heat exchanger","Condenser / cooler (E-102)"]
+];
+$("legBody").innerHTML=LEG.map(([s1,b,p])=>`<div>${s1}<p><b>${b}</b>${p}</p></div>`).join("");
+const LET=[["A","Analysis","Alarm"],["B","Burner / flame","—"],["C","—","Control"],["D","—","Differential"],["F","Flow","—"],["H","—","High"],["I","—","Indicate"],["L","Level","Low / light"],["P","Pressure","—"],["S","Speed","Switch"],["T","Temperature","Transmit"],["V","Vibration","Valve / final element"]];
+$("letBody").innerHTML=LET.map(r=>`<tr><td style="color:#22d3ee;font-weight:700">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")+`<tr><td colspan="3" style="color:#8a949c">Examples: FICA = flow indicating controller with alarm · PSLL = pressure switch low-low · TAHH = temperature alarm high-high · PDI = pressure differential indicator</td></tr>`;
+
+/* ---------- wiring ---------- */
+function showView(v){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("sel",b.dataset.v===v));if(v==="plant"){lastDraw=0;drawTrend()}}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>showView(b.dataset.v));
+document.querySelectorAll(".spd button").forEach(b=>b.onclick=()=>{speed=+b.dataset.s;document.querySelectorAll(".spd button").forEach(x=>x.classList.toggle("sel",x===b))});
+$("zoomB").onclick=()=>{$("cv").classList.toggle("zoom");$("zoomB").classList.toggle("sel")};
+$("scBtns").addEventListener("click",e=>{const b=e.target.closest("[data-sc]");if(!b)return;init();doAct(b.dataset.sc)});
+$("reset").onclick=init;$("rstTrip").onclick=resetTrips;
+function mode(b){bare=b;$("mBare").classList.toggle("sel",b);$("mFull").classList.toggle("sel",!b);init()}
+$("mBare").onclick=()=>mode(true);$("mFull").onclick=()=>mode(false);$("ack").onclick=()=>{s.al.forEach(a=>a.ack=true);render()};
+document.querySelectorAll("#sgBox input").forEach(i=>i.onchange=()=>{render();refreshSheet(true)});
+let last=performance.now();
+function tick(){const now=performance.now();let dt=Math.min(1,(now-last)/1000)*speed;last=now;
+ while(dt>1e-6){const h=Math.min(.05,dt);step(h);dt-=h}render();refreshSheet()}
+init();setInterval(tick,50);
+}
+</script>
+</body></html>

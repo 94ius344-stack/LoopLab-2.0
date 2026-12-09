@@ -1,0 +1,5 @@
+﻿dist/
+shots/
+.claude/settings.local.json
+node_modules/
+*.log

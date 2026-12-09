@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 8 960 556" class="pfd" role="img" aria-label="Heated tank TK-101 with feed flow, level, temperature loops and high-level trip">
+<defs>
+ <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" class="arw"/></marker>
+</defs>
+
+<!-- ===== process lines ===== -->
+<g class="pl">
+ <path d="M100 110H430V158" marker-end="url(#ar)"/>
+ <path d="M480 400V470H540"/>
+ <path d="M578 470H880" marker-end="url(#ar)"/>
+</g>
+
+<!-- ===== off-page connectors ===== -->
+<g class="eq">
+ <path d="M20 96H88L102 110L88 124H20Z"/>
+ <path d="M884 456H952L966 470L952 484H884Z"/>
+</g>
+<text class="lbl" x="34" y="114">Feed</text>
+<text class="lbl" x="896" y="474">Product</text>
+<text class="val" x="20" y="142">4.80 L/s</text><text class="val dim" x="20" y="157">20.0 °C</text>
+<text class="val" x="884" y="502">4.80 L/s</text>
+
+<!-- ===== TK-101 atmospheric tank, cone roof ===== -->
+<path class="eq" d="M400 170L480 150L560 170V400H400Z"/>
+<rect class="fluid" x="401.6" y="274" width="156.8" height="124.4"/>
+<path class="fluidline" d="M401.6 274H558.4"/>
+<text class="tag" x="492" y="424">TK-101</text>
+
+<!-- E-101 immersion heater -->
+<g class="eq2">
+ <path d="M316 380H408L418 372L430 388L442 372L454 388L466 372L478 388L490 372L502 388L512 380"/>
+</g>
+<rect class="eq" x="286" y="370" width="30" height="20"/>
+<path class="sym" d="M296 380l4-6v12l4-6"/>
+<text class="tag" x="301" y="408" text-anchor="middle">E-101</text>
+<text class="val dim" x="301" y="422" text-anchor="middle">12.4 %</text>
+
+<!-- ===== P-101 centrifugal pump (running = filled) ===== -->
+<g class="eq">
+ <path d="M546 484L540 496H580L574 484"/>
+ <circle class="run" cx="560" cy="470" r="18"/>
+</g>
+<path class="imp" d="M553 461L570 470L553 479Z"/>
+<text class="tag" x="560" y="516" text-anchor="middle">P-101</text>
+
+<!-- ===== valves ===== -->
+<!-- FV-100 control valve, diaphragm actuator -->
+<g class="eq">
+ <path d="M236 100L250 110L236 120ZM264 100L250 110L264 120Z"/>
+ <path d="M250 110V86M238 86A12 12 0 0 1 262 86Z"/>
+</g>
+<text class="tag" x="250" y="140" text-anchor="middle">FV-100</text>
+<text class="val dim" x="250" y="154" text-anchor="middle">38.0 %</text>
+<!-- XV-103 on/off trip valve, solenoid -->
+<g class="eq">
+ <path d="M316 100L330 110L316 120ZM344 100L330 110L344 120Z"/>
+ <path d="M330 110V94"/>
+ <rect x="321" y="78" width="18" height="16"/>
+</g>
+<text class="sym-t" x="330" y="90" text-anchor="middle">S</text>
+<text class="tag" x="330" y="140" text-anchor="middle">XV-103</text>
+<text class="val dim" x="330" y="154" text-anchor="middle">Open</text>
+<!-- LV-101 -->
+<g class="eq">
+ <path d="M706 460L720 470L706 480ZM734 460L720 470L734 480Z"/>
+ <path d="M720 470V446M708 446A12 12 0 0 1 732 446Z"/>
+</g>
+<text class="tag" x="720" y="500" text-anchor="middle">LV-101</text>
+<text class="val dim" x="720" y="514" text-anchor="middle">61.8 %</text>
+
+<!-- ===== signal lines (electronic, dashed) ===== -->
+<g class="sig">
+ <path d="M185 60H200V40H235"/>
+ <path d="M250 55V74"/>
+ <path d="M600 186V87H339"/>
+ <path d="M621 300H705"/>
+ <path d="M720 316V434"/>
+ <path d="M340 330H316"/>
+ <path d="M301 346V370"/>
+</g>
+<!-- process connections to instruments -->
+<g class="lead">
+ <path d="M170 75V110"/>
+ <path d="M560 200H585"/>
+ <path d="M560 300H590"/>
+ <path d="M400 330H370"/>
+ <path d="M640 470V505"/>
+</g>
+
+<!-- ===== instruments ===== -->
+<!-- field transmitters: circle -->
+<g class="ins">
+ <circle cx="170" cy="60" r="15"/>
+ <circle cx="605" cy="300" r="15"/>
+ <circle cx="355" cy="330" r="15"/>
+ <circle cx="640" cy="520" r="15"/>
+</g>
+<!-- DCS controllers: circle in square -->
+<g class="ins">
+ <rect x="235" y="25" width="30" height="30"/><circle cx="250" cy="40" r="15"/><path d="M235 40H265"/>
+ <rect x="705" y="285" width="30" height="30"/><circle cx="720" cy="300" r="15"/><path d="M705 300H735"/>
+ <rect x="286" y="316" width="30" height="30"/><circle cx="301" cy="331" r="15"/><path d="M286 331H316"/>
+</g>
+<!-- SIS: diamond in square -->
+<g class="ins">
+ <rect x="585" y="186" width="30" height="30"/><path d="M600 188L613 201L600 214L587 201Z"/>
+</g>
+<g class="itxt" text-anchor="middle">
+ <text x="170" y="58">FT</text><text x="170" y="68">100</text>
+ <text x="250" y="37">FIC</text><text x="250" y="51">100</text>
+ <text x="605" y="298">LT</text><text x="605" y="308">101</text>
+ <text x="720" y="297">LIC</text><text x="720" y="311">101</text>
+ <text x="355" y="328">TT</text><text x="355" y="338">102</text>
+ <text x="301" y="328">TIC</text><text x="301" y="342">102</text>
+ <text x="640" y="518">PT</text><text x="640" y="528">104</text>
+ <text x="600" y="199" class="sm">LSHH</text><text x="600" y="208" class="sm">103</text>
+</g>
+
+<!-- ===== live values ===== -->
+<text class="val" x="122" y="64" text-anchor="end">4.80 L/s</text>
+<text class="val" x="624" y="287">54.9 %</text>
+<text class="val" x="640" y="554" text-anchor="middle">3.42 barg</text>
+<text class="val dim" x="622" y="205">HH 90 % · armed</text>
+<!-- TT-102 in high alarm: value boxed + priority-2 triangle -->
+<rect class="alm-box" x="316" y="288" width="62" height="18" rx="2"/>
+<text class="val alm" x="347" y="301" text-anchor="middle">64.2 °C</text>
+<path class="alm-shape" d="M390 287L399 304H381Z"/><text class="alm-n" x="390" y="302" text-anchor="middle">2</text>
+
+<!-- controller blocks -->
+<g class="blk">
+ <rect x="272" y="16" width="136" height="54"/>
+ <text class="bt" x="280" y="30">FIC-100</text><text class="bm" x="400" y="30" text-anchor="end">CAS</text>
+ <text class="bv" x="280" y="44">PV 4.80</text><text class="bv d" x="400" y="44" text-anchor="end">SP 4.80</text>
+ <text class="bv" x="280" y="60">OP 38.0 %</text>
+</g>
+<g class="blk">
+ <rect x="746" y="273" width="136" height="54"/>
+ <text class="bt" x="754" y="287">LIC-101</text><text class="bm" x="874" y="287" text-anchor="end">AUTO</text>
+ <text class="bv" x="754" y="301">PV 54.9</text><text class="bv d" x="874" y="301" text-anchor="end">SP 55.0</text>
+ <text class="bv" x="754" y="317">OP 61.8 %</text>
+</g>
+<g class="blk sel">
+ <rect x="136" y="304" width="136" height="54"/>
+ <text class="bt" x="144" y="318">TIC-102</text><text class="bm" x="264" y="318" text-anchor="end">AUTO</text>
+ <text class="bv alm" x="144" y="332">PV 64.2</text><text class="bv d" x="264" y="332" text-anchor="end">SP 55.0</text>
+ <text class="bv" x="144" y="348">OP 12.4 %</text>
+</g>
+</svg>

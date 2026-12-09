@@ -1,0 +1,305 @@
+LOOPLAB 2.0 — FULL STATUS REPORT
+Process Control Training & Simulation
+© 2026 Nour Mustafa. All rights reserved.
+Date: 2026-12-09        Version: 2.0.0-dev        Tests: 191 passing, 0 failing (npm test)
+
+=====================================================================
+1. WHAT LOOPLAB IS
+=====================================================================
+A desktop trainer for process control. You draw a small plant (feeds,
+tanks, valves, pumps, exchangers, instruments, controllers), run it, and
+watch how the control loops behave. It also teaches (lessons and
+troubleshooting scenarios) and runs exams that are graded by replaying the
+student's actions.
+
+Built with plain JavaScript modules: no frameworks, no build step, no
+internet. It runs in a browser served from this computer, or as a Windows
+desktop app (dist\LoopLab\LoopLab.exe) that opens an Edge app window.
+
+=====================================================================
+2. THE IDEAS BEHIND IT (design decisions)
+=====================================================================
+- One engine, many uses. The same simulation drives free building,
+  lessons, troubleshooting and exams. Nothing is faked for teaching.
+- Deterministic. Random noise uses a seeded generator, so a run can be
+  replayed exactly. This is what makes exam grading trustworthy: the
+  grader re-runs the student's actions instead of trusting a score.
+- Honest feedback. A success message appears only after the operation
+  worked. Unavailable commands say why. Exam security is described as it
+  is (scrambled, not encrypted).
+- Professional desktop feel. Ribbon, docked panels, layouts, command
+  palette, keyboard shortcuts, status bar with real data.
+- One command system. Every action (menu, ribbon, shortcut, right-click,
+  palette) runs the same command with the same availability rule.
+- Manual wiring (latest change, by request). Adding equipment only places
+  it. Hold Ctrl to see ports and drag to link. Nothing connects by itself.
+- Offline and private. Fonts are bundled; no network requests are made.
+
+=====================================================================
+3. WHAT WORKS (verified by tests and/or in the browser)
+=====================================================================
+3.1 Simulation engine
+  - Pressure–flow network solved every 0.1 s: feeds, products, pumps,
+    compressors, valves, pipes, mixers, tees, vessels.
+  - Vessels: open tanks (level, temperature, pH, composition, overflow,
+    heater, boiling at 100 °C), gas drums, spheres, bullets, reactors.
+  - Heat: heaters, steam heaters, furnaces (with lag), coolers, air
+    coolers, shell-and-tube and plate exchangers.
+  - Valves: control valve (linear / equal %, fail open / closed),
+    butterfly, on/off, globe, gate, ball, plug, diaphragm, needle, check,
+    orifice; relief valve, rupture disk, back-pressure and pressure-
+    reducing regulators; strainer.
+  - Pumps: centrifugal (affinity laws) and positive-displacement.
+  - 27 unit types, 93 palette items in 9 sections.
+  - Instruments: flow, level, pressure, temperature, pH and composition
+    transmitters; switches; local gauges; alarms (HH, H, L, LL).
+  - Control: PID (positional, anti-windup, bumpless MAN/AUTO, cascade,
+    derivative on PV, sheds to MAN on bad PV), hand station, ratio,
+    sum/bias, gain, split range, high/low select, lead-lag, difference.
+  - Safety: trips (latched, bypass, reset), ESD.
+  - Auto-tune: bump test on a copy of the plant + SIMC rules + closed-
+    loop overshoot check. Runs in a background worker.
+  - 15 faults: frozen, drifting, noisy, BAD signal, out of range,
+    calibration error, wrong range, valve stuck, passing, stiction, pump
+    tripped, cavitating, strainer blocking, cooling water failure,
+    exchanger fouling.
+  - Snapshots and rewind (a point every 10 s, last 5 minutes).
+  - The exact v1 regression still passes: old results are reproduced.
+
+3.2 Application shell
+  - Title bar: File menu (with recent items), quick-access bar (Save,
+    Undo, Redo, Run/Pause), project name, unsaved dot, command search,
+    theme and settings buttons.
+  - Ribbon with 9 tabs: Home, Build, Simulation, Control, Analysis,
+    Learning, Exams, View, Help. A contextual tab appears for the
+    selection: Controller, Valve, Pump/Compressor, Transmitter,
+    Strainer/Cooler/Exchanger, or Arrange for several units.
+  - About 225 commands. Greyed commands explain why on hover.
+  - Command palette (Ctrl+Shift+P) with fuzzy search.
+  - 12 dockable panels: Equipment, Project, Tags, Task, Properties,
+    Trends, Alarms, Events, Checks, Performance, History, Simulation info.
+    Move or hide by right-clicking the tab; resize with splitters.
+  - 4 layouts: Build, Simulation, Analysis, Learning, each remembered;
+    Reset layout; optional automatic switch with the mode.
+  - Status bar (real data only): project, save state, mode, process time,
+    speed, alarms, design checks, selection, zoom, engine state, layout.
+  - Canvas right-click menus; tooltips with shortcuts.
+  - Dark and light themes (and System); interface size 90–125 %;
+    compact density; IBM Plex or system font; reduced motion.
+
+3.3 Keyboard
+  - Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+E, Ctrl+Z, Ctrl+Y,
+    Ctrl+A, Ctrl+C/X/V, Ctrl+D, Delete, F2, Space, F5/F6, F10, F9,
+    Ctrl+R, Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+Shift+P, F1, Ctrl+, and more.
+  - Shortcuts never fire while typing in a field (except safe ones).
+  - Settings › Keyboard shortcuts: change, remove, restore defaults,
+    conflict detection, browser-reserved keys refused.
+
+3.4 Building
+  - Place equipment by click or drag. Nothing connects automatically.
+  - Hold Ctrl to show every free port; drag port to port to link (or
+    click one port, then the other). A dashed wire follows the pointer.
+  - Release a pipe on empty canvas: from an outlet it ends in a product;
+    from an inlet it starts from a feed.
+  - Transmitters attach to what they are dragged onto.
+  - Multi-select (Ctrl/Shift+click, Shift+drag box, Select all), group
+    move, align (6 ways), space evenly, copy/cut/paste/duplicate (pipes
+    and signals between copied units come along, new tags assigned),
+    flip, rename, delete with confirmation, full undo/redo.
+  - Design checks panel (errors stop Run; warnings do not).
+
+3.5 Running and analysis
+  - Run/pause, step 1 s, restart, speeds 1×/5×/20×.
+  - Disturbance dialog, fault injection and repair (own projects only).
+  - Trends with 2–30 min window; CSV export in engineering units.
+  - Performance panel: IAE, ISE, max error, overshoot, valve travel,
+    reversals, time in band; compare against a pinned reference.
+  - Engine error bar if the solver meets an impossible state.
+  - Option to pause when a trip or ESD activates.
+
+3.6 Files and reliability
+  - Open / Save / Save As / Export (.looplab, .json, LoopLab 1.0 files).
+  - Save writes to the same file next time (remembered handle). Where the
+    browser cannot write files, a download is made and the message says so.
+  - Project library inside LoopLab; recent and pinned lists.
+  - Autosave to a recovery slot (off / 30 s / 1 min / 5 min) and recovery
+    offered on the start screen after a crash.
+  - Save / Don't save / Cancel before losing work; warning on closing the
+    window and during a running exam.
+
+3.7 Start screen, Settings, Help
+  - Start: New, Open, Paste, recovery banner, Pinned, Recent, 13 examples,
+    Resume learning with progress bars, lessons and troubleshooting lists,
+    Join / Create / Manage exams, Help links.
+  - Settings Center: General, Appearance, Workspace, Simulation,
+    Engineering, Files and storage, Learning, Exams, Keyboard shortcuts,
+    About. Per-category and global defaults; export/import settings file.
+  - Help: 12 topics (getting started, building, loops and controllers,
+    running, trends and analysis, disturbances and faults, lessons,
+    exams, saving, equipment reference, shortcuts, About).
+  - About: Nour Mustafa, GitHub github.com/94ius344-stack, LinkedIn
+    linkedin.com/in/nour-m-41aa40363/, Email "Not provided", "All rights
+    reserved", IBM Plex under the SIL Open Font License (bundled).
+
+3.8 Learning
+  - 6 lessons: Manual and automatic, Set-point changes, Why integral
+    action, Feedforward, Cascade control, Overfill protection.
+  - 10 troubleshooting scenarios over four difficulty levels; diagnose,
+    then stabilise; debrief; progress and best scores kept.
+
+3.9 Chemicals and pH control (new)
+  - Chemical library (src\core\chemicals.js): 25 fluids in 5 groups —
+    water and utilities (water, demineralised, hot water, acidic and
+    alkaline waste), acids (HCl, H2SO4, HNO3, H3PO4, acetic, carbonated
+    water), bases (NaOH, KOH, lime slurry, ammonia, soda ash), salts and
+    solutions (hypochlorite, brine, CaCl2 brine, ferric chloride, alum),
+    solvents and organics (glycol, ethanol, methanol, light oil).
+  - Each sets what the engine really uses: pH, heat capacity cp and
+    supply temperature. Formula and a hazard note are shown for reference.
+  - New Chemicals palette section: one feed per chemical, plus Mix tank.
+  - Properties › Fluid: change any feed's chemical (undo works); editing
+    pH or cp by hand turns the feed back to Custom. Saved in project files.
+  - Dosing pump (positive-displacement, flow proportional to the
+    controller output) and pH ctrl (PID, set point pH 7, tag AIC).
+  - New example: Neutralisation with a dosing pump (acid waste, NaOH
+    dosing pump on pH, level control on the outlet). Holds pH 7 through
+    waste pH 2.5 / 4.5, flow 5→8 L/s, weak caustic; set point 8 tracked.
+  - Help › Chemicals and pH control: what is and is not modelled.
+
+3.10 Exams
+  - Instructor: create (scenario, time limit, settings) → exam file + code
+    like LOOP-7K2M-Q4R; manage exams; grade result files.
+  - Student: Join → code → exam file → checked against the code →
+    instructions → name → start → save result file.
+  - Clear errors: wrong code format, file for another exam, altered file,
+    damaged file, not an exam file.
+  - Grading replays the actions; edited scores are ignored; mismatched
+    replays are reported.
+
+3.11 Desktop app
+  - dist\LoopLab\LoopLab.exe + app folder (94 files, ~847 KB). Small C#
+    launcher (built with the .NET compiler in Windows) that serves the app
+    on 127.0.0.1 and opens an Edge app window. Rebuilt with every change.
+
+=====================================================================
+4. WHAT DOES NOT WORK, OR ONLY PARTLY (honest list)
+=====================================================================
+4.1 Engineering model limits
+  - No reverse flow: every pipe acts like a check valve.
+  - Valve law is a per-project option (Simulation › Model options).
+    New projects: square-root law (liquid √ΔP; gas √(ΔP·P̄), simple choked
+    limit). Built-in examples, lessons, exams: v1 linear law, unchanged.
+  - Fixed-flow feeds use a nominal 40 bar source with a flow cap.
+  - Gas drums are a linear capacitance, not a real gas law.
+  - Heat capacity is carried through vessels, junctions and exchangers
+    (energy balance). Density 1 kg/L; no heat losses.
+  - pH is a per-project option: the default teaching curve is gentler
+    than reality; the strong acid/base model is exact for strong
+    electrolytes but has no buffering (weak acids/bases).
+  - Full reference: docs\ENGINEERING_MODEL.md.
+  - Composition is one generic "%" value, not real multi-component
+    chemistry. No reactions, no vapour–liquid equilibrium.
+  - Chemicals change pH, cp and temperature only. Density, viscosity,
+    dilution, buffering and reactions are not modelled; chemical pH values
+    are representative for the model (0–14). Hazard notes are reference
+    text, not a safety system. No ORP or conductivity measurement.
+  - No transport dead time in pipes.
+  - Ratio / sum / difference blocks work in % of span.
+  - Units: SI only (bar g, °C, L/s, kW, %).
+
+4.2 Application limits
+  - In a normal browser tab, Ctrl+N, Ctrl+W and some others are taken by
+    the browser before LoopLab sees them.
+  - Process time is paced by a wall-clock timer and keeps its speed when
+    the window is hidden. A sheet too large to keep up at 20× shows
+    "behind" in the status bar (backlog capped at 30 s).
+  - Tested in Chromium-based browsers only (Edge, Chrome).
+  - Opening index.html straight from disk does not work; it needs the
+    local server (the .exe provides it).
+  - Only Latin font subsets bundled.
+  - Not tested on a real phone or tablet; touch has no Ctrl key, so on
+    small touch screens ports show on the selected unit instead.
+
+4.3 Exams
+  - Exams travel as files; there is no online server, so a code alone
+    cannot fetch an exam.
+  - Exam files are scrambled, not encrypted.
+  - No identity checks or proctoring; the student types a name.
+  - Results are kept in this browser's storage on the instructor's PC.
+  - An exam interrupted by closing LoopLab can be resumed exactly; the
+    resume is recorded in the result (convenience, not security).
+
+4.4 Learning
+  - Scenario faults are in the client code (readable with dev tools).
+  - Repairs are instant after a 60 s crew delay; no permit/isolation step.
+  - One fault per scenario.
+
+4.5 Desktop app
+  - Needs Microsoft Edge. Opens as an Edge app window, not a fully
+    separate application. Not signed, so Windows SmartScreen may warn.
+  - No installer, Start-menu shortcut or file association (not yet asked).
+
+4.6 How things were checked (finalization pass, 2026-12-09)
+  By real mouse/keyboard input in the in-app browser:
+  - Port linking: drag feed outlet → tank inlet (linked), outlet → outlet
+    (refused, reason shown), outlet → empty canvas (product created).
+    Holding Ctrl itself was simulated with a key event.
+    This found and fixed a bug: the "Drag to a matching port" banner
+    covered ports at the top of the canvas and swallowed the drop.
+  - Exam workflow across two separate browser storages (127.0.0.1 and
+    localhost): instructor builds exam in the builder → student types a
+    wrong code (refused), altered / truncated / non-JSON files (refused),
+    correct file → start → operator change in the inspector → page reload
+    mid-exam → resume → finish → save result → instructor grades by
+    replay; duplicate, edited-score, other-exam and corrupt result files.
+  - Settings: theme, density, interface size changed in Settings,
+    survived a reload, "Restore defaults" reset them.
+  Partly scripted:
+  - Save / Open / Save As: the app's real code paths ran, but the Windows
+    file dialog itself was replaced by a stand-in (the in-app browser
+    cannot show it). Checked: no "Saved" message during a slow write;
+    a failed write shows an error and keeps "Unsaved changes"; a corrupt
+    file is refused and the open project kept. Still needs a by-hand check
+    with the real dialog in the desktop app.
+  Not checked by hand:
+  - Smoothness of animation on a slow PC.
+
+=====================================================================
+5. TESTS
+=====================================================================
+  One authoritative command, from the project folder:
+      npm test            (= node --test tests/)
+  Result on 2026-12-09: 191 tests, 191 pass, 0 fail.
+  (An earlier version of this report said 171 in this section and 177 in the
+  header: 171 was the count before the chemistry and UI-wiring tests were
+  added, and that line was not updated. Both numbers are now superseded.)
+  The exact LoopLab 1.0 regression (tests/baseline.test.js against
+  tests/baseline/*.txt) is part of every run and still passes unchanged.
+  Covers: engine core, the exact v1 regression baseline, auto-tune,
+  faults, troubleshooting, lessons, scenarios, exams (packaging, join,
+  grading, tamper detection), import/export, pressure display, settings,
+  command registry, layouts, arrange/copy-paste, metrics, recents and
+  recovery, UI wiring (every button refers to a real command; default
+  shortcuts unique; About links exact), chemistry (library data, palette,
+  save/load of the chosen chemical, acid/caustic mixing, neutralisation
+  example holds pH through every upset).
+  Added in the finalization pass: square-root valve law (liquid, gas,
+  choked, junction conservation), heat-capacity energy balance in tanks
+  and heaters, strong acid/base pH model, filtered PID derivative,
+  settling-time metric, and exact resume of an interrupted exam.
+
+=====================================================================
+6. WHERE THINGS ARE
+=====================================================================
+  index.html, css\            page and styles (shell.css = new shell)
+  src\core, physics, control, instruments, safety   engine
+  src\app                     command, layout and arrange logic
+  src\storage                 settings, projects, import/export
+  src\exams, assessment       exams and grading
+  src\scenarios               examples, lessons, troubleshooting
+  src\ui                      everything on screen
+  tests\                      automated tests
+  docs\REDESIGN_LOG.md        detailed change log of the redesign
+  KNOWN_LIMITATIONS.md        limitations list
+  packaging\build.ps1         rebuilds dist\LoopLab
+  dist\LoopLab\LoopLab.exe    the desktop app

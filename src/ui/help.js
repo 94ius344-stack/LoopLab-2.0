@@ -1,0 +1,103 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* In-app documentation: a full-window page with topics, the equipment and shortcut references generated
+   from the live data (palette, unit types, command registry), and About. Works offline. */
+import { TYPES, FAULTS } from "../engine.js";
+import { CHEMICALS } from "../core/chemicals.js";
+import { ITEMS, SECTIONS } from "./library.js";
+import { $ } from "./state.js";
+import { esc } from "./symbols.js";
+import { ico } from "./icons.js";
+import { C, poke } from "./registry.js";
+
+export const APP_VERSION = "2.0.0-dev";
+const GH = "https://github.com/94ius344-stack", LI = "https://www.linkedin.com/in/nour-m-41aa40363/";
+const k = id => { const s = C.keyOf(id); return s ? `<kbd>${esc(s)}</kbd>` : "" };
+const cmd = (id, t) => `<button class="lnk" data-cmd="${id}">${esc(t || C.get(id).label)}</button>`;
+
+const TOPICS = [
+ ["start", "Getting started", "book", () => `<p class="lead">LoopLab is a process-control trainer: you draw a small plant, add instruments and controllers, then run it and watch how the loops behave.</p>
+<h3>The window</h3><ul><li><b>Ribbon</b> (top): commands grouped by task. Selecting a valve, controller, pump or transmitter adds a tab with its own commands.</li>
+<li><b>Panels</b> (left, right, bottom): Equipment, Project, Tags, Properties, Trends, Alarms, Events and more. Right-click a panel tab to move or hide it; drag the edges to resize. ${cmd("lay.reset")} restores the current layout.</li>
+<li><b>Status bar</b> (bottom): project, save state, mode, process time, speed, alarms, checks, selection, zoom and the engine state.</li>
+<li><b>Command palette</b> ${k("view.palette")}: type part of any command name. Commands that cannot run now are greyed and say why.</li></ul>
+<h3>First steps</h3><ol><li>${cmd("file.new")} ${k("file.new")}, or open an example from the start screen.</li><li>Click equipment in the Equipment panel (or drag it onto the canvas). It is placed, not connected.</li><li>Hold <kbd>Ctrl</kbd> to show the ports, then drag from an outlet to an inlet to lay a pipe. Release a pipe on empty canvas and it ends in a product.</li>
+<li>Add a transmitter and drag it onto what it measures. Add a controller and, holding <kbd>Ctrl</kbd>, link the transmitter to PV and OP to the valve. The controller is tuned when both links exist.</li><li>${cmd("sim.runMode")} ${k("sim.runMode")} checks the flowsheet and starts the process.</li></ol>
+<p>New to control? ${cmd("learn.resume")} starts the first lesson.</p>`],
+ ["build", "Building a flowsheet", "build", () => `<h3>Adding equipment</h3><p>Click an item in the Equipment panel to place it next to the selection, or drag it to where you want it. Nothing is connected automatically.</p>
+<h3>Connecting</h3><ul><li>Hold <kbd>Ctrl</kbd>: every free port is shown (large dots are process ports, small dots are signal ports).</li><li>Drag from one port to a matching one: outlet to inlet makes a pipe, signal output to signal input makes a signal line. You can also click one port, then the other.</li>
+<li>Release a pipe from an outlet on empty canvas and it ends in a <b>product</b> there; from an inlet, it starts from a <b>feed</b>.</li><li>Transmitters have no pipe ports: drag a transmitter onto the vessel or pipe it measures (or select a pipe and use Measure in Properties).</li><li>To remove a link, click the pipe or signal line and press Delete.</li></ul>
+<h3>Selecting</h3><ul><li>Click a unit; Ctrl+click or Shift+click adds to the selection.</li><li>Shift+drag on empty canvas draws a selection box. ${k("edit.selectAll")} selects everything.</li><li>Drag a selected unit to move the whole selection.</li></ul>
+<h3>Editing</h3><p>${cmd("edit.copy")} ${k("edit.copy")}, ${cmd("edit.paste")} ${k("edit.paste")}, ${cmd("edit.duplicate")} ${k("edit.duplicate")} (pipes and signals between copied units come along; new tags are assigned), ${cmd("edit.rename")} ${k("edit.rename")}, ${cmd("edit.delete")} ${k("edit.delete")}. ${cmd("edit.undo")} ${k("edit.undo")} and ${cmd("edit.redo")} ${k("edit.redo")} cover every change in Build mode.</p>
+<h3>Arranging</h3><p>With two or more units selected, the Arrange commands align edges or centres; with three or more, they space units evenly.</p>
+<h3>Design checks</h3><p>The Issues panel lists errors (which stop the simulation) and warnings, such as unconnected ports or a controller acting the wrong way. Click a line to select the unit.</p>`],
+ ["control", "Loops and controllers", "control", () => `<h3>PID controller</h3><p>Positional PID on % of span: OP = I + Kc·e + D, integral I += Kc·e·dt/Ti, derivative on PV (no kick on set-point changes). Reverse acting: e = SP − PV; direct: e = PV − SP.</p>
+<ul><li><b>MAN</b>: you set the output. The set point tracks the measurement, so switching to AUTO is bumpless.</li><li><b>AUTO</b>: the controller moves the output to hold the set point.</li><li><b>CAS</b>: the set point comes from a master controller wired to the SP input.</li>
+<li><b>Anti-windup</b>: when the output saturates, the integral is back-calculated so the output sits exactly at the limit.</li><li><b>Bad measurement</b>: the controller sheds to MAN.</li></ul>
+<h3>Auto-tune</h3><p>${cmd("ctl.tune")} runs an open-loop bump test (±15 % output) on a copy of the plant, fits a first-order-plus-dead-time or integrating model, and applies SIMC rules (Skogestad 2003). A closed-loop check on a copy then reduces Kc if the overshoot is above 15 %. The running plant is not disturbed.</p>
+<h3>Choosing the action</h3><p>If opening the valve raises the measurement, the controller must be reverse acting. A wrong action makes the loop run away; the design checks warn about it.</p>
+<h3>Other blocks</h3><p>Hand station, ratio, sum/bias, gain, split range, high/low select, lead-lag and difference blocks build cascade, ratio, override and feed-forward schemes.</p>`],
+ ["run", "Running the simulation", "run", () => `<p>${cmd("sim.runMode")} ${k("sim.runMode")} compiles and checks the flowsheet. ${cmd("sim.toggle")} ${k("sim.toggle")} starts and pauses the clock; ${cmd("sim.step")} ${k("sim.step")} advances a paused process by 1 s. Speeds 1×, 5× and 20× are available.</p>
+<p>The engine solves a pressure–flow network every 0.1 s: pumps and compressors add head, valves and pipes take it, vessels hold inventory, energy and composition. Random noise uses a seeded generator, so a run can be replayed exactly (exams rely on this).</p>
+<p>${cmd("sim.restart")} ${k("sim.restart")} returns the process to its start; ${cmd("sim.build")} ${k("sim.build")} goes back to editing.</p>
+<p>If the engine meets an impossible state it stops and shows a red bar with the reason; return to Build mode to fix the flowsheet.</p>`],
+ ["trends", "Trends, alarms and analysis", "trend", () => `<h3>Trends</h3><p>Pin a transmitter with ${cmd("u.trend")}. The trend window (2 to 30 minutes) is in Analysis and in Settings. ${cmd("an.csv")} writes the recorded values in engineering units.</p>
+<h3>Alarms and events</h3><p>Transmitter limits raise alarms (shown in the Alarms panel and the status bar). The Events panel logs operator actions, mode changes, trips, faults and disturbances with process time.</p>
+<h3>Performance</h3><p>The Performance panel computes, for each controller over the trend window: IAE, ISE, largest error, overshoot after the last set-point step, valve travel, output reversals and the share of time within ±2 % of the set point. ${cmd("an.pin")} keeps the current figures so later runs (for example after retuning) are compared against them.</p>`],
+ ["events", "Disturbances, faults and history", "fault", () => `<p>In your own projects (not in lessons or exams) you can test the control system:</p>
+<ul><li>${cmd("sim.disturb")}: step an operating value such as a feed rate, supply pressure, temperature, valve opening or set point.</li>
+<li>${cmd("sim.fault")}: make equipment fail now. Available faults: ${Object.values(FAULTS).map(f => esc(f.l)).join(", ")}. ${cmd("fault.repair")} or ${cmd("sim.repairAll")} clears them.</li>
+<li>${cmd("sim.snapshot")} ${k("sim.snapshot")} keeps the whole process state. The History panel also keeps an automatic point every 10 s of process time (the last 5 minutes), so you can rewind after a mistake.</li></ul>`],
+ ["learn", "Lessons and troubleshooting", "lesson", () => `<p>Lessons teach one idea at a time with a goal that LoopLab checks while you work. Troubleshooting scenarios hide a fault in a running plant: find it, report it with ${cmd("learn.diagnose")}, then stabilise the plant. Progress and best scores are kept on this computer (Settings › Learning can reset them).</p>`],
+ ["exams", "Exams", "exam", () => `<h3>For instructors</h3><ol><li>${cmd("exam.create")}: choose a scenario, time limit and settings. LoopLab saves an exam file (.looplab-exam) and shows its code, such as LOOP-7K2M-Q4R.</li><li>Give students both the file and the code.</li><li>Collect their result files and open them in ${cmd("exam.grade")}.</li></ol>
+<h3>For students</h3><ol><li>${cmd("exam.join")}, type the code.</li><li>Open the exam file you were given. LoopLab checks that the file matches the code.</li><li>Read the instructions, enter your name, start. When you finish, save the result file and hand it in.</li></ol>
+<h3>What the code does, and does not do</h3><p>LoopLab works offline, so a code alone cannot download an exam: the code is a checksum of the exam file. It detects a file that was edited, damaged or belongs to another exam. Exam and result files are scrambled so their contents are not readable at a glance, but they are <b>not encrypted</b> and are not proof against a determined student. Grading replays the student's recorded actions on the exam's seeded plant and recalculates the score; it does not trust the score written in the file, and it reports results whose replay does not match.</p>`],
+ ["files", "Saving and files", "save", () => `<ul><li>${cmd("file.save")} ${k("file.save")} writes the project to its file; the first time it asks where. ${cmd("file.saveAs")} ${k("file.saveAs")} picks a new file. Where the browser cannot write files directly, LoopLab downloads a copy and says so.</li>
+<li>${cmd("file.open")} ${k("file.open")} opens .looplab and .json projects, including LoopLab 1.0 exports.</li><li>${cmd("file.saveLib")} keeps a project inside LoopLab on this computer.</li>
+<li>Unsaved work is autosaved for recovery (Settings › Files). After a crash the start screen offers to recover it. Autosave is not a replacement for Save.</li>
+<li>LoopLab asks before closing or replacing a project with unsaved changes.</li></ul>`],
+ ["chem", "Chemicals and pH control", "disturb", chemHelp],
+ ["equipment", "Equipment reference", "equip", equipment],
+ ["keys", "Keyboard shortcuts", "keys", keysRef],
+ ["about", "About", "info", aboutHTML]
+];
+function chemHelp() {
+ return `<p class="lead">The Chemicals section of the Equipment panel holds ready-made feeds for common process chemicals. Choosing one sets the feed's pH, heat capacity (cp) and supply temperature; you can change the chemical of any feed later in Properties › Fluid.</p>
+<h3>What is modelled</h3><ul><li><b>pH</b>: each stream carries an excess-base value; streams and tanks mix it linearly, which gives a titration-like curve (gentler than a real strong acid/base titration).</li><li><b>Heat capacity</b>: feeds carry their own cp through pipes and heaters. Vessels and exchangers still use water's cp.</li><li><b>Temperature</b> and the generic composition value.</li></ul>
+<h3>What is not modelled</h3><p>Density, viscosity, concentration changes from dilution, reactions, gas release and buffering. pH values of the chemicals are representative values for the model (0–14), not measured values of the concentrated product. Hazard notes are reference information only.</p>
+<h3>pH control</h3><ul><li>Use a <b>pH transmitter</b> (Sensors › pH) on the tank or pipe.</li><li><b>pH ctrl</b> (Control) is a PID controller with set point pH 7 and tag AIC. Reverse acting when the reagent raises the pH (caustic), direct when it lowers it (acid).</li><li>Drive a <b>dosing pump</b> (Movers): a positive-displacement pump whose flow is proportional to the controller output, or a control valve on a pressurised reagent feed.</li>
+<li>For acid <i>and</i> caustic, use a <b>split range</b> block. For large flow changes add a flow loop in cascade.</li><li>Mix tanks give the residence time a pH loop needs; small volumes make pH loops hard to tune.</li></ul>
+<h3>Chemicals available</h3><table class="ktab"><tr><th>Chemical</th><th>Formula</th><th>pH</th><th>cp kJ/kg·K</th><th>Hazard</th></tr>${Object.values(CHEMICALS).map(c => `<tr><td>${esc(c.n)}</td><td>${esc(c.f)}</td><td>${c.pH}</td><td>${c.cp}</td><td class="g">${esc(c.haz || "—")}</td></tr>`).join("")}</table>
+<p>Example: <b>Neutralisation with a dosing pump</b> on the start screen (acid waste, caustic dosing pump on pH, level control on the outlet).</p>`
+}
+function equipment() {
+ return `<p class="lead">Every item in the Equipment panel. Defaults can be changed in Properties.</p>` + SECTIONS.map(([h, list]) => `<h3>${esc(h[0] + h.slice(1).toLowerCase())}</h3><table class="ktab"><tr><th>Item</th><th>Type</th><th>Tag prefix</th><th>Faults</th></tr>${list.map(id => { const it = ITEMS[id], T = TYPES[it.t] || {}; const f = Object.values(FAULTS).filter(x => x.on === it.t).map(x => x.l).join(", ");
+  return `<tr><td>${esc(it.l)}</td><td>${esc(T.n || it.t)}</td><td>${esc((it.p && it.p.pre) || T.pre || "—")}</td><td class="g">${esc(f || "—")}</td></tr>` }).join("")}</table>`).join("")
+}
+function keysRef() {
+ const L = C.all().filter(c => C.keyOf(c.id)).sort((a, b) => (a.group || "").localeCompare(b.group || "") || a.label.localeCompare(b.label));
+ return `<p class="lead">Current shortcuts, including any you changed. ${cmd("app.keys", "Change shortcuts")}. Shortcuts do not fire while you type in a text field, except Save, Open, New, Export, the command palette and Help.</p><table class="ktab"><tr><th>Command</th><th>Group</th><th>Keys</th></tr>${L.map(c => `<tr><td>${esc(c.label)}</td><td class="g">${esc(c.group || "")}</td><td>${k(c.id)}</td></tr>`).join("")}
+<tr><td>Zoom the canvas</td><td class="g">View</td><td><kbd>Ctrl+wheel</kbd></td></tr><tr><td>Add to selection</td><td class="g">Edit</td><td><kbd>Ctrl+click</kbd> <kbd>Shift+click</kbd></td></tr><tr><td>Box select</td><td class="g">Edit</td><td><kbd>Shift+drag</kbd></td></tr></table>`
+}
+export function aboutHTML() {
+ return `<div class="about"><h2>LoopLab</h2><p class="lead">Process Control Training &amp; Simulation · version ${APP_VERSION}</p>
+<table class="kv2"><tr><th>Developer</th><td>Nour Mustafa</td></tr><tr><th>GitHub</th><td><a href="${GH}" target="_blank" rel="noopener">${GH.replace("https://", "")}</a></td></tr>
+<tr><th>LinkedIn</th><td><a href="${LI}" target="_blank" rel="noopener">${LI.replace("https://www.", "")}</a></td></tr><tr><th>Email</th><td class="mu">Not provided</td></tr></table>
+<h3>Copyright and licence</h3><p>© 2026 Nour Mustafa. All rights reserved. LoopLab is proprietary software; no open-source licence is granted.</p>
+<h3>Credits</h3><p>IBM Plex Sans and IBM Plex Mono typefaces © IBM Corp., used under the SIL Open Font License 1.1. The fonts are bundled with LoopLab and load from this computer; LoopLab makes no network requests.</p>
+<p>Controller tuning follows the SIMC rules of S. Skogestad (2003). Instrument tags follow the ISA-5.1 convention.</p></div>`
+}
+
+let topic = "start";
+export function openHelp(t) { if (t) topic = t; $("page").dataset.kind = "help"; $("page").classList.add("on"); render(); poke() }
+function render() {
+ const T = TOPICS.find(x => x[0] === topic) || TOPICS[0];
+ $("page").innerHTML = `<nav aria-label="Help topics"><button class="back" data-pclose>${ico("x")} Close help</button><h2>Help</h2>${TOPICS.map(([id, l, ic]) => `<button data-htopic="${id}" class="${id === T[0] ? "on" : ""}">${ico(ic)}${esc(l)}</button>`).join("")}</nav><div class="pc"><div class="doc">${T[0] === "about" ? "" : `<h1>${esc(T[1])}</h1>`}${T[3]()}</div></div>`;
+ setTimeout(() => poke(), 0)
+}
+$("page").addEventListener("click", e => {
+ if ($("page").dataset.kind !== "help") return;
+ if (e.target.closest("[data-pclose]")) { $("page").classList.remove("on"); poke(); return }
+ const b = e.target.closest("[data-htopic]"); if (b) { topic = b.dataset.htopic; render(); $("page").querySelector(".pc").scrollTop = 0; return }
+ if (e.target.closest("[data-cmd]")) { const id = e.target.closest("[data-cmd]").dataset.cmd; if (!id.startsWith("help.") && id !== "app.keys") $("page").classList.remove("on") }
+}, true);

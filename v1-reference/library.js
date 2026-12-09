@@ -1,0 +1,39 @@
+"use strict";
+/* parts library: palette sections and the "add next" suggestions */
+const ITEMS={
+ feed:{t:"feed",p:{mode:"F",F:2},l:"Feed"},product:{t:"product",l:"Product"},
+ steam:{t:"feed",p:{mode:"P",P:10,T:180,pre:"STM",ico:"STM"},l:"Steam"},cw:{t:"feed",p:{mode:"P",P:4,T:25,pre:"CWS",ico:"CW"},l:"Cool. water"},
+ flare:{t:"product",p:{P:0,pre:"FLR",ico:"FLR"},l:"Flare"},drain:{t:"product",p:{P:0,pre:"DRN",ico:"DRN"},l:"Drain"},
+ tank:{t:"tank",l:"Tank"},reactor:{t:"tank",p:{style:"reactor",heater:true,Qmax:1500},l:"Reactor"},
+ drum:{t:"drum",l:"Drum"},bullet:{t:"drum",p:{style:"h"},l:"Bullet"},sphere:{t:"drum",p:{style:"s",pre:"SP"},l:"Sphere"},
+ mixer:{t:"mixer",l:"Mixer"},splitter:{t:"splitter",l:"Tee"},filter:{t:"filter",l:"Strainer"},
+ valve:{t:"valve",l:"Control"},bfly:{t:"valve",p:{st:"butterfly",ch:"eq"},l:"Butterfly"},xv:{t:"valve",p:{st:"xv",open:100,pre:"XV"},l:"On/off"},
+ gate:{t:"valve",p:{st:"gate",open:100},l:"Gate"},globe:{t:"valve",p:{st:"hand"},l:"Globe"},ball:{t:"valve",p:{st:"ball",open:100},l:"Ball"},
+ plug:{t:"valve",p:{st:"plug",open:100},l:"Plug"},diaph:{t:"valve",p:{st:"diaphragm",open:100},l:"Diaphragm"},needle:{t:"valve",p:{st:"needle",Gmax:1},l:"Needle"},
+ check:{t:"valve",p:{st:"check",open:100,pre:"NRV"},l:"Check"},orifice:{t:"valve",p:{st:"orifice",open:100,Gmax:30,pre:"FE"},l:"Orifice"},
+ psv:{t:"psv",l:"Relief"},rd:{t:"psv",p:{st:"rd",pre:"PSE"},l:"Rupt. disk"},bpr:{t:"psv",p:{st:"bpr",set:3,pre:"PCV"},l:"Back-pr. reg"},prv:{t:"psv",p:{st:"prv",set:2,pre:"PCV"},l:"Pr. reducer"},
+ trip:{t:"trip",l:"Trip"},esd:{t:"esd",l:"ESD"},
+ pump:{t:"pump",l:"Pump"},pdpump:{t:"pump",p:{st:"pd"},l:"PD pump"},comp:{t:"comp",l:"Compr."},blower:{t:"comp",p:{st:"fan",head:0.5,Fr:60,pre:"B"},l:"Blower"},
+ hx:{t:"hx",l:"Shell-tube"},plate:{t:"hx",p:{st:"plate",UA:25},l:"Plate HX"},heater:{t:"heater",l:"Heater"},steamh:{t:"heater",p:{st:"steam"},l:"Steam htr"},
+ cooler:{t:"cooler",l:"Cooler"},aircool:{t:"cooler",p:{st:"air",Tcw:35,eff:0.6,pre:"EA"},l:"Air cooler"},furnace:{t:"furnace",l:"Furnace"},
+ "tx:FT":{t:"tx",p:{k:"FT"},l:"Flow"},"tx:LT":{t:"tx",p:{k:"LT"},l:"Level"},"tx:PT":{t:"tx",p:{k:"PT"},l:"Press."},"tx:TT":{t:"tx",p:{k:"TT"},l:"Temp."},
+ "tx:pH":{t:"tx",p:{k:"AT",v:"pH"},l:"pH"},"tx:x":{t:"tx",p:{k:"AT",v:"x"},l:"Comp."},
+ lsw:{t:"tx",p:{k:"LT",sw:true,pre:"LSH",h:80},l:"Lvl switch"},psw:{t:"tx",p:{k:"PT",sw:true,pre:"PSH"},l:"Prs switch"},tsw:{t:"tx",p:{k:"TT",sw:true,pre:"TSH"},l:"Tmp switch"},fsw:{t:"tx",p:{k:"FT",sw:true,pre:"FSL"},l:"Flow switch"},
+ pg:{t:"tx",p:{k:"PT",ind:true,pre:"PI"},l:"P gauge"},tg:{t:"tx",p:{k:"TT",ind:true,pre:"TI"},l:"T gauge"},lg:{t:"tx",p:{k:"LT",ind:true,pre:"LG"},l:"Lvl glass"},
+ pid:{t:"pid",l:"PID"},hic:{t:"hic",l:"Hand st."},ratio:{t:"ratio",l:"Ratio"},sum:{t:"sum",l:"Sum/bias"},gain:{t:"gain",l:"Gain"},split:{t:"split",l:"Split rng"},
+ hs:{t:"sel",p:{fn:"HS"},l:"High sel."},ls:{t:"sel",p:{fn:"LS"},l:"Low sel."},ll:{t:"ll",l:"Lead-lag"},diff:{t:"diff",l:"Diff."}};
+const SECTIONS=[["SOURCES",["feed","product","steam","cw","flare","drain"]],["VESSELS",["tank","reactor","drum","bullet","sphere","mixer","splitter"]],
+ ["VALVES",["valve","bfly","xv","globe","gate","ball","plug","diaph","needle","check","orifice","filter"]],["MOVERS",["pump","pdpump","comp","blower"]],
+ ["HEAT",["hx","plate","heater","steamh","cooler","aircool","furnace"]],["SAFETY",["psv","rd","bpr","prv","trip","esd"]],
+ ["SENSORS",["tx:FT","tx:LT","tx:PT","tx:TT","tx:pH","tx:x","lsw","psw","tsw","fsw","pg","tg","lg"]],["CONTROL",["pid","hic","ratio","sum","gain","split","hs","ls","ll","diff"]]];
+/* add-next buttons, by unit type: [label, action] */
+const DOWN=[["Product","it:product"],["Tank","it:tank"],["Valve","it:valve"],["Pump","it:pump"],["Flow","it:tx:FT"],["Temp.","it:tx:TT"]];
+const NEXT={
+ feed:[["Valve","it:valve"],["Pump","it:pump"],["Tank","it:tank"],["Exchanger","it:hx"],["Heater","it:heater"],["Product","it:product"]],
+ tank:[["Outlet","outlet"],["Pump out","pumpout"],["Level","it:tx:LT"],["Temp.","it:tx:TT"],["Inlet","inlet"],["Trip","trip"]],
+ drum:[["Outlet","outlet"],["Relief","relief"],["Press.","it:tx:PT"],["Inlet","inlet"]],
+ mixer:[["Product","it:product"],["Valve","it:valve"],["Flow","it:tx:FT"]],splitter:[["Product","it:product"],["Valve","it:valve"],["Flow","it:tx:FT"]],
+ valve:DOWN,pump:DOWN,comp:[["Drum","it:drum"],["Product","it:product"],["Press.","it:tx:PT"]],filter:DOWN,psv:[["Flare","it:flare"],["Product","it:product"]],
+ hx:[["Product","it:product"],["Temp.","it:tx:TT"],["Tank","it:tank"],["Valve","it:valve"]],heater:[["Temp.","it:tx:TT"],["Product","it:product"],["Tank","it:tank"]],
+ furnace:[["Temp.","it:tx:TT"],["Product","it:product"],["Drum","it:drum"]],cooler:[["Temp.","it:tx:TT"],["Product","it:product"],["Tank","it:tank"]],
+ tx:[["Controller","pid"],["Trip","trip"]]};

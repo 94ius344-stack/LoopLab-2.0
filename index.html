@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Copyright (c) 2026 Nour Mustafa. All rights reserved. LoopLab — Process Control Training & Simulation. -->
+<title>LoopLab</title>
+<meta name="claude:search" content="LoopLab: a dynamic process-control trainer. Build a flowsheet from 60+ parts (feeds, utilities, tanks, reactors, drums, control and manual valves, relief valves, rupture disks, regulators, pumps, compressors, exchangers, furnaces, sensors, switches, PID, ratio, selectors, trips, ESD), then simulate it. Examples cover feedback, feedforward, ratio, cascade, split range, override, heat exchanger, furnace, overfill trip and relief valve.">
+<script>try{const S=JSON.parse(localStorage.getItem("looplab.settings.v3")||localStorage.getItem("looplab.settings.v2")||"{}")||{},t=S.theme||"system",r=document.documentElement;r.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;if(S.uiScale&&S.uiScale!==100)r.style.zoom=S.uiScale/100}catch(_){}</script>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="icon" type="image/png" href="assets/icon-64.png">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/shell.css">
+</head><body class="build">
+<div id="app" class="app">
+ <header class="tbar" id="tbar">
+  <button id="appB" class="appb" aria-haspopup="menu" title="File menu (Alt+F)">File</button>
+  <div class="qa" id="qa" aria-label="Quick access"></div>
+  <div class="ttl"><span class="brand"><i></i>LoopLab</span><span class="dash" id="ttlDash">—</span><input class="nm" id="nmI" aria-label="Project name" spellcheck="false"><span class="mod" id="modDot" title="Unsaved changes"></span></div>
+  <span class="sp"></span>
+  <button class="srch" id="cmdB" title="Search commands (Ctrl+Shift+P)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Search commands</span><kbd>Ctrl+Shift+P</kbd></button>
+  <button class="ib thB" aria-label="Theme" title="Theme"></button>
+  <button class="ib setB" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+ </header>
+ <nav class="ribbon" id="ribbon" aria-label="Ribbon"><div class="rtabs" id="rtabs" role="tablist"></div><div class="rbody" id="rbody"></div></nav>
+
+ <main class="ws" id="ws">
+  <section id="home" class="screen on" aria-label="Start"></section>
+  <section id="sheet" class="screen" aria-label="Workspace">
+   <div class="work" id="work">
+    <aside class="dock" id="dk-left" data-dock="left"><div class="dtabs"></div><div class="dbody"></div></aside>
+    <div class="split v" data-split="left" title="Drag to resize"></div>
+    <div class="center">
+     <div class="mid">
+      <div class="cvw" id="cvw">
+       <svg id="cv"><defs>
+        <pattern id="gp" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r=".9" class="gdot"/></pattern>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L10 5L0 9z" class="mk-p"/></marker>
+        <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" class="mk-s"/></marker>
+       </defs><g id="world"></g><g id="ghost"></g><rect id="band" class="band0" x="0" y="0" width="0" height="0"/></svg>
+       <div class="acts so" id="acts"></div>
+       <div class="score" id="score"></div>
+       <div class="pill" id="pill"><span id="pillT"></span><button id="pillX">Cancel</button></div>
+       <div class="ebar" id="ebar" role="alert"></div>
+       <div class="zc"><button id="zin" aria-label="Zoom in" title="Zoom in (Ctrl+=)">+</button><button id="zout" aria-label="Zoom out" title="Zoom out (Ctrl+-)">−</button><button id="zfit" aria-label="Fit to window" title="Fit to window (Ctrl+0)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
+      </div>
+     </div>
+     <div class="split h" data-split="bottom" title="Drag to resize"></div>
+     <div class="bot" id="bot">
+      <section class="dock" id="dk-bottom" data-dock="bottom"><div class="dtabs"></div><div class="dbody"></div></section>
+      <div class="split v" data-split="side" title="Drag to resize"></div>
+      <section class="dock" id="dk-side" data-dock="side"><div class="dtabs"></div><div class="dbody"></div></section>
+     </div>
+    </div>
+    <div class="split v" data-split="right" title="Drag to resize"></div>
+    <aside class="dock" id="dk-right" data-dock="right"><div class="dtabs"></div><div class="dbody"></div></aside>
+   </div>
+  </section>
+ </main>
+
+ <footer class="sbar" id="sbar" aria-label="Status bar">
+  <span class="si" id="sbProj" title="Project"></span>
+  <span class="si" id="sbSave"></span>
+  <span class="si" id="sbMode"></span>
+  <span class="si num" id="clk" title="Simulation time">0:00</span>
+  <span class="si num" id="sbSpeed" title="Simulation speed"></span>
+  <span class="si" id="sbAlm" title="Active alarms"></span>
+  <span class="si" id="sbChk" title="Design checks"></span>
+  <span class="sp"></span>
+  <span class="si" id="sbSel"></span>
+  <span class="si num" id="sbZoom" title="Zoom"></span>
+  <span class="si" id="sbEng" title="Simulation engine"></span>
+  <span class="si" id="sbLay" title="Workspace layout"></span>
+ </footer>
+</div>
+
+<!-- Panels: moved into the docks by the workspace layout. -->
+<div id="pstore" hidden>
+ <section class="pn" data-panel="palette"><div class="pal" id="pal"><div class="tabs" id="tabs"></div><div class="its" id="its"></div></div></section>
+ <section class="pn" data-panel="explorer"><div class="plist" id="pExp"></div></section>
+ <section class="pn" data-panel="tags"><div class="tags" id="tags"><div id="tagL"></div></div></section>
+ <section class="pn" data-panel="task"><div id="taskP"></div><div class="empty" id="taskE">No lesson, scenario or exam is open. Open one from Learning or the start page.</div></section>
+ <section class="pn" data-panel="properties"><aside class="insp" id="insp"></aside></section>
+ <section class="pn" data-panel="trends"><div class="trend"><div class="lg" id="lg"></div><canvas id="tr"></canvas></div></section>
+ <section class="pn" data-panel="alarms"><div class="plist" id="alm"></div></section>
+ <section class="pn" data-panel="events"><div class="plist" id="pEv"></div></section>
+ <section class="pn" data-panel="issues"><div class="plist" id="pIss"></div></section>
+ <section class="pn" data-panel="metrics"><div class="plist" id="pMet"></div></section>
+ <section class="pn" data-panel="history"><div class="plist" id="pHist"></div></section>
+ <section class="pn" data-panel="siminfo"><div class="plist" id="pSim"></div></section>
+</div>
+
+<div class="pop menu" id="menu" role="menu"></div>
+<div class="pop menu" id="ctx" role="menu"></div>
+<div class="tip" id="tip" role="tooltip"></div>
+<div id="cmdp" class="cmdp" role="dialog" aria-label="Command palette"><div class="cbx"><input id="cmdI" placeholder="Type a command…" autocomplete="off" spellcheck="false" aria-label="Search commands"><div class="cl" id="cmdL" role="listbox"></div><div class="cf" id="cmdF"></div></div></div>
+<div id="page" class="page" role="dialog" aria-modal="true"></div>
+<div id="modal"><div class="bx" id="mbx"></div></div>
+<div id="toasts" aria-live="polite"></div>
+<script type="module" src="src/ui/app.js"></script>
+</body></html>

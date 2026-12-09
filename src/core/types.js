@@ -1,0 +1,53 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* Equipment and block type definitions.
+   ports: [name, dx, dy, kind ("p" process | "s" signal), direction ("in" | "out")]
+   box:   symbol bounding box relative to the unit origin
+   p:     default parameters */
+
+export const TYPES = {
+ feed:{n:"Feed",cat:"proc",pre:"FD",box:[-30,-13,30,13],ports:[["out",30,0,"p","out"]],p:{mode:"P",P:3,F:5,T:20,pH:7,x:0,cp:4.18}},
+ product:{n:"Product",cat:"proc",pre:"PR",box:[-30,-13,30,13],ports:[["in",-30,0,"p","in"]],p:{P:0}},
+ tank:{n:"Tank",cat:"proc",pre:"TK",node:"tank",box:[-40,-60,40,60],ports:[["in1",-20,-60,"p","in"],["in2",20,-60,"p","in"],["in3",-40,-30,"p","in"],["out1",0,60,"p","out"],["out2",40,40,"p","out"],["q",-40,40,"s","in"]],p:{area:1,height:2,L0:50,T0:20,pH0:7,x0:0,heater:false,Qmax:3000,q:0}},
+ drum:{n:"Gas drum",cat:"proc",pre:"V",node:"drum",box:[-30,-50,30,50],ports:[["in1",-30,-25,"p","in"],["in2",-30,25,"p","in"],["out1",30,-25,"p","out"],["out2",30,25,"p","out"]],p:{C:50,P0:3,mawp:10}},
+ mixer:{n:"Mixer",cat:"proc",pre:"MX",node:"junc",box:[-12,-12,12,12],ports:[["in1",-12,-7,"p","in"],["in2",-12,7,"p","in"],["in3",0,-12,"p","in"],["out",12,0,"p","out"]],p:{}},
+ splitter:{n:"Splitter (tee)",cat:"proc",pre:"TE",node:"junc",box:[-12,-12,12,12],ports:[["in",-12,0,"p","in"],["out1",12,-7,"p","out"],["out2",12,7,"p","out"],["out3",0,12,"p","out"]],p:{}},
+ valve:{n:"Valve",cat:"eq",pre:"HV",inline:true,box:[-14,-22,14,10],ports:[["in",-14,0,"p","in"],["out",14,0,"p","out"],["op",0,-22,"s","in"],["ts",0,10,"s","in"]],p:{Gmax:10,open:50,ch:"lin",fail:"FC"}},
+ psv:{n:"Relief valve",cat:"eq",pre:"PSV",inline:true,box:[-14,-24,14,12],ports:[["in",-14,0,"p","in"],["out",14,0,"p","out"]],p:{set:6,Gmax:20}},
+ pump:{n:"Pump",cat:"eq",pre:"P",inline:true,box:[-16,-16,16,18],ports:[["in",-16,0,"p","in"],["out",16,0,"p","out"],["ts",0,-16,"s","in"],["op",-16,-12,"s","in"]],p:{on:true,head:3,Fr:20,spd:100,st:"cent",Fpd:2}},
+ comp:{n:"Compressor",cat:"eq",pre:"K",inline:true,box:[-18,-16,18,16],ports:[["in",-18,0,"p","in"],["out",18,0,"p","out"],["ts",0,-16,"s","in"],["op",-18,-12,"s","in"]],p:{on:true,head:6,Fr:40,spd:100}},
+ hx:{n:"Heat exchanger",cat:"eq",pre:"E",inline:true,box:[-30,-16,30,16],ports:[["in",-30,0,"p","in"],["out",30,0,"p","out"],["sin",15,-16,"p","in"],["sout",-15,16,"p","out"]],pair:{in:"out",sin:"sout"},p:{UA:12}},
+ heater:{n:"Heater",cat:"eq",pre:"E",inline:true,box:[-20,-14,20,12],ports:[["in",-20,0,"p","in"],["out",20,0,"p","out"],["q",0,-14,"s","in"],["ts",0,12,"s","in"]],p:{Qmax:500,q:50}},
+ furnace:{n:"Furnace",cat:"eq",pre:"H",inline:true,box:[-24,-34,24,30],ports:[["in",-24,18,"p","in"],["out",24,-12,"p","out"],["q",0,30,"s","in"],["ts",-24,0,"s","in"]],p:{Qmax:3000,q:50}},
+ cooler:{n:"Cooler",cat:"eq",pre:"E",inline:true,box:[-16,-16,16,16],ports:[["in",-16,0,"p","in"],["out",16,0,"p","out"],["q",0,-16,"s","in"]],p:{Tcw:25,eff:0.8,q:100}},
+ tx:{n:"Transmitter",cat:"inst",sig:true,box:[-14,-14,14,14],ports:[["out",14,0,"s","out"]],p:{k:"FT",v:"F",tg:null,lo:0,hi:20,hh:null,h:null,l:null,ll:null}},
+ filter:{n:"Strainer",cat:"eq",pre:"FL",inline:true,box:[-14,-12,14,12],ports:[["in",-14,0,"p","in"],["out",14,0,"p","out"]],p:{G:40,foul:1}},
+ sel:{n:"Selector",cat:"ctl",pre:"UY",sig:true,box:[-14,-14,14,14],ports:[["a",-14,-7,"s","in"],["b",-14,7,"s","in"],["out",14,0,"s","out"]],p:{fn:"HS"}},
+ ll:{n:"Lead-lag",cat:"ctl",pre:"FY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,0,"s","in"],["out",14,0,"s","out"]],p:{k:1,lead:0,lag:10}},
+ hic:{n:"Hand station",cat:"ctl",pre:"HIC",sig:true,box:[-16,-16,16,16],ports:[["out",16,0,"s","out"]],p:{op:50}},
+ esd:{n:"ESD button",cat:"ctl",pre:"HS",sig:true,box:[-16,-16,16,16],ports:[["out",16,0,"s","out"]],p:{on:false}},
+ trip:{n:"Trip",cat:"ctl",pre:"I",sig:true,box:[-16,-16,16,16],ports:[["in",-16,0,"s","in"],["out",16,0,"s","out"]],p:{dir:">",lim:90,latch:true,byp:false}},
+ pid:{n:"PID controller",cat:"ctl",sig:true,box:[-18,-18,18,18],ports:[["pv",-18,0,"s","in"],["sp",0,-18,"s","in"],["op",18,0,"s","out"]],p:{sp:50,kc:1,ti:30,td:0,action:"reverse",mode:"AUTO",op:50}},
+ sum:{n:"Summer Σ",cat:"ctl",pre:"FY",sig:true,box:[-14,-14,14,14],ports:[["a",-14,-7,"s","in"],["b",-14,7,"s","in"],["out",14,0,"s","out"]],p:{ka:1,kb:1,b0:50}},
+ gain:{n:"Gain / bias K",cat:"ctl",pre:"FY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,0,"s","in"],["out",14,0,"s","out"]],p:{k:1,b:0}},
+ ratio:{n:"Ratio ×",cat:"ctl",pre:"FFY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,-7,"s","in"],["r",-14,7,"s","in"],["out",14,0,"s","out"]],p:{R:0.5,rlo:0,rhi:1}},
+ split:{n:"Split range",cat:"ctl",pre:"PY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,0,"s","in"],["a",14,-7,"s","out"],["b",14,7,"s","out"]],p:{}},
+ diff:{n:"Difference Δ",cat:"ctl",pre:"PDY",sig:true,box:[-14,-14,14,14],ports:[["a",-14,-7,"s","in"],["b",-14,7,"s","in"],["out",14,0,"s","out"]],p:{}}
+};
+
+/** Valve styles with no actuator (hand-operated or self-acting). */
+export const MANV = new Set(["gate", "ball", "plug", "diaphragm", "needle", "check", "orifice", "hand"]);
+/** Types that take the loop number in their tag (instruments and control blocks). */
+export const INSTR = new Set(["tx", "pid", "valve", "psv", "trip", "sel", "ll", "hic", "esd", "sum", "gain", "ratio", "split", "diff"]);
+
+/* Operating values vs design values.
+   v1 stores both in `unit.p`. Moving them would break every saved sheet, so instead this
+   table names, per type, the fields an operator may change while simulating. Everything
+   else in `p` is design configuration. The recorder, undo and exams use this table.
+   Note: the PID also writes sp (tracking / cascade), op and mode (shedding) itself. */
+export const OPERATING = {
+  feed: ["F", "P", "T"], product: ["P"], tank: ["heater", "q"], valve: ["open"],
+  pump: ["on", "spd"], comp: ["on", "spd"], heater: ["q"], furnace: ["q"], cooler: ["q"],
+  pid: ["sp", "op", "mode"], hic: ["op"], trip: ["byp"], esd: ["on"], ratio: ["R"]
+};
+export const isOperating = (type, field) => !!(OPERATING[type] && OPERATING[type].includes(field));

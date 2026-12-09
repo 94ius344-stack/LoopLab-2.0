@@ -1,0 +1,98 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation.
+   Design tokens. Every colour, size and font in the UI comes from here.
+
+   Colour rules
+   - Neutral greys carry the process. Colour is semantic only:
+       warn (yellow)   advisory / low-priority alarm, value outside its normal band
+       alarm (orange)  high-priority alarm
+       crit (red)      critical alarm, trip activated, rupture
+       ovr (violet)    bypassed / overridden / manual override of a safety function
+       bad (magenta)   bad measurement quality (instrument fault)
+       acc (blue)      interaction only: selection, focus, setpoints, links
+   - Never use colour alone: alarms also carry a shape (diamond 1, triangle 2, square 3).
+   - Text colours meet WCAG AA (4.5:1) on --bg-panel and --bg-canvas in both themes. */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas:   #F6F7F9;   /* flowsheet */
+  --bg-chrome:   #ECEFF3;   /* toolbar, sidebars, dock */
+  --bg-panel:    #FFFFFF;   /* inputs, popovers, faceplate fields */
+  --bg-sunken:   #E3E7EC;   /* bar tracks, disabled fields */
+  --bg-hover:    #E1E6EC;
+  --bg-select:   #DCE8F7;
+  --line:        #D3D9E0;
+  --line-strong: #B4BDC8;
+  --tx:          #111820;
+  --tx-2:        #46505D;
+  --tx-3:        #5F6B79;
+  --eq:          #2E3946;   /* equipment outline */
+  --eq-fill:     #FFFFFF;
+  --eq-2:        #7D8896;   /* secondary linework: signal lines, leaders */
+  --fluid:       #C9DBEE;   /* liquid inventory */
+  --fluid-line:  #8FB1D6;
+  --band:        #E6EBF0;   /* normal operating band on bars */
+  --acc:         #0A64C2;
+  --acc-tx:      #FFFFFF;
+  --warn:        #9A6B00;  --warn-bg: #FBF1D3;
+  --alarm:       #C2410C;  --alarm-bg: #FCE6DA;
+  --crit:        #C21F1F;  --crit-bg: #FADBDB;
+  --ovr:         #6B3FD4;  --ovr-bg: #ECE5FC;
+  --bad:         #A3196F;  --bad-bg: #F8DDEE;
+  --pen-1:       #0A64C2;  --pen-2: #111820;  --pen-3: #0B8A7A;  --pen-4: #A3196F;
+  --shadow:      0 4px 16px rgba(17, 24, 32, .12);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas:   #0D1116;
+  --bg-chrome:   #141920;
+  --bg-panel:    #1A2029;
+  --bg-sunken:   #0F1319;
+  --bg-hover:    #1F2731;
+  --bg-select:   #17304D;
+  --line:        #262E39;
+  --line-strong: #364151;
+  --tx:          #E4EAF1;
+  --tx-2:        #A6B2C0;
+  --tx-3:        #8693A3;
+  --eq:          #A9B7C7;
+  --eq-fill:     #141920;
+  --eq-2:        #5F6C7C;
+  --fluid:       #1B3550;
+  --fluid-line:  #2F5A85;
+  --band:        #1E2630;
+  --acc:         #4C9EFF;
+  --acc-tx:      #06111F;
+  --warn:        #E8BE3A;  --warn-bg: #3A3010;
+  --alarm:       #FF8A3D;  --alarm-bg: #43230F;
+  --crit:        #FF5757;  --crit-bg: #4A1616;
+  --ovr:         #A88BFF;  --ovr-bg: #2B2150;
+  --bad:         #F062B8;  --bad-bg: #44173A;
+  --pen-1:       #4C9EFF;  --pen-2: #E4EAF1;  --pen-3: #2BC2AE;  --pen-4: #F062B8;
+  --shadow:      0 6px 20px rgba(0, 0, 0, .45);
+}
+
+:root {
+  /* type: IBM Plex Sans for UI, IBM Plex Mono for every number and tag (falls back to system fonts) */
+  --font-ui:   "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-num:  "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --fs-xs: 11px;  /* labels, axis ticks, section heads (uppercase) */
+  --fs-sm: 12px;  /* lists, tables, toolbar */
+  --fs-md: 13px;  /* body, inputs */
+  --fs-lg: 15px;  /* panel titles */
+  --fs-xl: 22px;  /* faceplate PV */
+  --fw-reg: 400; --fw-med: 500; --fw-bold: 600;
+
+  /* spacing: 4 px grid */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --row: 28px;          /* list row / control height on desktop */
+  --touch: 44px;        /* minimum target on touch screens */
+  --radius: 3px;        /* controls only; panels are square */
+  --bar: 40px;          /* toolbar height */
+
+  /* flowsheet symbols */
+  --stroke-eq: 1.6px;
+  --stroke-signal: 1px;
+}
+@media (pointer: coarse) { :root { --row: 44px; } }

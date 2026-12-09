@@ -1,0 +1,38 @@
+﻿LOOPLAB 2.0 — PHASE 6 REPORT (QA)
+Copyright (c) 2026 Nour Mustafa. All rights reserved.
+Date: 2026-12-09
+
+RESULT
+- Automated: 149 of 149 tests pass. The v1 regression output still matches exactly.
+- Source checks: no Math.random, console.log or debugger in src/; copyright header on every
+  source file.
+- Browser walkthrough at 1024 and 1440 px, dark and light themes, no console errors:
+  · all 13 examples: run 2 min of process time, no NaN, no stray alarms
+  · all 6 lessons and 10 troubleshooting scenarios open with their task panel; a scenario
+    solved end to end (diagnosis, repair crew, recovery, debrief, saved progress)
+  · settings: each one applies, is saved, and Reset to defaults works
+  · theme toggle, About page (GitHub and LinkedIn links only, no email)
+  · Build: new sheet, add units, undo/redo, run; save, export, import, saved-sheet cards
+  · Run: pause, 1×/5×/20×, auto-tune (background worker, ~0.15 s), overfill trip and reset
+  · Exams: builder, student run, result file, grading, tampered file re-marked, junk rejected
+  · Small window (900 px): fallback layout, no horizontal scrolling
+
+FIXED IN THIS PHASE
+- At 1024 px wide the trend was squeezed to 156 px; the alarm list now takes at most 34 %.
+- Trend legend items overlapped at narrow widths.
+- Event labels on the trend overlapped; they now stack in up to three rows.
+
+NOT A BUG (checked)
+- "Reset to defaults" leaves the trend window at 10 min: that is the default.
+- Switching a loop from MAN to AUTO keeps the set point where the process is (set-point
+  tracking, bumpless transfer); the operator must then enter the set point they want.
+- Process time runs slower than the chosen speed when the window is hidden (browser throttling).
+
+NOT TESTED
+- Phone layout and browsers other than Chromium (desktop .exe only, per the brief).
+
+FOR PACKAGING (next, last step)
+- The project root also holds v1 leftovers that must not go into the .exe folder:
+  looplab/, plant_hazop_simulator.html, LoopLab_Report.txt, v1-reference/, shots/, PLAN.txt.
+- The app needs to be served over http (ES modules + worker); the .exe wrapper must provide that.
+- IBM Plex fonts currently load from Google Fonts; for offline use they must be bundled.

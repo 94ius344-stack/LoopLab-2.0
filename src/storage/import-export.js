@@ -1,0 +1,53 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* Sheet serialisation, input limits, and safe import (v1 sheets included).
+   Format history:
+     v1 (LoopLab 1.0): bare sheet JSON {name, units, streams, signals, t, n, trend, scn?, ev?}
+     v2: the same sheet plus {format: 2, app: "LoopLab", copyright}
+   sanitize() accepts both and never trusts the input: unknown types, bad ids, non-finite numbers and
+   dangling references are dropped and counted. */
+import { PATM, clamp } from "../core/constants.js";
+import { TYPES } from "../core/types.js";
+import { newSheet, initState } from "../core/model.js";
+import { modelOf } from "../core/models.js";
+
+export const FORMAT = 2;
+export const COPYRIGHT = "© 2026 Nour Mustafa. All rights reserved. LoopLab — Process Control Training & Simulation.";
+export const SNAP = 10, snapG = v => Math.round(v / SNAP) * SNAP;
+
+/** Full serialisation (config + runtime state), without cached route geometry. */
+export const ser = f => JSON.stringify(f, (k, v) => k === "_p" ? undefined : v);
+/** Topology + parameters only (no runtime state, clock or events): used for undo. */
+export const serT = f => JSON.stringify(f, function (k, v) { if (k === "_p" || k === "s") return undefined; if (this === f && (k === "t" || k === "ev")) return undefined; return v });
+/** Export file content (v2 envelope). */
+export const exportText = f => JSON.stringify({ format: FORMAT, app: "LoopLab", copyright: COPYRIGHT, ...JSON.parse(ser(f)) });
+
+/** Allowed ranges for numeric inputs (engineering units). */
+export const LIM = {area:[0.05,100],height:[0.1,50],C:[1,1e4],Gmax:[0.001,5000],Qmax:[0,1e5],UA:[0.1,1000],ti:[0,5000],kc:[0.01,100],td:[0,500],eff:[0,1],pH:[0,14],F:[0,1000],P:[0,100],T:[-50,600],set:[0.1,100],head:[0,100],Fr:[0.1,1000],Fpd:[0,1000],x:[0,1],op:[0,100],open:[0,100],q:[0,100],cp:[0.5,10],mawp:[0.1,200],spd:[0,100],k:[-100,100],R:[-100,100],lag:[0,1000],lead:[0,1000],foul:[0,100],ka:[-10,10],kb:[-10,10],b0:[-100,200],b:[-100,100],rlo:[-100,100],rhi:[-100,100],L0:[0,100],T0:[-50,350],P0:[0,100],Tcw:[-20,100],G:[0.01,5000],lim:[-1e6,1e6]};
+/** Clamp a numeric input to its limits; transmitter range ends may not cross. Non-finite → null. */
+export function limit(u, k, v) {
+ if (typeof v !== "number") return v; if (!isFinite(v)) return null; const L = LIM[k]; if (L) v = clamp(v, L[0], L[1]);
+ if (u.type === "tx" && (k === "hi" || k === "lo")) { const o = k === "hi" ? u.p.lo : u.p.hi, gap = 1e-3 * Math.max(1, Math.abs(o)); v = k === "hi" ? Math.max(v, o + gap) : Math.min(v, o - gap) } return v
+}
+
+/** Build a clean sheet from untrusted JSON. opts.scnIds: known example ids (keeps the link to an example).
+    Returns {f, drop} (number of dropped items); throws on input that is not a sheet at all. */
+export function sanitize(raw, opts = {}) {
+ if (!raw || !Array.isArray(raw.units) || !Array.isArray(raw.streams)) throw new Error("Not a LoopLab sheet");
+ let drop = 0; const f = newSheet(String(raw.name || "Imported").slice(0, 60)); const ids = new Set();
+ if (raw.model && typeof raw.model === "object") f.model = modelOf(raw);   // absent → LoopLab 1.0 physics
+ for (const r of raw.units) {
+  if (!r || !TYPES[r.type] || !/^u\d+$/.test(r.id) || ids.has(r.id) || !isFinite(+r.x) || !isFinite(+r.y)) { drop++; continue }
+  const D = TYPES[r.type].p, p = {}; for (const k in D) { const dv = D[k], rv = r.p ? r.p[k] : undefined; p[k] = rv === undefined ? dv : typeof dv === "number" ? (isFinite(+rv) ? limit({ type: r.type, p: { ...D, ...r.p } }, k, +rv) : dv) : typeof dv === "boolean" ? !!rv : dv === null ? (rv === null || rv === "" ? null : isFinite(+rv) ? +rv : null) : String(rv).slice(0, 40) }
+  for (const k of ["st", "style", "pre", "ico", "fn", "dir", "ch", "fail", "tg", "chem"]) if (r.p && typeof r.p[k] === "string") p[k] = r.p[k].slice(0, 40);
+  for (const k of ["heater", "sw", "ind", "trk", "byp", "latch", "on", "cm"]) if (r.p && typeof r.p[k] === "boolean") p[k] = r.p[k];
+  for (const k of ["hh", "h", "l", "ll", "lim", "Fpd", "spd", "cp"]) if (r.p && r.p[k] !== undefined && !(k in D)) p[k] = r.p[k] === null ? null : isFinite(+r.p[k]) ? +r.p[k] : null;
+  ids.add(r.id); f.units.push({ id: r.id, type: r.type, x: snapG(+r.x), y: snapG(+r.y), flip: !!r.flip, tag: String(r.tag || r.type).slice(0, 24), p, s: {} })
+ }
+ const pOK = (id, n, k) => { const u = f.units.find(x => x.id === id); return u && TYPES[u.type].ports.some(q => q[0] === n && q[3] === k) }; const sids = new Set();
+ for (const r of raw.streams) { if (!r || !/^s\d+$/.test(r.id) || !Array.isArray(r.a) || !Array.isArray(r.b) || !pOK(r.a[0], r.a[1], "p") || !pOK(r.b[0], r.b[1], "p")) { drop++; continue } sids.add(r.id); f.streams.push({ id: r.id, a: [r.a[0], r.a[1]], b: [r.b[0], r.b[1]], s: { F: 0, T: 20, c: 0, x: 0, P: PATM } }) }
+ for (const r of raw.signals || []) { if (!r || !/^g\d+$/.test(r.id) || !Array.isArray(r.a) || !Array.isArray(r.b) || !pOK(r.a[0], r.a[1], "s") || !pOK(r.b[0], r.b[1], "s")) { drop++; continue } f.signals.push({ id: r.id, a: [r.a[0], r.a[1]], b: [r.b[0], r.b[1]] }) }
+ f.units.forEach(u => { if (u.type === "tx" && u.p.tg && !ids.has(u.p.tg) && !sids.has(u.p.tg)) u.p.tg = null; initState(u, true) });
+ const all = [...f.units, ...f.streams, ...f.signals].map(o => +o.id.slice(1)); f.n = (all.length ? Math.max(...all) : 0) + 1;
+ f.trend = (raw.trend || []).filter(id => ids.has(id)); if ((opts.scnIds || []).includes(raw.scn)) f.scn = raw.scn; return { f, drop }
+}

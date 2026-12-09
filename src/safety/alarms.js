@@ -1,0 +1,23 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* Active process alarms and safety events. sev: 1 low (H/L, bypass, boiling, bad PV, dry run),
+   2 high (HH/LL, trip, overflow, relief lifting/burst), 3 critical (vessel rupture).
+   Phase 4 replaces this flat list with the ISA-18.2 state model (ack, return-to-normal, shelve). */
+export function alarms(fs) {
+ const a = [];
+ for (const u of fs.units) {
+  const s = u.s || {};
+  if (u.type === "tx" && s.alm) a.push({ id: u.id, sev: s.alm.length > 1 ? 2 : 1, m: `${u.tag} ${s.alm}` });
+  if (u.type === "trip" && s.tr) a.push({ id: u.id, sev: 2, m: `${u.tag} ${u.p.byp ? "BYPASSED" : "TRIP"}` });
+  else if (u.type === "trip" && u.p.byp) a.push({ id: u.id, sev: 1, m: `${u.tag} BYPASSED` });
+  if (u.type === "tank" && s.over) a.push({ id: u.id, sev: 2, m: `${u.tag} OVERFLOW` });
+  if (u.type === "tank" && s.boil) a.push({ id: u.id, sev: 1, m: `${u.tag} BOILING` });
+  if (u.type === "drum" && s.rup) a.push({ id: u.id, sev: 3, m: `${u.tag} RUPTURED` });
+  if (u.type === "tx" && s.bad && u.p.tg) a.push({ id: u.id, sev: 1, m: `${u.tag} ${s.oor ? "OUT OF RANGE" : "BAD PV"}` });
+  if (u.type === "psv" && s.burst) a.push({ id: u.id, sev: 2, m: `${u.tag} BURST` });
+  if (u.type === "psv" && s.open > 1 && !s.burst) a.push({ id: u.id, sev: 2, m: `${u.tag} ${u.p.st === "prv" || u.p.st === "bpr" ? "OPEN" : "LIFTING"}` });
+  if ((u.type === "pump" || u.type === "comp") && u.fault && s.fon && u.fault.k === "ptrip") a.push({ id: u.id, sev: 2, m: `${u.tag} TRIPPED` });
+  if ((u.type === "pump" || u.type === "comp") && s.dry) a.push({ id: u.id, sev: 1, m: `${u.tag} DRY RUN` })
+ }
+ return a.sort((x, y) => y.sev - x.sev)
+}

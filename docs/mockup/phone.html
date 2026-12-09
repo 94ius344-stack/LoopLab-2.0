@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LoopLab 2.0 — phone mockup</title>
+<!-- Copyright (c) 2026 Nour Mustafa. All rights reserved. Static mockup, not the app. -->
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../css/tokens.css">
+<link rel="stylesheet" href="mockup.css">
+<script>const q=new URLSearchParams(location.search);if(q.get("theme"))document.documentElement.dataset.theme=q.get("theme")</script>
+<style>
+.ph{height:100vh;display:flex;flex-direction:column;background:var(--bg-canvas)}
+.ph .top{height:48px;flex:none;border-bottom:1px solid var(--line-strong)}
+.ph .btn.ic{width:40px;height:40px;border:0;background:transparent}
+.ph .btn.ic svg{width:18px;height:18px}
+.ban{display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;height:44px;background:var(--alarm-bg);border-bottom:1px solid var(--alarm);font-size:var(--fs-sm)}
+.ban .btn{height:32px;padding:0 14px}
+.pc{flex:1;position:relative;min-height:0}
+.pc svg.pfd{position:absolute;inset:0;width:100%;height:100%}
+.pc .zoom{right:8px;bottom:8px}
+.pc .zoom .btn{width:36px;height:36px;background:var(--bg-panel)}
+.zl{position:absolute;left:10px;top:10px;font:var(--fs-xs) var(--font-num);color:var(--tx-3)}
+.bs{flex:none;background:var(--bg-chrome);border-top:1px solid var(--line-strong);box-shadow:var(--shadow);padding:6px 12px 12px}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line-strong);margin:0 auto 8px}
+.bs-h{display:flex;align-items:center;gap:8px}
+.vals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.vals .fld{height:44px;font-size:16px}
+.ph .seg b{height:40px;flex:1;justify-content:center;font-size:var(--fs-md)}
+.nav{flex:none;height:58px;display:flex;background:var(--bg-chrome);border-top:1px solid var(--line-strong)}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:var(--fs-xs);color:var(--tx-3);text-decoration:none;position:relative}
+.nav a svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7}
+.nav a.on{color:var(--acc);font-weight:var(--fw-bold)}
+.nav .n{position:absolute;top:6px;left:56%;font:var(--fw-bold) 10px var(--font-num);background:var(--alarm);color:var(--bg-panel);padding:0 4px;border-radius:7px}
+</style>
+</head>
+<body>
+<div class="ph">
+ <header class="top" style="gap:2px;padding:0 2px">
+  <button class="btn ic" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Heated tank — TK-101</div><div class="num" style="font-size:11px;color:var(--tx-3)">Run · 00:12:40 · 1×</div></div>
+  <button class="btn ic" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  <button class="btn ic" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+ </header>
+ <div class="ban"><svg viewBox="0 0 12 12" width="13" height="13"><path d="M6 1l5 10H1z" fill="var(--alarm)"/></svg><span class="num" style="font-weight:600">TT-102</span><span style="flex:1">High · 64.2 °C</span><span class="num" style="color:var(--tx-3);font-size:11px">12:31</span><button class="btn">Ack</button></div>
+ <div class="pc" id="cv">
+  <div class="zoom"><button class="btn ic" aria-label="Fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
+ </div>
+ <div class="bs">
+  <div class="grab"></div>
+  <div class="bs-h">
+   <div style="flex:1"><span class="fp-tag">TIC-102</span> <span class="fp-sub">TK-101 temperature</span></div>
+   <span class="pri a"><svg viewBox="0 0 12 12"><path d="M6 1l5 10H1z" fill="currentColor"/></svg>High</span>
+  </div>
+  <div class="vals">
+   <label><span class="cap">PV °C</span><span class="fld ro" style="color:var(--alarm);font-weight:600;background:var(--alarm-bg);border-color:var(--alarm)">64.2</span></label>
+   <label><span class="cap">SP °C</span><span class="fld">55.0</span></label>
+   <label><span class="cap">OP %</span><span class="fld ro">12.4</span></label>
+  </div>
+  <div class="seg" style="display:flex;margin-top:10px"><b>MAN</b><b class="on">AUTO</b><b>CAS</b></div>
+ </div>
+ <nav class="nav">
+  <a class="on" href="#"><svg viewBox="0 0 24 24"><path d="M3 7h5v10H3zM8 12h8M16 8h5v8h-5z"/></svg>Plant</a>
+  <a href="#"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Tags</a>
+  <a href="#"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 8-9M3 21h18"/></svg>Trends</a>
+  <a href="#"><svg viewBox="0 0 24 24"><path d="M12 3l9 17H3zM12 10v4M12 17v.5"/></svg>Alarms<span class="n">1</span></a>
+  <a href="#"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>Log</a>
+ </nav>
+</div>
+<script>
+fetch("plant.svg").then(r=>r.text()).then(t=>{const c=document.getElementById("cv");c.insertAdjacentHTML("afterbegin",t);c.querySelector("svg").setAttribute("viewBox","150 60 440 560")});
+</script>
+</body>
+</html>

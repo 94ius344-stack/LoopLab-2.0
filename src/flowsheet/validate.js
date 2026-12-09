@@ -1,0 +1,33 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* Structural checks. l: "err" blocks Simulate, "warn" asks, "info" is shown only. */
+import { TYPES } from "../core/types.js";
+
+export function validate(fs, cmp) {
+ const is = []; const conn = new Set(); fs.streams.forEach(s => { conn.add(s.a[0] + ":" + s.a[1]); conn.add(s.b[0] + ":" + s.b[1]) });
+ const sconn = new Set(); fs.signals.forEach(g => { sconn.add(g.a[0] + ":" + g.a[1]); sconn.add(g.b[0] + ":" + g.b[1]) });
+ for (const u of fs.units) {
+  const T = TYPES[u.type], has = p => conn.has(u.id + ":" + p), hs = p => sconn.has(u.id + ":" + p);
+  const E = (l, m) => is.push({ l, id: u.id, m: `${u.tag} · ${m}` });
+  if (u.type === "feed" && !has("out")) E("err", "not connected");
+  if (u.type === "product" && !has("in")) E("err", "not connected");
+  if (u.type === "hx") { const t = has("in") + has("out"), s = has("sin") + has("sout"); if (t === 1 || s === 1 || (!t && !s)) E("err", "side open") }
+  else if (T.inline) { if (!has("in") || !has("out")) E("err", "in/out open") }
+  if (u.type === "tank" || u.type === "drum") {
+   const i = T.ports.some(p => p[4] === "in" && p[3] === "p" && has(p[0])), o = T.ports.some(p => p[4] === "out" && p[3] === "p" && has(p[0]));
+   if (!i) E("warn", "no inlet"); if (!o) E("warn", "no outlet");
+  }
+  if (TYPES[u.type].node === "junc") { const ni = T.ports.filter(p => p[4] === "in" && has(p[0])).length, no = T.ports.filter(p => p[4] === "out" && has(p[0])).length; if (!ni || !no) E("err", "in/out open") }
+  if (u.type === "tx") { if (!u.p.tg || (!cmp.U[u.p.tg] && !cmp.S[u.p.tg])) E("err", "not attached"); else if (u.s.v === undefined) E("warn", "no reading") }
+  if (u.type === "pid") {
+   if (!hs("pv")) E("err", "no PV"); if (!hs("op")) E("err", "no OP");
+   if (u.p.mode === "CAS" && !hs("sp")) E("warn", "CAS without remote SP");
+   if ((u.s.sat || 0) > 30) E("warn", `OP stuck ${u.p.op > 50 ? "100" : "0"} %`)
+  }
+  if (["sum", "gain", "ratio", "split", "diff"].includes(u.type)) { const ins = T.ports.filter(p => p[4] === "in" && p[0] !== "r" && p[0] !== "b"); if (ins.some(p => !hs(p[0]))) E("err", "input open"); if (!T.ports.some(p => p[4] === "out" && hs(p[0]))) E("warn", "output unused") }
+  if (u.type === "trip") { if (!hs("in")) E("err", "no sensor"); if (!hs("out")) E("err", "no target") }
+  if (u.type === "valve" && !hs("op") && u.p.open <= 0) E("info", "closed")
+ }
+ if (cmp.cyclic) is.push({ l: "err", m: "Signal loop" });
+ return is
+}

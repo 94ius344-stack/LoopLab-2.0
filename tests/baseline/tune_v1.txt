@@ -1,0 +1,14 @@
+﻿level LIC-101 given os 0.03 settle 88.5 | auto kc 7.12656493537375 ti 137.33333333333331 os 0.03 settle 75
+fb TIC-100 given os 0.00 settle 126.5 | auto kc 6.223710868852654 ti 151.33333333333331 os 0.01 settle 104
+fffb PIC-300 given os 0.04 settle 28.5 | auto kc 5.455286563359301 ti 15.5 os 0.03 settle 8.5
+ratio FIC-402 given os 0.00 settle 52.5 | auto kc 0.5021069978972816 ti 0.5 os 0.00 settle 6.5
+ratioauto FIC-402 given os 0.00 settle 52.5 | auto kc 0.5021070033556663 ti 0.5 os 0.00 settle 6.5
+ratioauto AIC-403 given os 0.02 settle 12.5 | auto kc 8.749999869241076 ti 12 os 0.02 settle 9.5
+cascade AIC-501 given os 0.00 settle 119.5 | auto kc 7.525945920230564 ti 124 os 0.01 settle 92
+cascade FIC-502 given os 0.00 settle 22 | auto kc 0.2003406081085289 ti 0.5 os 0 settle 6.5
+split AIC-100 given os 0.02 settle 83.5 | auto kc 3.5143225825764883 ti 105.66666666666667 os 0.02 settle 72.5
+diff PDIC-800 given os 0.00 settle 17 | auto kc 10.646838675811209 ti 14.5 os 0.01 settle 12
+hx TIC-101 given os 0.03 settle 13.5 | auto kc 6.293821265417526 ti 14.5 os 0.05 settle 23.5
+furnace TIC-102 given os 0.00 settle 29 | auto kc 4.478571437712038 ti 37.33333333333333 os 0.00 settle 26
+trip LIC-101 given os 0.01 settle 70 | auto kc 6.429997100775795 ti 104.33333333333333 os 0.03 settle 55.5
+psv PIC-201 given os 0.04 settle 9 | auto kc 5.455286563359372 ti 15.5 os 0.03 settle 8.5

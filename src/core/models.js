@@ -1,0 +1,36 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* Model options of a sheet (fs.model). They change physics, so they are stored with the project and
+   exams replay with the options they were made with.
+
+   hyd  "lin"  : every restriction is linear, F = G·ΔP (LoopLab 1.0 behaviour; all v1 examples, lessons and
+                 exams use it, and the v1 regression depends on it).
+        "sqrt" : valves, relief devices and orifices follow the turbulent orifice law. Liquid service:
+                 F = G·f(x)·√ΔP (G = flow at 1 bar ΔP, fully open). Gas service (segment touching a gas
+                 drum, or with a compressor): F = G·f(x)·√(ΔP·P̄/1 bar), with ΔP limited to 0.5·P1 (a simple
+                 choked-flow limit). Pipes and strainers stay linear. Pumps keep their curves.
+   pH   "smooth": the v1 teaching curve: streams mix c = 0.5·sinh((pH−7)/2) linearly (gentle titration).
+        "strong": strong acid/strong base charge balance. Streams mix the excess base E = [OH⁻] − [H⁺]
+                 (mol/L, Kw = 1e-14, 25 °C) linearly by volume, which is exact for strong electrolytes
+                 without buffering. Gives the real, very steep titration curve near pH 7. Weak acids and
+                 bases (acetic acid, ammonia, carbonate) are treated as strong ones with the same pH, which
+                 under-estimates how much reagent they need (no buffering). */
+import { cOf, pHOf } from "./constants.js";
+
+export const MODEL_V1 = Object.freeze({ hyd: "lin", pH: "smooth" });
+/** Defaults for a new blank project. */
+export const MODEL_NEW = Object.freeze({ hyd: "sqrt", pH: "smooth" });
+export function modelOf(fs) { const m = (fs && fs.model) || {}; return { hyd: m.hyd === "sqrt" ? "sqrt" : "lin", pH: m.pH === "strong" ? "strong" : "smooth" } }
+
+export const KW = 1e-14;
+/** Excess base (mol/L) of a strong acid/base solution with this pH. */
+export const eOfPH = pH => Math.pow(10, pH - 14) - Math.pow(10, -pH);
+/** pH of a solution with excess base E (mol/L), including water's own ions. */
+export function pHOfE(E) {
+ // [H+] = (−E + √(E² + 4Kw))/2, written in the cancellation-free form for basic solutions
+ const r = Math.sqrt(E * E + 4 * KW), h = E > 0 ? 2 * KW / (E + r) : (r - E) / 2; return -Math.log10(h)
+}
+/** Stored c is always in the smooth units (so every reader of c keeps working); mixing happens in the
+    model's own variable. toMix/fromMix convert between them. */
+export const toMix = (pm, c) => pm === "strong" ? eOfPH(pHOf(c)) : c;
+export const fromMix = (pm, v) => pm === "strong" ? cOf(pHOfE(v)) : v;

@@ -1,0 +1,39 @@
+﻿LOOPLAB 2.0 — PHASE 5 REPORT (exams)
+Copyright (c) 2026 Nour Mustafa. All rights reserved.
+Date: 2026-12-09
+
+RESULT
+- Instructors build exams in the app: pick a process, duration, seed and brief; schedule hidden
+  faults and disturbances (at a minute, or when a measurement crosses a value); set weighted
+  objectives (hold a measurement in a band, keep a loop out of MAN, IAE limit, diagnose every
+  fault, no safety events). Validation explains every problem in plain words.
+- Each exam gets an id and a code (LOOP-XXXX-XXX). The code is a hash of the exam, so an edited
+  exam file is rejected.
+- Exams travel as files: exam file to the student (scrambled), result file back. This suits the
+  planned desktop .exe; no server or account needed.
+- The student runs the exam with a countdown, the objectives, fault reporting and Finish.
+  Every change they make is recorded with its simulation step.
+- Marking: the instructor's copy replays the student's actions from the start and marks the
+  replayed run. A score typed into the result file is ignored and flagged.
+- Results table per exam; review per student: score lines with reasons, faults and when they
+  were found, operator figures, trend charts with the target bands, and the timeline.
+
+TESTS (npm test): 149 of 149 pass
+- Codes: format, stable, change when the exam is edited.
+- Validation: bad process, wrong fault for a unit, design field, time outside the exam,
+  no objectives, bad limits, wrong tag type, diagnose with no faults, empty title.
+- Exam file round-trip; faults not visible as plain text; damaged files rejected.
+- Replay of the action log reproduces the live run exactly (same final state, same score).
+- Good operation scores >= 80; doing nothing scores at least 30 points lower.
+- Grader ignores a claimed score and rejects a result for another exam.
+- Wrong fault reports are logged, replayed and cost marks.
+- Instructor store keeps exams and de-duplicates results.
+- Browser check (1440x900): built an exam in the builder, took it as a student, saved the result
+  file, graded it plus a tampered copy (flagged, re-marked 37) and a junk file (rejected).
+
+NOT DONE / CHANGED FROM PLAN
+- No online exam sharing (the claude.ai db transport). Not useful for a desktop .exe.
+- No identity checks or proctoring.
+
+NEXT
+- Phase 6: QA pass over all features, then the desktop folder + .exe (last step).

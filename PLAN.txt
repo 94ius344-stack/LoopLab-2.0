@@ -1,0 +1,199 @@
+LOOPLAB 2.0 - PROJECT PLAN
+==========================
+Copyright (c) 2026 Nour Mustafa. All rights reserved.
+LoopLab - Process Control Training & Simulation.
+
+Last updated: 2026-12-09
+
+
+0. GUIDING RULES
+----------------
+- The Sandbox is the product. Learn, Troubleshoot and Exams are layers on top
+  of it. The Sandbox never depends on them, and a blank sheet is always one
+  tap away.
+- Plain JavaScript (ES modules), HTML for structure, CSS for styling.
+  No frameworks, no TypeScript, no build step unless one is truly needed.
+- The simulation maths is moved, not rewritten. Every phase must reproduce
+  the v1 results stored in tests/baseline/.
+- No fake data, fake buttons, fake charts or fake backend.
+- Each phase ends with a report: what changed, files, tests passed/failed,
+  what is incomplete, compatibility issues.
+- CHANGELOG.md and KNOWN_LIMITATIONS.md are updated every phase.
+
+
+1. FOLDERS
+----------
+Documents/looplab v 1.0     Frozen archive of v1. Never edited.
+Documents/LoopLab 2.0       This project.
+  v1-reference/             Untouched v1 source, for comparison.
+  src/                      New modular source.
+  css/                      Styles (design tokens from Phase 3).
+  tests/                    Automated tests (node --test) + baseline/.
+  docs/                     AUDIT.md, MIGRATION_PLAN.md, RESEARCH.md.
+  PLAN.txt                  This file.
+
+
+2. PHASES
+---------
+
+PHASE 1 - AUDIT AND ARCHITECTURE                                    [DONE]
+  - Read every source file, mapped dependencies, ran the v1 tests.
+  - Found: v1 tests print only (no assertions); app.js is a monolith;
+    simulation writes live values into saved settings; sensor reading is
+    always the true value; trips read the true value; small physics gaps.
+  - Found: the artifact host offers shared storage, so real exam codes are
+    possible (with stated limits).
+  - Saved v1 outputs as the regression baseline.
+
+RESEARCH                                                            [DONE]
+  - Studied HYSYS Dynamics / operator training systems, LOOP-PRO, TCLab,
+    ISA-101 HMI, ISA-18.2 alarms, valve stiction, loop performance metrics,
+    Web Workers, seeded random numbers, DWSIM. See docs/RESEARCH.md.
+
+PHASE 2 - JAVASCRIPT REFACTOR                                 [IN PROGRESS]
+  Goal: same app, same results, clean modules, real tests.
+  - Split engine.js into ES modules:
+      core/      constants, types, model (sheet, units, tags), compile,
+                 simulation (step/run/settle), rng, events, snapshots
+      physics/   valves, flow solver, heat transfer, vessels
+      control/   signal blocks, PID, auto-tune
+      safety/    alarms
+      instruments/ measurement and auto-ranging
+      flowsheet/ geometry and routing, validation
+      assessment/ action recorder
+      storage/   import/export and v1 compatibility
+      scenarios/ the 13 original examples
+      ui/        app, symbols, part library
+  - Mark which settings are "operating values" (setpoint, output, mode,
+    valve opening...) versus "design values" (sizes, ranges, tuning).
+    Note: v1 stores both in the same place. Rather than moving data
+    (which would break saved sheets), every type gets an explicit list of
+    operating fields. Recorder, undo and exams use that list.
+  - Seeded random number generator (sfc32). Math.random banned in src/.
+  - Action recorder: every operator change logged as
+    {time, unit, field, from, to}.
+  - Snapshot / rewind buffer / freeze (engine side).
+  - Auto-tune moved to a background Web Worker (removes the UI freeze),
+    with a safe fallback if workers are unavailable.
+  - Fix: PD pump pressure not shown downstream (display only).
+  - Tests with real assertions (node --test):
+      * regression: printout must equal the v1 baseline
+      * all 13 examples settle at setpoint
+      * trip holds level, relief valve pops and reseats, stuck relief
+        valve ruptures the drum
+      * auto-tune overshoot <= 15 % on every example loop
+      * random generator is deterministic; no Math.random in src/
+      * v1 saved sheets import correctly
+      * recorder and snapshots work
+  - The UI keeps its current look in this phase. app.js becomes a module
+    that uses the new engine. The UI is split into proper modules in
+    Phase 3, together with the redesign, so the work is not done twice.
+  - Browser test on desktop and phone sizes.
+
+PHASE 3 - DESIGN SYSTEM, SETTINGS, WORKSPACE, ABOUT
+  - Design tokens (spacing, type scale, colours, radii) in one file.
+  - Dark, Light ("control room", ISA-101 grey) and System themes, complete
+    across every screen. Accent colour choice that never changes alarm
+    colours.
+  - Workspace: navigation, contextual toolbar, part palette, central
+    flowsheet, properties panel, trend + alarm dock. Resizable and
+    collapsible panels; sizes remembered.
+  - Sensor bars with normal band and alarm limit ticks.
+  - Tag search on the flowsheet; honest sim-time / real-time readout.
+  - Project system: create, rename, duplicate, save versions, organise,
+    new-from-example, import/export; v1 saved sheets migrated.
+  - Settings: appearance, workspace, simulation, accessibility (reduced
+    motion, density, focus, text size, keyboard), data (export/import
+    settings, manage sheets, reset). Persisted, applied without reload,
+    invalid values fall back safely.
+  - About page: name, logo, version, description, creator, GitHub,
+    LinkedIn, email, copyright. Reachable from menu, Settings and home.
+    NEEDS FROM YOU: exact GitHub URL, LinkedIn URL, contact email.
+  - Copyright header in main source files and in exported files.
+  - UI split into modules: nav, flowsheet view, palette, inspector,
+    trends, alarms view, dialogs, settings, about.
+
+PHASE 4 - LEARN AND TROUBLESHOOT
+  - True process value separate from measured value, everywhere.
+    Controllers, alarms and trips use the measured value.
+  - Instrument failures: frozen, drift, noise (seeded), signal loss,
+    out of range, wrong calibration, wrong range.
+  - Equipment faults: valve stiction (two-parameter model), stuck valve,
+    leaking valve, pump trip, cavitation, blocked strainer, cooling-water
+    failure, exchanger fouling.
+  - Control faults: bad tuning, hunting, wrong action, wrong setpoint,
+    cascade broken, wrong configuration.
+  - Rule: every fault shows at least two cross-checkable symptoms (tested).
+  - ISA-18.2 alarm states: unacknowledged, acknowledged, cleared-unack,
+    shelved. Alarm list with acknowledge and shelve.
+  - Learn mode: about 16 short lessons on 4-5 small base processes, each
+    with objective, exercise, completion check and short debrief.
+    Includes "auto-tune shows its working" and "compare tunings".
+  - Troubleshoot mode: at least 10 fault scenarios across Beginner,
+    Intermediate, Advanced, Expert. Fault name hidden. Diagnosis form
+    (equipment, fault type, evidence, corrective action). Debrief after.
+  - Gain-check tool (change in PV % / change in output %).
+
+PHASE 5 - EXAMINATIONS
+  - Exam package format with validation; separate exam ID and access code
+    (e.g. LOOP-7K92-X4P).
+  - Exam Builder (teacher): title, instructions, duration, difficulty,
+    problems from examples or sandbox projects, timeline of faults and
+    disturbances, objectives, safe limits, scoring weights, hints, pause,
+    attempts, availability. Reorder / edit / duplicate / remove problems.
+  - Distribution, two honest options:
+      a) Shared code through the artifact's shared storage. Students
+         must be signed in to claude.ai and have access to LoopLab.
+         Will be verified with a second account; if it cannot be
+         verified, this is stated.
+      b) Exam package files to send and import (works anywhere).
+  - Student: Join Exam, see rules, start, timer, progress saved, actions
+    recorded, same simulator engine.
+  - Grading by replaying the student's recorded actions with the same
+    engine and seed. Weighted, explainable scores. No marks for simply
+    ending in the right state.
+  - Teacher results and review: per-problem scores, total, time, safety
+    violations, diagnosis, recorded interventions, replay.
+  - Stated limits: hidden faults can be read with developer tools; no
+    identity verification beyond the platform account; no anti-cheating
+    guarantee.
+
+PHASE 6 - QUALITY ASSURANCE
+  - All automated tests; full browser walkthrough of every workflow;
+    desktop and phone layouts; both themes; saved data compatibility;
+    visual consistency pass; no unconnected buttons.
+  - Publish to the artifact.
+
+
+3. SCORING (PHASES 4-5)
+-----------------------
+Engineering performance (from the recorded run):
+  IAE, settling time, overshoot, steady-state error, valve travel,
+  valve reversals, time saturated, oscillation flag.
+Operator performance (from the action and alarm logs):
+  interventions, mode switching, unnecessary setpoint moves, time to
+  acknowledge critical alarms, safety limit violations, trips and relief
+  lifts, diagnosis accuracy, recovery time.
+Score = sum of (weight x criterion), each with a written formula, shown
+as a breakdown. Shown separately from engineering performance.
+
+
+4. ACCEPTANCE (FROM THE BRIEF)
+------------------------------
+ 1 Original simulator still works        10 Exams distributed by a real
+ 2 Organised, maintainable code             working mechanism
+ 3 All 13 examples pass tests            11 Students complete exam problems
+ 4 Learn mode works                      12 Results reviewable
+ 5 Troubleshoot scenarios work           13 Dark/light/system everywhere
+ 6 True vs measured PV separate          14 Settings persist
+ 7 Instrument failures realistic         15 Consistent professional UI
+ 8 Operator performance measurable       16 No fake buttons
+ 9 Teachers create exams                 17 Desktop + phone tested
+                                         18 Nothing silently removed
+
+
+5. OPEN ITEMS FROM YOU
+----------------------
+- GitHub profile URL
+- LinkedIn profile URL
+- Contact email

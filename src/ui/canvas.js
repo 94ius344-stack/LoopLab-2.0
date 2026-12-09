@@ -1,0 +1,74 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* Flowsheet SVG rendering and live value updates. */
+import { TYPES, VARS, PATM, clamp, pHOf, unitBy, vmax, ports, boxOf, route, nearestOnPoly, srcOf, info, fromPct } from "../engine.js";
+import { unitSvg, esc } from "./symbols.js";
+import { ui, $, fmt, pd, building, mobile } from "./state.js";
+
+/* ---------- rendering ---------- */
+export function preview(f){let h="";
+ for(const s of f.streams){const p=route(f,s.a,s.b);if(p.length>1)h+=`<path class="st" d="${pd(p)}"/>`}
+ for(const g of f.signals){const p=route(f,g.a,g.b);if(p.length>1)h+=`<path class="sgl" d="${pd(p)}"/>`}
+ for(const u of f.units)h+=`<g transform="translate(${u.x} ${u.y})">${unitSvg(u,false,false,f)}</g>`;
+ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const u of f.units){const b=boxOf(u,22);x0=Math.min(x0,b[0]);y0=Math.min(y0,b[1]-10);x1=Math.max(x1,b[2]);y1=Math.max(y1,b[3]+24)}
+ return`<svg viewBox="${x0} ${y0} ${x1-x0} ${y1-y0}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${h}</svg>`}
+export function isFree(u,p){if(p.k==="p")return!ui.fs.streams.some(s=>(s.a[0]===u.id&&s.a[1]===p.n)||(s.b[0]===u.id&&s.b[1]===p.n));return p.d==="out"?true:!ui.fs.signals.some(g=>g.b[0]===u.id&&g.b[1]===p.n)}
+export function compatible(c,u,p){return!whyNot(c,u,p)}
+/** Why port p of unit u cannot take the connection being drawn (c), or "" if it can. */
+export function whyNot(c,u,p){if(u.id===c.u)return"A unit cannot be piped or wired to itself";if(p.k!==c.k)return c.k==="p"?"That is a signal port · pipes join process ports":"That is a process port · signals join signal ports";
+ if(p.d===c.d)return c.d==="out"?"Outlet to outlet · end on an inlet":"Inlet to inlet · start from an outlet";if(p.k==="p"&&!isFree(u,p))return"That port already has a pipe";return""}
+export function midOf(pts){let best=-1,bi=0;for(let i=0;i<pts.length-1;i++){const l=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y);if(l>best){best=l;bi=i}}const A=pts[bi],B=pts[bi+1];return{x:(A.x+B.x)/2,y:(A.y+B.y)/2,h:A.y===B.y}}
+export function anchorOf(tx){const id=tx.p.tg;const s=ui.fs.streams.find(x=>x.id===id);if(s){s._p=route(ui.fs,s.a,s.b);if(s._p.length<2)return null;const n=nearestOnPoly(s._p,tx.x,tx.y);return{x:n.x,y:n.y}}
+ const t=unitBy(ui.fs,id);if(!t)return null;const b=boxOf(t);return{x:clamp(tx.x,b[0],b[2]),y:clamp(tx.y,b[1],b[3])}}
+export const candU=u=>ui.pick&&ui.pick.ok({u}),candS=s=>ui.pick&&ui.pick.ok({s});
+export function renderAll(){if(!ui.fs)return;let h=`<rect x="-8000" y="-8000" width="16000" height="16000" fill="url(#gp)"/>`;
+ const badge={};if(building())ui.issues.forEach(i=>{if(i.id&&i.l!=="info")badge[i.id]=badge[i.id]==="err"?"err":i.l});const am={};if(!building())ui.alms.forEach(a=>{am[a.id]=Math.max(am[a.id]||0,a.sev)});
+ for(const s of ui.fs.streams){const p=route(ui.fs,s.a,s.b);s._p=p;if(p.length<2)continue;const d=pd(p),m=midOf(p);
+  h+=`<g class="sg${ui.sel&&ui.sel.s===s.id?" sel":""}${candS(s)?" cand":""}" data-s="${s.id}"><path class="hitw" d="${d}"/><path class="st" d="${d}" marker-end="url(#ar)"/><text class="mut" id="sv-${s.id}" x="${m.x+(m.h?0:6)}" y="${m.y+(m.h?-6:3)}" text-anchor="${m.h?"middle":"start"}"></text></g>`}
+ for(const g of ui.fs.signals){const p=route(ui.fs,g.a,g.b);if(p.length<2)continue;const d=pd(p);h+=`<g class="gg${ui.sel&&ui.sel.g===g.id?" sel":""}" data-g="${g.id}"><path class="hitw" d="${d}"/><path class="sgl" d="${d}" marker-end="url(#ac)"/></g>`}
+ for(const u of ui.fs.units)if(u.type==="tx"&&u.p.tg){const a=anchorOf(u);if(a){const dx=a.x-u.x,dy=a.y-u.y,L=Math.hypot(dx,dy)||1;if(L>15)h+=`<path class="imp" d="M${u.x+dx/L*14} ${u.y+dy/L*14}L${a.x} ${a.y}"/><circle cx="${a.x}" cy="${a.y}" r="2" class="impd"/>`}}
+ for(const u of ui.fs.units){const b=TYPES[u.type].box,f=u.flip?-1:1,x0=Math.min(b[0]*f,b[2]*f),w=b[2]-b[0],cls=(ui.sel&&ui.sel.u===u.id?" sel":"")+(ui.msel.includes(u.id)?" msel":"")+(candU(u)?" cand":"");
+  h+=`<g class="un${cls}" data-u="${u.id}" transform="translate(${u.x} ${u.y})"><rect class="hl" x="${x0-7}" y="${b[1]-7}" width="${w+14}" height="${b[3]-b[1]+14}" rx="6"/>${unitSvg(u,true,false,ui.fs)}`;
+  const bx=x0+w+3,by=b[1]-3;
+  if(badge[u.id])h+=`<g class="badge" transform="translate(${bx} ${by})"><rect x="-7" y="-7" width="14" height="14" rx="2" class="${badge[u.id]==="err"?"f-crit":"bg-panel"}" style="stroke:var(--${badge[u.id]==="err"?"crit":"warn"});stroke-width:1.5"/><text y="4" text-anchor="middle" font-size="10" font-weight="800" style="fill:var(--${badge[u.id]==="err"?"bg-panel":"warn"})">!</text></g>`;
+  if(am[u.id])h+=am[u.id]>=2?`<g class="badge" transform="translate(${bx} ${by})"><path d="M0 -9L9 0L0 9L-9 0Z" class="f-crit"/><text y="3.5" text-anchor="middle" font-size="9" font-weight="800" class="f-ink">1</text></g>`:`<g class="badge" transform="translate(${bx} ${by})"><path d="M0 -9L9 7H-9Z" class="f-alarm"/><text y="5" text-anchor="middle" font-size="9" font-weight="800" class="f-ink">2</text></g>`;
+  h+=`</g>`}
+ if(building()&&!ui.pick){const rr=ui.ports&&!ui.connecting?Math.max(8,13/ui.cam.k):Math.max(11,22/ui.cam.k);for(const u of ui.fs.units){const me=ui.sel&&ui.sel.u===u.id&&mobile();if(!me&&!ui.connecting&&!ui.ports)continue;for(const p of ports(u)){const ok=ui.connecting&&compatible(ui.connecting,u,p),org=ui.connecting&&ui.connecting.u===u.id&&ui.connecting.n===p.n,no=ui.connecting&&!ok&&!org;
+   if(no&&(p.k!==ui.connecting.k||u.id===ui.connecting.u))continue;if(!ui.connecting&&!isFree(u,p)&&p.k==="p")continue;
+   // outlets are solid, inlets hollow; while drawing, valid targets are large and accented, used/same-direction ports faint
+   h+=`<circle class="pt ${p.k} ${p.d}${ok||org?" ok":""}${no?" no":""}" cx="${p.x}" cy="${p.y}" r="${ok||org?6:no?2.6:p.k==="p"?4.2:3.4}"/><circle class="pth" data-pt="${u.id}|${p.n}" cx="${p.x}" cy="${p.y}" r="${no?Math.max(6,10/ui.cam.k):rr}"><title>${esc(u.tag)} · ${p.k==="p"?(p.d==="out"?"outlet":"inlet"):(p.d==="out"?"signal out":"signal in")} ${esc(p.n)}</title></circle>`}}}
+ $("world").innerHTML=h;applyCam();ui.dirty=false;updateDyn()}
+export function applyCam(){const t=`translate(${ui.cam.x} ${ui.cam.y}) scale(${ui.cam.k})`;$("world").setAttribute("transform",t);$("ghost").setAttribute("transform",t)}
+export const setT=(id,t,c)=>{const e=document.getElementById(id);if(e){if(e.textContent!==t)e.textContent=t;if(c)e.style.fill=c}};
+export const setF=(id,on)=>{const e=document.getElementById(id);if(e)e.style.fill=on?"var(--eq)":""};
+export const sumF=l=>(l||[]).reduce((a,g)=>a+g.F,0);
+export const outS=(u,p)=>ui.fs.streams.find(s=>s.a[0]===u.id&&s.a[1]===(p||"out"));
+export function updateDyn(){if(!ui.fs||!ui.cmp)return;
+ for(const s of ui.fs.streams)setT("sv-"+s.id,s.s.F>0.005?fmt(s.s.F,2)+" L/s":"");
+ for(const u of ui.fs.units){const z=u.s,io=ui.cmp.io[u.id];let t="";
+  switch(u.type){
+  case"feed":t=`${fmt(sumF(io&&io.outs),2)} L/s · ${fmt(u.p.T,0)}°C`;break;
+  case"product":t=`${fmt(sumF(io&&io.ins),2)} L/s`;break;
+  case"tank":{const L=z.V/vmax(u)*100,lq=document.getElementById("lq-"+u.id);if(lq){const hh=clamp(L,0,100)*(u.p.style==="reactor"?1.18:1.08);lq.setAttribute("y",59-hh);lq.setAttribute("height",hh)}
+   const ph=pHOf(z.c);t=`${fmt(L,0)}% · ${fmt(z.T,0)}°C`+(Math.abs(ph-7)>0.05?` · pH ${fmt(ph,1)}`:"");const hz=document.getElementById("hz-"+u.id);if(hz)hz.style.stroke=z.q>1?"var(--alarm)":"";break}
+  case"drum":t=z.rup?"RUPTURED":`${fmt(z.P-PATM,2)} barg`;break;
+  case"valve":setF("vb-"+u.id,z.open>0.5);t=z.trip?"TRIP":u.p.st==="check"||u.p.st==="orifice"?`${fmt(z.F,2)} L/s`:`${fmt(z.open,0)}%`;break;
+  case"psv":setF("vb-"+u.id,z.open>0.5);t=z.burst?"BURST":z.open>0.5?(u.p.st==="prv"||u.p.st==="bpr"?`${fmt(z.open,0)}%`:"OPEN"):`${fmt(u.p.set,1)} barg`;break;
+  case"pump":case"comp":{const on=u.p.on&&!z.trip;setF("pb-"+u.id,on&&(z.F||0)>0.01);t=z.trip?"TRIP":!u.p.on?"STOP":`${fmt(z.F,2)} L/s`+((z.spd??100)<99.5?` · ${fmt(z.spd,0)}%`:"");break}
+  case"hx":t=`${fmt(Math.abs(z.Q||0),0)} kW`;break;
+  case"heater":case"furnace":{const e=document.getElementById((u.type==="furnace"?"fz-":"hz-")+u.id);if(e)e.style.stroke=z.q>1?"var(--alarm)":"";const o=outS(u);t=z.trip?"TRIP":`${fmt(z.Q,0)} kW`+(o?` · ${fmt(o.s.T,0)}°C`:"");break}
+  case"cooler":{const o=outS(u);t=o?`${fmt(o.s.T,0)}°C`:"";break}
+  case"filter":t=`ΔP ${fmt(z.dP,2)}`;break;
+  case"tx":{const V=VARS[u.p.v];t=z.bad||z.v===undefined?"BAD":`${fmt(z.v,V.d)} ${V.u}`;break}
+  case"pid":{const inf=info(ui.cmp,srcOf(ui.cmp,u,"pv"));t=z.pv===undefined?"—":`${fmt(fromPct(inf,z.pv),inf.d)} → ${fmt(u.p.sp,inf.d)}`;const m=z.iman?"IMAN":u.p.mode;setT("vm-"+u.id,`${m} ${fmt(u.p.op,0)}%`,m==="AUTO"||m==="CAS"?"var(--tx-3)":"var(--warn)");break}
+  case"hic":setT("vm-"+u.id,`OP ${fmt(u.p.op,0)}%`,"var(--tx-3)");break;
+  case"trip":t=z.tr?(u.p.byp?"BYP·TRIP":"TRIP"):u.p.byp?"BYPASS":`${u.p.dir} ${fmt(u.p.lim,1)}`;break;
+  case"esd":setF("vb-"+u.id,u.p.on);t=u.p.on?"ACTIVE":"";break;
+  case"sum":case"gain":case"sel":case"ll":t=`${fmt(z.out&&z.out.out,1)}%`;break;
+  case"ratio":t=`R ${fmt(z.R,2)}`;break;
+  case"split":t=`${fmt(z.out&&z.out.a,0)} / ${fmt(z.out&&z.out.b,0)}`;break;
+  case"diff":{const inf=info(ui.cmp,u);t=`Δ ${fmt((z.out&&z.out.out||0)/100*(inf.hi-inf.lo),2)}`;break}}
+  setT("vt-"+u.id,t)}
+ const m=Math.floor(ui.fs.t/60),sc=Math.floor(ui.fs.t%60);$("clk").textContent=`${m}:${String(sc).padStart(2,"0")}`}
+
+/* ---------- editing core ---------- */

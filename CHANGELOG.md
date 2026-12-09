@@ -1,0 +1,113 @@
+# Changelog
+
+## [Unreleased] — 2.0 in progress
+
+### Finalization pass (2026-12-09)
+
+**Engineering**
+- Per-project model options (Simulation › Model options), stored in the project file. Projects without the option, and every built-in example, lesson and exam, keep the LoopLab 1.0 physics, so the v1 regression is unchanged.
+- Square-root valve law (default for new projects):
+  - liquid valves follow √ΔP
+  - gas valves follow √(ΔP·P̄), with a choked-flow limit
+  - exact series solution a·F² + b·F = D
+- Heat capacity is carried through tanks, junctions and exchangers, with an energy-balanced temperature mix; the tank heater uses the vessel's cp.
+- Strong acid / strong base pH model, using the charge balance with Kw. The pH helper uses a cancellation-free formula.
+- PID derivative is filtered (Tf = Td/10).
+
+**Timing**
+- Fixed 0.1 s steps on a wall-clock timer, so process time keeps its speed when the window is hidden.
+- The status bar shows "behind" if a sheet cannot keep up.
+
+**Sandbox wiring**
+- Ports:
+  - outlets drawn solid, inlets hollow
+  - unusable ports faint while wiring
+  - a tooltip on every port
+- The wire turns accent over a valid port and red over an invalid one, with the reason shown.
+- An invalid drop shows why (outlet→outlet, signal↔process, port in use, same unit).
+- The status bar hints "Hold Ctrl to show ports".
+- Fixed: the prompt banner covered ports at the top of the canvas and swallowed drops.
+
+**Analysis**
+- Settling time (±2 % of the step) added to the performance table and the reference comparison.
+
+**Exams**
+- An exam interrupted by closing LoopLab can be resumed exactly; it is rebuilt by replaying the action log.
+- A finished exam whose result was never saved is offered again.
+- Resumes are recorded in the result and shown to the instructor.
+- Clearer message for an altered or damaged exam file.
+- Run/Pause is disabled once an exam has ended.
+
+**Layout**
+- The bottom-right dock is capped at half the bottom area, so trends stay readable at 1024 px.
+- Trend time labels no longer overlap.
+- The Model options dialog layout is fixed.
+
+**Docs**
+- New `docs/ENGINEERING_MODEL.md`.
+- `KNOWN_LIMITATIONS.md` and `docs/LOOPLAB_STATUS_REPORT.txt` updated. The 171/177 test-count mismatch is resolved: `npm test` is the one command, 191 pass.
+
+### Phase 1 — audit (2026-12-09)
+- Archived v1.0 to `Documents/looplab v 1.0` (source, tests, screenshots, report).
+- Created this project folder. `v1-reference/` holds the untouched v1 source for comparison.
+- Ran the v1 tests. Both exit 0, but they are print-only with no assertions. Saved their output as a regression baseline in `tests/baseline/`.
+- Added `docs/AUDIT.md`, `docs/MIGRATION_PLAN.md`, `KNOWN_LIMITATIONS.md`.
+- No application code changed.
+
+### Phase 3 — design system (in progress, 2026-12-09)
+- `css/tokens.css`: light and dark themes, semantic colours (warn, alarm, critical/trip, override, bad value, interaction), type, spacing.
+- `src/storage/settings.js` (validated, persisted settings) and `src/ui/theme.js` (system/light/dark). 6 new tests.
+- Static mockup in `docs/mockup/` approved.
+- App restyled on the tokens: new toolbar, tag list (Run), palette (Build), controller panel always shown, dock with trend + alarms/event log, theme button (system/light/dark). All colours from tokens; symbols use CSS classes. Simulation code unchanged; 85/85 tests pass.
+- Symbols: cone-roof tank with nozzles, plain-bubble field transmitters, diamond-in-square trips, pump impeller visible running or stopped. Flowsheet labels get a halo so overlaps stay readable.
+- About dialog (home footer and sheet menu): author, GitHub and LinkedIn links, IBM Plex font credit (SIL OFL 1.1), copyright line. Email left out for now.
+- `src/ui/app.js` (559 lines) split into 12 modules: state (shared `ui` object), canvas, edit, build, inspector, palette, input, sim, dock, toolbar, sheets, app (entry). Code moved, not changed; checked by a line-for-line comparison and by running all 13 examples against the old file.
+- Settings dialog (`src/ui/settings-ui.js`; gear on the home bar, Settings in the sheet menu). Theme, start speed, trend window (2/5/10/30 min, trend history raised to cover 30 min), grid dots, confirm before deleting (saved sheets and Clear sheet), reduce motion (system/on/off). Changes apply and save at once; Reset to defaults. Units shown as SI (the only option).
+
+### Phase 2 — modular refactor (2026-12-09)
+- Engine split into ES modules under `src/`. The maths is moved, not changed: `core/` (constants, types, model, compile, simulation), `physics/` (valves, pumps, heat-transfer, flow-solver, streams, vessels), `control/` (pid, signal-blocks, autotune), `instruments/transmitters`, `safety/` (trips, alarms), `flowsheet/` (geometry, validate). `src/engine.js` is the single import point.
+- Fixed E4: stream pressures after a fixed-flow feed or PD pump are now back-calculated from the outlet instead of showing the nominal source pressure. Uncapped segments are unchanged.
+- New: seeded RNG (`core/rng.js`, sfc32), event emitter, snapshots with a rewind buffer, action recorder (`assessment/recorder.js`), operating-vs-design field table (`OPERATING`).
+- Auto-tune now runs in a Web Worker and falls back to the main thread if workers are unavailable. Same result as before.
+- Import/export moved to `storage/import-export.js`. Exports carry `format: 2`, app name and copyright. v1 sheets still import.
+- UI: `index.html` loads one module (`src/ui/app.js`); CSS moved to `css/style.css`. The UI is unchanged apart from a 1 px horizontal scrollbar fix on desktop. The full UI split comes with the Phase 3 redesign.
+- Tests: `npm test` (node:test), 79 asserting tests. The modular engine reproduces the v1 printouts character for character. Old print scripts moved to `tests/legacy/`.
+
+### Research (2026-12-09)
+- Added `docs/RESEARCH.md`: industrial OTS (HYSYS Dynamics / Aspen Operator Training), education tools (LOOP-PRO, TCLab), ISA-101 HMI, ISA-18.2 alarm states, stiction and fault diagnosis, loop and operator performance metrics, Web Worker and seeded-RNG practice, DWSIM. Each section ends with a decision.
+- Updated `docs/MIGRATION_PLAN.md` with the resulting additions.
+
+## 1.0 — 2026-12-09
+Published as claude.ai artifact version `1796822704-0919`. Build/Simulate modes with pre-run checks, 60+ part library, alarms/trips/ESD/relief devices, SIMC auto-tune with closed-loop check, score card, 13 examples.
+
+### Phase 4 — Learn and Troubleshoot (2026-12-09)
+- Fault engine (`src/core/faults.js`): transmitter frozen, drift, noise, signal loss, out of range, calibration and range errors; valve stuck, leaking, stiction (Choudhury S/J model); pump trip and cavitation; strainer blockage; cooling-water failure; exchanger fouling. Transmitters now report a measured value (`s.v`) separate from the true value (`s.tv`); alarms and trips read the measured value. Noise uses the seeded RNG, so runs replay exactly. v1 regression baseline unchanged.
+- New cooler base process (supply, tank, pump, strainer, flow valve, cooler) for scenarios.
+- Task runtime (`src/assessment/task.js`): steps checked against the live process, scheduled events, symptom detection with times, diagnosis (equipment, fault, action, evidence), repair crew 60 s after a correct diagnosis, safety events, scored debrief (diagnosis 40, action 15, evidence 15, safety 20, recovery 10).
+- 10 troubleshooting scenarios over 4 difficulty levels and 6 lessons (manual/auto, set-point response, integral action, feedforward, cascade, overfill trip).
+- Home page: Learn and Troubleshoot sections with saved progress. In Run: task panel (brief, steps, clock, Diagnose / Give up / Restart), lesson buttons in the action bar, diagnosis form, debrief.
+- Tests: 141 pass. Each scenario: doing nothing fails and shows ≥2 symptoms; the model answer recovers with full marks. Each lesson: scripted walkthrough completes; doing nothing does not.
+- Fixed: selected tag/unit highlight lost in the Phase 3 UI split.
+
+### Phase 5 — Exams (2026-12-09)
+- Exam package (`src/exams/package.js`): base process, duration, seed, brief, scheduled events (faults and disturbances, at a time or when a measurement crosses a value), weighted objectives (hold a measurement in a band, keep a controller out of MAN, IAE limit, diagnose every fault, no safety events). Validation with plain messages. Exam id plus exam code `LOOP-XXXX-XXX` that changes if the file is edited.
+- Runner (`src/exams/runner.js`): the student's run records every change they make with its step number; the same code replays a run from the exam and the action log.
+- Grader (`src/exams/grader.js`): marks come from the instructor's replay, never from the file. Score lines with reasons; operator figures (changes, mode/SP/OP moves, wrong reports, alarm time).
+- Files (`src/exams/transport-file.js`): exam file (scrambled), result file, instructor's local store of exams and graded results.
+- UI: Exams on the home page (Take an exam, Create an exam, your exams with exam file / results / copy & edit / delete); exam builder; student run with countdown, objectives, fault reporting, finish; result file; instructor results table, review with score lines, faults, operator figures, trends and timeline.
+- During tasks and exams, maintenance buttons (repair, clean strainer, replace disk) and Reset are hidden so faults can only be cleared by diagnosis.
+- Tests: 149 pass (8 new for exams: codes, validation, file round-trip, exact replay, grading against tampering, wrong reports, store).
+
+### Phase 6 — QA (2026-12-09)
+- Full regression: 149 of 149 tests pass; v1 output still matches exactly. No Math.random, console.log or debugger in src/; every source file carries the copyright header.
+- Browser walkthrough (1024 and 1440 px, dark and light): all 13 examples run 2 min with no NaN; all 6 lessons and 10 scenarios open with their task panel; settings apply, persist and reset; theme toggle; About links; new sheet, add units, undo/redo, run; save, export, import; pause and speed; auto-tune in the worker; overfill trip and reset; exams (builder, student run, result file, grading, tampered and junk files).
+- Fixed: trend squeezed to 156 px at 1024 px wide (alarm list now takes at most 34 %).
+- Fixed: trend legend items overlapping at narrow widths.
+- Fixed: event labels on the trend overlapping; they now stack in up to three rows.
+
+### Desktop app (2026-12-09)
+- `packaging/`: launcher source (`LoopLab.cs`), icon (`make-icon.ps1`), build script (`build.ps1`). Built with tools that ship with Windows only (PowerShell, .NET Framework 4 C# compiler); nothing downloaded.
+- `dist/LoopLab/`: `LoopLab.exe` (22 KB), `app/` (the web app), `README.txt`. 62 files, about 330 KB.
+- The launcher serves `app/` on 127.0.0.1 only (ports 47815–47819, fixed so saved data stays put), blocks paths outside `app/`, and opens LoopLab in an Edge app window with its own profile in `%LOCALAPPDATA%\LoopLab\EdgeProfile`. A second launch opens another window; closing the last window stops the server.
+- App icon and page favicon (`assets/icon-64.png`).
+- Fonts bundled: IBM Plex Sans and Mono (400/500/600, Latin and Latin Extended, 309 KB) in assets/fonts/ with their SIL Open Font License (OFL.txt); css/fonts.css replaces the Google Fonts link. The app makes no internet requests. Desktop folder now 76 files, about 650 KB.

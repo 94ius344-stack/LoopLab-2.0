@@ -1,0 +1,58 @@
+﻿LOOPLAB 2.0 — PHASE 3 & 4 REPORT
+Copyright (c) 2026 Nour Mustafa. All rights reserved.
+Date: 2026-12-09
+
+PHASE 3 — DESIGN SYSTEM, THEMES, SETTINGS, UI
+Result
+- New look built on design tokens (css/tokens.css): dark and light themes, IBM Plex fonts,
+  alarm colours fixed in both themes.
+- Flowsheet symbols redrawn in ISA style (cone-roof tanks, plain circles for transmitters,
+  trip blocks with tag), label halos so text stays readable over lines.
+- New app shell: home page, toolbar (Build/Run, clock, speed, undo/redo, alarms, theme, menu),
+  palette, tag list, canvas, trend + alarm/event dock, inspector.
+- Settings dialog: theme, units, default speed, trend window (2/5/10/30 min), grid dots,
+  confirm before delete, reduced motion. Saved between visits; Reset to defaults.
+- About page with authorship and the GitHub and LinkedIn links supplied by the developer.
+- UI code split from one large file into 15 modules under src/ui/.
+Fixed
+- Overlapping labels on the flowsheet.
+- Selected unit/tag highlight lost in the split (found and fixed in Phase 4).
+Limits
+- Units are SI only; grid dots are display-only (parts still snap to 10 px).
+
+PHASE 4 — LEARN AND TROUBLESHOOT
+Result
+- Fault engine: 15 failure modes.
+  Transmitters: frozen, drift, noise, signal loss, out of range, calibration, range error.
+  Valves: stuck, leaking, stiction. Pumps: trip, cavitation. Strainer blockage.
+  Cooler cooling-water failure. Exchanger fouling.
+  Transmitters now show a MEASURED value separate from the TRUE value; alarms and trips act
+  on what the instrument reads, so a failed transmitter can defeat a trip, as in a real plant.
+- Learn: 6 guided lessons with live step checks and disturbance buttons.
+  Manual/auto · set-point changes · why integral action · feedforward · cascade · overfill trip.
+- Troubleshoot: 10 hidden-fault scenarios, 4 levels (Intro, Basic, Intermediate, Advanced).
+  Diagnosis form (equipment, fault, corrective action, evidence); repair crew arrives 60 s after
+  a correct diagnosis; the student then brings the process back.
+- Debrief: score out of 100 with the reason for every line
+  (diagnosis 40, action 15, evidence 15, safety 20, recovery 10), symptom times, timeline,
+  model answer. Scores come from the whole run, not the final state.
+- Progress saved on the home page (✓ and best score).
+Changed from plan
+- The integral lesson now shows the offset of proportional-only control. The simulated level
+  loop does not oscillate even with very short Ti, so "too much integral" could not be shown honestly.
+- Deferred: auto-tune "show working", compare-tunings overlay, ISA-18.2 alarm ack/shelve.
+
+TESTS (npm test): 141 of 141 pass
+- v1 regression output still matches exactly.
+- Every failure mode has a unit test (19).
+- Every scenario: doing nothing fails and shows at least 2 symptoms; the model answer recovers
+  with full marks; same seed replays identically; a wrong diagnosis is rejected and costs points.
+- Every lesson: scripted walkthrough completes; doing nothing does not.
+- Checked in the browser at 1440×900: home cards, task panel, diagnosis, debrief, lesson buttons.
+
+KNOWN LIMITS (see KNOWN_LIMITATIONS.md)
+- Scenario faults are in client code (readable with developer tools).
+- One fault per scenario; repair is instant after the 60 s delay.
+- Trend event labels can overlap when events are close together.
+- Progress is stored on this computer only.
+

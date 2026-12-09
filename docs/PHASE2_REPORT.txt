@@ -1,0 +1,45 @@
+LOOPLAB 2.0 — PHASE 2 REPORT (modular refactor)
+Copyright (c) 2026 Nour Mustafa. All rights reserved.
+Date: 2026-12-09
+
+RESULT
+- The engine is now split into 22 small ES modules under src/. No framework, no build step.
+- The physics is the same: the new engine reproduces the v1 test output character for character
+  (all 13 examples, every disturbance, every bump test and auto-tune result).
+- The app runs on the new engine with no visible change.
+
+FIXED
+- E4: pressures after a fixed-flow feed or a PD pump now show the real back-pressure, not 40 bar.
+- 1 px horizontal scrollbar on desktop.
+
+ADDED (groundwork for later phases, not yet visible in the UI)
+- Seeded random numbers (replayable runs for faults and exams).
+- Snapshots and rewind (instructor-style freeze/backtrack).
+- Action recorder (who changed what and when; used for scoring and exam replay).
+- Operating vs design field table (what an operator may change during a run).
+- Auto-tune in a background worker (the page no longer freezes while tuning).
+- Export format 2 with app name and copyright. Old v1 files still import.
+
+TESTS (npm test): 79 of 79 pass
+- v1 regression (exact output match)
+- all 13 examples settle at setpoint and survive every disturbance without NaN
+- overfill trip holds the level at ~90 % with XV closed; with the trip bypassed the tank overflows
+- relief valve cycles between 5.3 and 6.1 barg; stuck relief valve leads to rupture
+- auto-tune: overshoot <= 15 % on every loop
+- RNG determinism, no Math.random in src/
+- snapshot restore continues identically; rewind; recorder
+- v1 sheet import for all 13 examples; hostile import input rejected
+- E4 pressure values
+
+BROWSER CHECK (in-app browser, desktop + phone size)
+- Modules load with no console errors. Auto-tune ran in the worker.
+- Built feed > tank > outlet > level loop by hand: auto-commissioned, held setpoint.
+- Export > import round trip works. Overfill trip example trips correctly.
+- Phone layout: no overflow.
+
+NOT DONE / OPEN
+- The UI is still the v1 code in one module; it is split during the Phase 3 redesign.
+- ES modules have not yet been checked on the claude.ai artifact host. 2.0 is not published yet.
+- Still needed from you for the About page: GitHub URL, LinkedIn URL, email.
+
+NEXT: Phase 3 — design system, themes, settings, ISA-101 style UI, About page.
