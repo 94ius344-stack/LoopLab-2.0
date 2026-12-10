@@ -9,6 +9,7 @@
    Assignments (exam format 3) may add:
      edit   true: the student may remove, move and redesign the original plant, except units in keep and lock
      keep   original units that must stay as designed, but may be operated as ops allows
+     pipes  true (with edit): the original pipes may be removed and redrawn, so that new equipment fits in. Only a pipe between two units in lock stays
      max    { unit type: how many of it may be added } (0 = none; absent = no limit)
      budget { cap, cur, price: { unit type: cost } } for added equipment
      see    true: process values are shown everywhere, not only where an instrument measures them
@@ -81,7 +82,7 @@ export function canLink(pol, k, a, b, bp, own, taken) {
  if (!pol) return "";
  if (!pol.edit && !own(a.id) && !own(b.id)) return "Both ends belong to the original plant: it cannot be rewired";
  if (taken) return "That port already has an original connection";
- const ends = [a, b].filter(u => !own(u.id)); for (const u of ends) if (pol.lock.includes(u.tag) && !(k === "s" && u === a)) return `${u.tag} may not be changed in this scenario`;
+ const ends = [a, b].filter(u => !own(u.id)); if (k === "p" && pol.edit && pol.pipes && !(pol.lock.includes(a.tag) && pol.lock.includes(b.tag))) return ""; for (const u of ends) if (pol.lock.includes(u.tag) && !(k === "s" && u === a)) return `${u.tag} may not be changed in this scenario`;
  if (k === "p") return pol.edit || pol.add.includes("aux") || pol.add.includes("plant") ? "" : no("Adding pipes");
  if (!pol.edit && !pol.add.includes("ctl") && ![a, b].every(u => own(u.id) || u.type === "tx")) return no("Adding signals");
  return own(b.id) ? "" : canOp(pol, portOp(b, bp))
@@ -95,6 +96,7 @@ export function checkPolicy(p, tags) {
  if (typeof p.maint !== "boolean") e.push("Permissions: field work must be on or off");
  if (!Array.isArray(p.lock) || p.lock.some(t => !tags.includes(t))) e.push("Permissions: locked unit not found");
  if (p.edit !== undefined && typeof p.edit !== "boolean") e.push("Permissions: editing must be on or off");
+ if (p.pipes !== undefined && typeof p.pipes !== "boolean") e.push("Permissions: changing pipes must be on or off");
  if (p.keep !== undefined && (!Array.isArray(p.keep) || p.keep.some(t => !tags.includes(t)))) e.push("Permissions: protected unit not found");
  if (p.max !== undefined && (!p.max || typeof p.max !== "object" || Object.entries(p.max).some(([k, n]) => !Object.hasOwn(TYPES, k) || !(Number.isInteger(n) && n >= 0)))) e.push("Permissions: the number of items must be 0 or more");
  if (p.budget !== undefined && (!p.budget || !(p.budget.cap >= 0) || !p.budget.price || typeof p.budget.price !== "object" || Object.entries(p.budget.price).some(([k, n]) => !Object.hasOwn(TYPES, k) || !(Number.isFinite(n) && n >= 0)))) e.push("Budget: enter a limit and prices of 0 or more");
@@ -107,7 +109,7 @@ export function describe(p) {
  const L = [`Operate: ${p.ops.filter(k => k !== "pause" && k !== "speed").map(k => low(OPS[k])).join(", ") || "nothing"}`];
  L.push(`Add: ${p.add.map(k => low(ADDS[k])).join("; ") || "nothing"}`);
  if (p.maint) L.push("Field crew: available");
- if (p.edit) L.push(`Change the original plant: yes${(p.keep || []).length ? `, except ${p.keep.join(", ")}` : ""}`);
+ if (p.edit) L.push(`Change the original plant: yes${(p.keep || []).length ? `, except ${p.keep.join(", ")}` : ""}`); if (p.edit && p.pipes) L.push("Remove and redraw pipes: yes");
  const M = Object.entries(p.max || {}); if (M.length) L.push(`At most: ${M.map(([k, n]) => `${n} × ${low(TYPES[k].n)}`).join(", ")}`);
  if (p.budget) L.push(`Budget for new equipment: ${p.budget.cap}${p.budget.cur ? ` ${p.budget.cur}` : ""}`);
  if (p.lock.length) L.push(`Locked: ${p.lock.join(", ")}`);

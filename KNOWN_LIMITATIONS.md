@@ -52,6 +52,8 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - A design is judged only against the stated objectives and the events of its assignment. A design that passes is not proven safe or good for a real plant, and the test cannot see whether it is elegant, economical or understood.
 - The undisturbed time before the test ends when the controllers move by less than 0.5 % in 10 min, or after 90 min of process time. A loop slower than that is tested before it is fully settled.
 - A controller in AUTO or CAS starts every test from the output given with the plant (50 % for added ones). The bias of a controller without integral action can therefore not be set by switching from MAN; use a sum/bias block.
+- Equipment problems (14 to 20) use simple models. A stopped pump blocks its line, so check valves are not needed. Low flow does not heat or damage a pump, dirt is not carried by the water, and furnace tubes do not coke or burst: the test checks flows, pressures and temperatures instead. In the strainer assignment the test sees an open pipe around FL-640, but not a bypass that opens only later.
+- The permission to redraw the pipes of given equipment has no switch in the assignment editor. A copy of a built-in equipment problem keeps it; elsewhere, allow changes to the units themselves.
 - “Just missed” is a fixed 10 % band around what was asked, not an engineering tolerance.
 - Nothing shows who made a design, and the student's explanation is read by the instructor only.
 - The solutions and events of the built-in assignments are in the program; someone with developer tools can read them.

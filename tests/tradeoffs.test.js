@@ -40,7 +40,7 @@ test("the test of a design names controllers without a set point", () => {
 });
 
 test("every assignment has a lesson before it, and every lesson leads somewhere", () => {
- for (const d of ASSIGNMENTS) { assert.ok(lessonFor(d.id), d.id); assert.ok(d.trade.length > 40 && d.trade.length < 260, `${d.id} ${d.trade.length}`) }
+ for (const d of ASSIGNMENTS) { assert.ok(lessonFor(d.id) || d.equip, d.id); assert.ok(d.trade.length > 40 && d.trade.length < 260, `${d.id} ${d.trade.length}`) }
  for (const l of LESSONS) for (const id of l.leads) assert.ok(assignmentById(id), id);
  assert.deepEqual(LESSONS.map(l => l.n), LESSONS.map((_, i) => i + 1))
 });

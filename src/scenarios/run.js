@@ -50,10 +50,10 @@ export function createRun(fs, opts = {}) {
  };
  // edit: the student owns every original unit that is not kept or locked, and the connections between such units
  const pol = run.policy, fixed = new Set(fs.units.filter(u => !pol || !pol.edit || (pol.keep || []).includes(u.tag) || pol.lock.includes(u.tag)).map(u => u.id));
- const free = o => !!pol && !!pol.edit && !(fixed.has(o.a[0]) && fixed.has(o.b[0])) && ![o.a[0], o.b[0]].some(id => pol.lock.includes((unitBy(fs, id) || {}).tag));
- run.prot = { model: JSON.stringify(fs.model), units: fs.units.filter(u => fixed.has(u.id)).map(u => ({ ref: u, id: u.id, tag: u.tag, type: u.type, x: u.x, y: u.y, flip: u.flip, fault: u.fault })), links: links(fs).filter(([o]) => !free(o)).map(([o, k]) => ({ ref: o, id: o.id, k, a: o.a.slice(), b: o.b.slice() })) };
+ const free = (o, k) => { if (!pol || !pol.edit) return false; const E = [o.a[0], o.b[0]], shut = E.filter(id => pol.lock.includes((unitBy(fs, id) || {}).tag)).length; return k === "p" && pol.pipes ? shut < 2 : !shut && !E.every(id => fixed.has(id)) };
+ run.prot = { model: JSON.stringify(fs.model), units: fs.units.filter(u => fixed.has(u.id)).map(u => ({ ref: u, id: u.id, tag: u.tag, type: u.type, x: u.x, y: u.y, flip: u.flip, fault: u.fault })), links: links(fs).filter(([o, k]) => !free(o, k)).map(([o, k]) => ({ ref: o, id: o.id, k, a: o.a.slice(), b: o.b.slice() })) };
  run.ids = new Set([...run.prot.units, ...run.prot.links].map(o => o.id));
- run.own = new Map(); for (const u of fs.units) if (!fixed.has(u.id)) run.own.set(u.id, { unit: true, tag: u.tag, x: u.x, y: u.y, flip: !!u.flip }); for (const [o] of links(fs)) if (free(o)) run.own.set(o.id, { key: key(o) });
+ run.own = new Map(); for (const u of fs.units) if (!fixed.has(u.id)) run.own.set(u.id, { unit: true, tag: u.tag, x: u.x, y: u.y, flip: !!u.flip }); for (const [o, k] of links(fs)) if (free(o, k)) run.own.set(o.id, { key: key(o) });
  // the plant as it was given: order (kept for replay), faults (only the crew repairs them), every unit ever present
  run.first = new Map([...fs.units, ...fs.streams, ...fs.signals].map((o, i) => [o.id, i])); run.flt = new Map(fs.units.map(u => [u.id, u.fault])); run.all = new Map(fs.units.map(u => [u.id, u]));
  run._base = opState(fs); return run

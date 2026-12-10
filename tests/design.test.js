@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { compile, step } from "../src/engine.js";
-import { addUnit, addSignal, byTag, initAll } from "../src/core/model.js";
+import { addUnit, addStream, addSignal, byTag, initAll } from "../src/core/model.js";
 import { ASSIGNMENTS, STAGES, packageOf, assignmentSheet, assignmentById } from "../src/scenarios/assignments.js";
 import { testDesign, designOf, plantWith, liveStep, settled, testReport } from "../src/exams/design.js";
 import { validateExam, finalize, codeOf, isDesign } from "../src/exams/package.js";
@@ -103,4 +103,35 @@ test("examples keep working after they were changed and stored", async () => {
  for (const s of ALL_SCN) { const f = s.build(); addUnit(f, "tank", 900, 900, {}, "TK-999"); const g = sanitize(JSON.parse(ser(f)), { scnIds: ALL_SCN.map(x => x.id) }); assert.equal(g.drop, 0, s.id); initAll(g.f); const c = compile(g.f); for (let i = 0; i < 50; i++) step(g.f, c, 0.1); assert.ok(B(g.f, "TK-999"), s.id) }
 });test("a disturbance button of a changed example reports missing equipment instead of doing nothing", async () => {
  const { ALL_SCN } = await import("../src/scenarios/catalog.js"); for (const s of ALL_SCN) for (const x of s.lesson.exps) { const f = s.build(); f.units = []; assert.throws(() => x.f(f), undefined, `${s.id} / ${x.l}`) }
+});
+
+/* ---------- equipment problems: the student adds pumps, valves and pipes ---------- */
+const P = (f, a, o, b, i) => addStream(f, a, o, b, i), off = (f, a, b) => { const n = f.streams.length; f.streams = f.streams.filter(s => !(s.a[0] === B(f, a).id && s.b[0] === B(f, b).id)); assert.equal(f.streams.length, n - 1) };
+/* The units L in a branch beside unit x, which sits between a and b. */
+function beside(f, a, ao, x, b, bi, ...L) { off(f, a, x); off(f, x, b); const t = addUnit(f, "splitter", 0, 0, {}, "TE-9"), m = addUnit(f, "mixer", 0, 0, {}, "MX-9"); P(f, B(f, a), ao, t, "in"); P(f, t, "out1", B(f, x), "in"); P(f, B(f, x), "out", m, "in1"); let c = t, o = "out2"; for (const u of L) { P(f, c, o, u, "in"); c = u; o = "out" } P(f, c, o, m, "in2"); P(f, m, "out", B(f, b), bi) }
+const relief = p => f => { const r = addUnit(f, "psv", 0, 0, p, "PSV-9"); P(f, B(f, "V-600"), "out2", r, "in"); P(f, r, "out", B(f, "Flare"), "in") };
+const recycle = open => f => { off(f, "P-630", "HV-630"); const t = addUnit(f, "splitter", 0, 0, {}, "TE-9"), v = addUnit(f, "valve", 0, 0, { open }, "HV-9"); P(f, B(f, "P-630"), "out", t, "in"); P(f, t, "out1", B(f, "HV-630"), "in"); P(f, t, "out2", v, "in"); P(f, v, "out", B(f, "TK-630"), "in2") };
+test("equipment problems: other good designs pass", () => {
+ assert.ok(tried("a-small", f => { const v = addUnit(f, "valve", 0, 0, {}, "LV-9"); beside(f, "Supply", "out", "LV-610", "TK-610", "in1", v); w(f, B(f, "LIC-610"), "op", v, "op") }).solved, "a larger second valve");
+ assert.ok(tried("a-spare", f => beside(f, "TK-620", "out1", "P-620A", "LV-620", "in", addUnit(f, "pump", 0, 0, {}, "P-9"))).solved, "both pumps always run");
+ assert.ok(tried("a-minflow", recycle(20)).solved, "a recycle valve that is always a little open")
+});
+test("equipment problems: wrong equipment, wrong place or wrong setting fails", () => {
+ let r = tried("a-relief", relief({})); assert.equal(r.lines[0].status, "fail", "opens above the limit of the vessel");
+ r = tried("a-relief", relief({ set: 3.1 })); assert.equal(r.lines[1].status, "fail", "opens in normal operation");
+ r = tried("a-relief", relief({ st: "rd", set: 4.5 })); assert.equal(r.lines[2].status, "fail", "a rupture disk stays open");
+ r = tried("a-small", f => Object.assign(B(f, "LIC-610").p, { kc: 20, ti: 50 })); assert.equal(r.lines[0].status === "met", false, "tuning adds no capacity");
+ r = tried("a-spare", f => { off(f, "P-620A", "LV-620"); const p = addUnit(f, "pump", 0, 0, {}, "P-9"); P(f, B(f, "P-620A"), "out", p, "in"); P(f, p, "out", B(f, "LV-620"), "in") }); assert.equal(r.lines[0].status, "fail", "a pump in series");
+ r = tried("a-strainer", f => beside(f, "P-640", "out", "FL-640", "HV-640", "in")); assert.equal(r.lines[1].status, "fail", "an open pipe around the strainer");
+ r = tried("a-passing", f => { off(f, "Supply", "LV-650"); const x = addUnit(f, "valve", 0, 0, { st: "xv", open: 100 }, "XV-9"); P(f, B(f, "Supply"), "out", x, "in"); P(f, x, "out", B(f, "LV-650"), "in") }); assert.equal(r.lines[0].status, "fail", "a valve that nothing closes");
+ r = tried("a-furnace", f => { const b = addUnit(f, "pump", 0, 0, {}, "P-9"), n = addUnit(f, "logic", 0, 0, { fn: "NOT" }, "UZ-9"); beside(f, "XV-660", "out", "P-660A", "HV-660", "in", b); w(f, B(f, "P-660A"), "rs", n, "a"); w(f, n, "out", b, "run") }); assert.deepEqual(st(r), ["fail", "met", "met"], "a spare pump without a fuel trip")
+});
+test("pipes can be redrawn only where the assignment says so, and a pipe between two locked units stays", () => {
+ const live = (id, fn) => { const { fs, ex } = plantWith(packageOf(assignmentById(id)), null); fn(fs); return { no: commit(fs, ex).rejected.join("; "), fs } }, linked = (f, a, b) => f.streams.some(s => s.a[0] === B(f, a).id && s.b[0] === B(f, b).id);
+ let r = live("a-standby", f => off(f, "MX-101", "LV-101")); assert.match(r.no, /original connection cannot be removed/); assert.ok(linked(r.fs, "MX-101", "LV-101"));
+ r = live("a-relief", f => off(f, "HV-600", "Users")); assert.match(r.no, /original connection cannot be removed/); assert.ok(linked(r.fs, "HV-600", "Users"));
+ r = live("a-spare", f => off(f, "P-620A", "LV-620")); assert.equal(r.no, ""); assert.ok(!linked(r.fs, "P-620A", "LV-620"));
+ r = live("a-strainer", f => beside(f, "P-640", "out", "FL-640", "HV-640", "in", addUnit(f, "filter", 0, 0, {}, "FL-9"))); assert.equal(r.no, ""); assert.ok(linked(r.fs, "MX-9", "HV-640"), "new equipment may be piped to a locked valve");
+ r = live("a-spare", f => { const id = B(f, "P-620A").id; f.units = f.units.filter(u => u.id !== id); f.streams = f.streams.filter(s => s.a[0] !== id && s.b[0] !== id) }); assert.match(r.no, /P-620A is part of the original plant/); assert.ok(B(r.fs, "P-620A"));
+ r = live("a-relief", f => addUnit(f, "tank", 0, 0, {}, "TK-9")); assert.match(r.no, /not allowed/); assert.ok(!B(r.fs, "TK-9"))
 });

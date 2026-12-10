@@ -82,7 +82,7 @@ export const LESSONS = [
  debrief: "The NaOH pressure drop was absorbed by FIC-502 within seconds, so the pH barely moved. With the cascade broken, nothing adjusted the NaOH flow when the waste became more acidic; back in CAS, AIC-501 raised the flow set point.",
  solve(fs, task) { if (at(task, 0)) setP(fs, "NaOH", "P", 1.5); if (at(task, 1)) { setP(fs, "NaOH", "P", 3); setP(fs, "FIC-502", "mode", "AUTO"); setP(fs, "Acid waste", "pH", 3.5) } if (at(task, 2)) setP(fs, "FIC-502", "mode", "CAS") } },
 
-{ id: "l-trip", kind: "lesson", n: 6, base: "trip", title: "Overfill protection", leads: ["a-gauge"],
+{ id: "l-trip", kind: "lesson", n: 6, base: "trip", title: "Overfill protection", leads: ["a-gauge", "a-passing"],
  brief: "LSHH-102 is independent of the level control loop. If the level reaches 90 % on LT-102, it shuts XV-101 and stays tripped until reset.",
  acts: [{ l: "Outlet blocked", f: fs => { setP(fs, "LIC-101", "mode", "MAN"); setP(fs, "LIC-101", "op", 0) } }],
  steps: [
@@ -107,7 +107,7 @@ export const LESSONS = [
  debrief: "In CAS the flow of B followed the flow of A. In AUTO it stayed where it was, so the blend was wrong as soon as A changed. The ratio is B divided by A, not B divided by the total: for 30 % B it is 30 / 70 = 0.43.",
  solve(fs, task) { if (at(task, 0)) setP(fs, "Base A", "F", 9); if (at(task, 1)) { setP(fs, "FIC-402", "mode", "AUTO"); setP(fs, "Base A", "F", 4) } if (at(task, 2)) { setP(fs, "FIC-402", "mode", "CAS"); setP(fs, "FFY-401", "R", 0.4286) } } },
 
-{ id: "l-split", kind: "lesson", n: 8, base: "split", title: "Split range", leads: ["a-split"],
+{ id: "l-split", kind: "lesson", n: 8, base: "split", title: "Split range", leads: ["a-split", "a-small"],
  brief: "One pH controller moves two valves. Block PY-100 divides its output: below 50 % it opens the acid valve CV-101, above 50 % it opens the caustic valve CV-102. The two are never open together.",
  acts: [{ l: "Feed pH 4", f: fs => setP(fs, "Process liquid", "pH", 4) }, { l: "Feed pH 9", f: fs => setP(fs, "Process liquid", "pH", 9) }],
  steps: [
@@ -150,7 +150,7 @@ export const LESSONS = [
  debrief: "With a strong supply the pressure is above 2 barg, so PIC-602 asks for a fully open valve and FIC-601 has the smaller output. With a weak supply PIC-602 asks for less and takes over by itself. Nobody has to switch. The users get less, but the pressure is safe.",
  solve(fs, task) { if (at(task, 0)) setP(fs, "Gas supply", "P", 3); if (at(task, 1)) setP(fs, "Gas supply", "P", 6); if (at(task, 2)) { setP(fs, "PIC-602", "mode", "MAN"); setP(fs, "PIC-602", "op", 100); setP(fs, "Gas supply", "P", 3) } if (at(task, 3)) setP(fs, "PIC-602", "mode", "AUTO") } },
 
-{ id: "l-interlock", kind: "lesson", n: 12, base: "permit", title: "Pump interlocks", leads: ["a-standby"],
+{ id: "l-interlock", kind: "lesson", n: 12, base: "permit", title: "Pump interlocks", leads: ["a-standby", "a-spare", "a-furnace"],
  brief: "Dosing pump P-702 may run only when main pump P-701 runs AND tank TK-702 is NOT low. P-701 sends a running signal. IS-702 is on when the level is below 20 %, UZ-701 (NOT) turns that round, and UZ-702 (AND) gives the run command.",
  acts: [{ l: "TK-702 low", f: fs => fill(fs, "TK-702", 10) }, { l: "TK-702 refilled", f: fs => fill(fs, "TK-702", 80) }],
  steps: [

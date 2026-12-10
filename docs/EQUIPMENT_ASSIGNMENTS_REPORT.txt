@@ -1,0 +1,95 @@
+LOOPLAB 2.0.0-beta.9: EQUIPMENT PROBLEMS
+10 December 2026
+(c) 2026 Nour Mustafa. All rights reserved.
+
+
+WHAT IS NEW
+
+Seven assignments in which control alone is not enough. The student must add equipment.
+
+14  Protect a vessel from too much pressure    add a relief valve to the flare
+15  The control valve is too small             add a second valve in parallel
+16  One pump and no spare                      add a spare pump that starts by itself
+17  Keep a minimum flow through a pump         add a recycle line to the tank
+18  The strainer blocks                        add a second strainer in parallel
+19  The valve does not close tight             add a separate shut-off valve for the trip
+20  No flow to the furnace                     add a spare pump and a fuel trip
+
+Piping is easier:
+- Drop a pipe on another pipe. A tee or a mixer joins them.
+- Select a pipe, then put a tee, mixer, valve, pump or strainer into it.
+- Tee and Mixer have their own group: Piping.
+
+
+WHAT PASSES AND WHAT FAILS (measured with the standard test)
+
+14  Set 4.5 barg passes. The default 6 barg is too high. 3.1 barg opens in normal operation.
+    A rupture disk does not close again.
+15  A second valve on the same controller passes, and so does split range.
+    Better tuning alone fails: the level falls to 31 %.
+16  Automatic start passes: flow is back in 8 s. Two pumps that always run also pass.
+    A second pump in series fails.
+17  A controlled recycle valve passes. A valve that is always 10 to 40 % open passes too.
+    An open pipe fails: the customer gets 0.5 L/s.
+18  Two strainers side by side pass. In series they fail. An open pipe around the strainer fails.
+19  A shut-off valve closed by the trip passes: highest level 86 %.
+    A valve that nothing closes fails: the tank overflows.
+20  Spare pump and fuel trip pass. The spare pump alone fails: the oil in the tubes
+    reaches 600 C, the limit of the model.
+
+
+SOURCES
+
+I read search summaries of these pages, not the full documents. Check the original before you quote one.
+The numbers in the assignments (flows, limits, sizes) are mine. They are not from these sources.
+
+14  Vessel without relief
+    AIChE 2005: a vessel was blocked in and had no emergency relief.
+      https://www.aiche.org/sites/default/files/cep/20050419.pdf
+    CSB case study, Goodyear Houston 2008: a closed valve cut off the relief device.
+      https://www.csb.gov/assets/1/20/Case_Study.pdf
+    CSB case study, Williams Geismar: a reboiler was isolated from its relief device.
+      https://www.csb.gov/assets/1/6/Williams_Case_Study_2016-10-19.pdf
+15  Parallel valves and split range
+      https://www.controlglobal.com/home/article/33015371/sequencing-split-range-valves
+      https://www.thechemicalengineer.com/features/practical-process-control-part-19-split-ranging/
+16  Spare pumps
+      https://www.processingmagazine.com/developing-a-pump-spare-strategy-to-reduce-asset-life-cycle-costs
+17  Minimum flow
+    CCPS Process Safety Beacon, October 2002 and August 2013: pumps that ran without flow.
+      https://www.aiche.org/sites/default/files/2002-10-Beacon-English_0.pdf
+      https://www.aiche.org/sites/default/files/2013-08-Beacon-English.pdf
+    Ways to protect a pump at low flow:
+      https://www.pumpsandsystems.com/what-automatic-recirculation-check-valve
+18  Strainers
+      https://www.pumpsandsystems.com/best-practices-strainer-location
+      https://www.newequipment.com/55294782
+19  Overfilling
+    CCPS Process Safety Beacon, March 2008 and February 2023: tank overflow and overfill protection.
+      https://ccps.aiche.org/sites/default/files/ccps-beacon/2008/3/2008-03-Beacon-English_0.pdf
+      https://aiche.org/sites/default/files/beacon-article/202302beaconenglish.pdf
+    I found no incident with exactly a leaking control valve. That part is general engineering practice.
+20  Furnace without flow
+    CSB, Marathon Martinez 2023: a tube ruptured after low flow.
+      https://www.csb.gov/assets/1/6/Marathon_Martinez_2025-03-12_ForPublication.pdf
+    CSB, Valero 2022: burners were lit without enough flow in all tubes.
+      https://www.csb.gov/assets/1/6/2022-08-19_valero_incident_report.pdf
+    The idea with the spare pump also comes from your HAZOP simulator page.
+
+
+LIMITS OF THE MODEL
+
+- A stopped pump blocks its line. A real plant needs a check valve there.
+- Low flow does not heat or damage the pump. The test only checks the flow.
+- The water carries no dirt. In 18 the test sees an open pipe around the strainer,
+  but not a bypass that opens only later.
+- Furnace tubes do not coke or burst. The test checks the oil temperature in the tubes.
+
+
+TESTED
+
+- Automated: 338 tests, all pass. Every new assignment fails as given and passes with the model solution.
+- In the app: I piped the second pump of assignment 16 with two mouse drags and ran the test: 4 of 4.
+  I looked at the drawings of all seven model solutions.
+- Not tested: I did not solve the other six by hand in the app. I did not start the new LoopLab.exe.
+  No student has tried these assignments yet.

@@ -149,7 +149,7 @@ export function asgAction(a) {
 
 /* ---------- panel ---------- */
 /** In the built-in assignments the process equipment stays; the list of every protected tag would say less. */
-const mayDo = (A, d) => describe(A).map(x => d && x.startsWith("Change the original plant") ? `The process equipment stays as it is${d.keep && d.keep.length ? `, and so does ${d.keep.join(", ")}` : ""}. Other instruments, controllers and signals are yours to change` : x);
+const mayDo = (A, d) => describe(A).filter(x => !(d && x.startsWith("Remove and redraw"))).map(x => d && x.startsWith("Change the original plant") ? `The given equipment stays${A.pipes ? ", but you may remove and redraw its pipes" : " as it is"}${d.keep && d.keep.length ? `, and so does ${d.keep.join(", ")}` : ""}. Other instruments, controllers and signals are yours to change` : x);
 let sig = "";
 export function renderLive(force) {
  const el = $("taskP"), ex = ui.exam; if (!ex || !ex.live) return; const p = ex.pkg, d = ex.asg, les = d && lessonFor(d.id), S = d ? mine(d.id) : {}, over = ex.done || ex.finished, c = examClock(), left = !d && c && c.left !== null ? c.left : null;

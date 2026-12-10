@@ -51,7 +51,7 @@ export function commission(p,cb){ui.cmp=compile(ui.fs);const pvSrc=srcOf(ui.cmp,
 /* ---------- pick mode (tap a target) ---------- */
 export function startPick(prompt,ok,done){ui.pick={prompt,ok,done};ui.sel=null;ui.connecting=null;openInsp(false);pill();ui.dirty=true}
 export function endPick(){ui.pick=null;pill();ui.dirty=true}
-export function pill(){const c=ui.connecting,cu=c&&unitBy(ui.fs,c.u),cp=cu&&portOf(cu,c.n),t=ui.pick?ui.pick.prompt:!cp?"":c.k==="p"?"Drop the pipe on a unit, or on empty canvas to end it":c.d==="out"?`${cu.tag} ${portLabel(cu,cp)} is an output · drop it on the unit that receives it`:`${cu.tag} ${portLabel(cu,cp)} is an input · drop it on the unit that sends the signal`;$("pillT").textContent=t;$("pill").classList.toggle("on",!!t)}
+export function pill(){const c=ui.connecting,cu=c&&unitBy(ui.fs,c.u),cp=cu&&portOf(cu,c.n),t=ui.pick?ui.pick.prompt:!cp?"":c.k==="p"?"Drop the pipe on a unit, on another pipe to join it, or on empty canvas to end it":c.d==="out"?`${cu.tag} ${portLabel(cu,cp)} is an output · drop it on the unit that receives it`:`${cu.tag} ${portLabel(cu,cp)} is an input · drop it on the unit that sends the signal`;$("pillT").textContent=t;$("pill").classList.toggle("on",!!t)}
 $("pillX").onclick=()=>{ui.pick=null;ui.connecting=null;pill();ui.dirty=true};
 export function pickTap(o){if(!ui.pick)return false;if(!ui.pick.ok(o)){toast("Not that one","w");return true}const p=ui.pick;ui.pick=null;pill();p.done(o);ui.dirty=true;return true}
 
@@ -71,8 +71,20 @@ export function smartAdd(it){if(!ui.fs)return;const I=ITEMS[it];if(!I)return;{co
  done(u);specNew(u)}
 /** A new source is specified at once. */
 const specNew=u=>{if(drawing())return;if(u&&u.type==="feed"&&unitBy(ui.fs,u.id))openSpec(unitBy(ui.fs,u.id),true)};
+/* Ports of the main run through a unit that is put into a pipe, and the free port for a branch. */
+const RUN={splitter:["in","out1","out2"],mixer:["in1","out","in2"]};
+/** Puts a new unit into pipe s at (x, y). from: {u, n}, the end of a line that joins the pipe there. Transmitters on the pipe stay on its first part.
+    In a scenario the change is checked; if it is refused, the pipe is put back. Returns the unit or null. */
+export function intoPipe(it,s,x,y,from){const w=addWhy(it)||editWhy(s);if(w){toast(w,"w");return null}
+ snap();const oldB=s.b.slice(),q=route(ui.fs,s.a,s.b),n=nearestOnPoly(q,x,y),hz=q[n.i].y===q[n.i+1].y,u=mk(it,n.x,n.y),[i,o,b]=RUN[ITEMS[it].t]||["in","out"];if(hz)u.y=Math.round(n.y);else u.x=Math.round(n.x);
+ s.b=[u.id,i];addStream(ui.fs,u,o,unitBy(ui.fs,oldB[0]),oldB[1]);if(from){const f=unitBy(ui.fs,from.u);if(b==="in2")addStream(ui.fs,f,from.n,u,b);else addStream(ui.fs,u,b,f,from.n)}
+ changed(true);if(!unitBy(ui.fs,u.id)){ui.fs.streams=ui.fs.streams.filter(z=>z.id!==s.id);s.b=oldB;ui.fs.streams.push(s);changed(true);return null}
+ select({u:u.id});return u}
+/** A line dropped on a pipe joins it: an outlet through a mixer, an inlet through a tee. */
+function dropOnPipe(x,y){const c=ui.connecting,h=streamAt(x,y,Math.max(7,9/ui.cam.k));if(!h||!h.s)return false;const it=c.d==="out"?"mixer":"splitter",me=h.s.a[0]===c.u&&h.s.b[0]===c.u;if(me)return false;
+ ui.connecting=null;pill();const u=intoPipe(it,h.s,x,y,{u:c.u,n:c.n});if(u)toast(`${u.tag}: a ${it==="mixer"?"mixer":"tee"} joins the two pipes`);ui.dirty=true;return true}
 /** Ends a dragged pipe on empty canvas: an outlet gets a product there, an inlet gets a feed. */
-export function dropOpen(x,y){const c=ui.connecting;if(!c||c.k!=="p")return false;const from=unitBy(ui.fs,c.u);if(!from)return false;const out=c.d==="out";{const w=addWhy(out?"product":"feed");if(w){toast(w,"w");return false}}
+export function dropOpen(x,y){const c=ui.connecting;if(!c||c.k!=="p")return false;const from=unitBy(ui.fs,c.u);if(!from)return false;if(dropOnPipe(x,y))return true;const out=c.d==="out";{const w=addWhy(out?"product":"feed");if(w){toast(w,"w");return false}}
  snap();const z=findFree(out?"product":"feed",x+(out?30:-30),y),u=mk(out?"product":"feed",z.x,z.y);
  if(out)addStream(ui.fs,from,c.n,u,"in");else addStream(ui.fs,u,"out",from,c.n);
  ui.connecting=null;changed(!out);pill();select({u:u.id});specNew(u);return true}

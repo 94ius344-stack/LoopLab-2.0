@@ -18,7 +18,7 @@ export function isFree(u,p){if(p.k==="p")return!ui.fs.streams.some(s=>(s.a[0]===
 export function compatible(c,u,p){return!whyNot(c,u,p)}
 /** Why port p of unit u cannot take the connection being drawn (c), or "" if it can. */
 export function whyNot(c,u,p){if(u.id===c.u)return"A unit cannot be piped or wired to itself";if(p.k!==c.k)return c.k==="p"?"That is a signal port · pipes join process ports":"That is a process port · signals join signal ports";
- if(p.d===c.d)return c.d==="out"?"Outlet to outlet · end on an inlet":"Inlet to inlet · start from an outlet";if(p.k==="p"&&!isFree(u,p))return"That port already has a pipe";const me=[c.u,c.n],it=[u.id,p.n];return c.d==="out"?linkWhy(p.k,me,it):linkWhy(p.k,it,me)}
+ if(p.d===c.d)return c.d==="out"?"Outlet to outlet · end on an inlet":"Inlet to inlet · start from an outlet";if(p.k==="p"&&!isFree(u,p))return"That port already has a pipe · drop the line on that pipe to join it";const me=[c.u,c.n],it=[u.id,p.n];return c.d==="out"?linkWhy(p.k,me,it):linkWhy(p.k,it,me)}
 export function midOf(pts){let best=-1,bi=0;for(let i=0;i<pts.length-1;i++){const l=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y);if(l>best){best=l;bi=i}}const A=pts[bi],B=pts[bi+1];return{x:(A.x+B.x)/2,y:(A.y+B.y)/2,h:A.y===B.y}}
 export function anchorOf(tx){const id=tx.p.tg;const s=ui.fs.streams.find(x=>x.id===id);if(s){s._p=route(ui.fs,s.a,s.b);if(s._p.length<2)return null;const n=nearestOnPoly(s._p,tx.x,tx.y);return{x:n.x,y:n.y}}
  const t=unitBy(ui.fs,id);if(!t)return null;const b=boxOf(t);return{x:clamp(tx.x,b[0],b[2]),y:clamp(tx.y,b[1],b[3])}}

@@ -9,7 +9,7 @@ import { PANELS, DOCKS, LIMITS, createLayouts, toggle as lToggle, show as lShow,
 import { ui, $, settings } from "./state.js";
 import { C, ctx, onPoke, poke, WHY } from "./registry.js";
 import { ico } from "./icons.js";
-import { SECTIONS } from "./library.js";
+import { SHOWN } from "./library.js";
 import { esc } from "./symbols.js";
 import { popAt } from "./toolbar.js";
 import { drawTrend } from "./sim.js";
@@ -26,7 +26,7 @@ const L = id => [id, "L"];
 const RIBBON = [
  { id: "start", t: "Home", show: x => !x.open, groups: [g("Project", L("file.new"), L("file.newDraw"), L("file.open"), L("file.library"), "file.paste"), g("Learning", L("learn.resume"), L("learn.lessons"), L("learn.asg")), g("Student", L("exam.join")), g("Instructor", L("exam.create"), L("exam.manage"), L("exam.grade")), g("Window", "view.theme", "view.compact", "app.settings")] },
  { id: "home", t: "Home", show: x => x.open && !x.exam, groups: [g("Project", L("file.new"), L("file.open"), L("file.save"), "file.saveAs", "file.export", "file.close"), g("Edit", "edit.undo", "edit.redo", "edit.delete", "edit.copy", "edit.paste", "edit.duplicate"), g("Mode", L("sim.build"), L("sim.runMode")), g("Problem", L("proj.brief"), L("sim.events")), g("Assignment", L("exam.create")), g("View", "view.fit", "view.zoomIn", "view.zoomOut")] },
- { id: "build", t: "Build", show: x => x.open && (x.build || editable()), groups: [g("Sheet", L("build.live"), "build.draw"), g("Equipment", ...SECTIONS.map((_, i) => `build.sec.${i}`)), g("Instruments & control", L("build.sensor"), L("build.pid"), L("build.trip")), g("Edit", "edit.copy", "edit.cut", "edit.paste", "edit.duplicate", "edit.flip", "edit.rename", "edit.selectAll", "edit.delete"), g("Arrange", "arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom", "arr.distH", "arr.distV"), g("Check", L("build.check"), L("build.clear"))] },
+ { id: "build", t: "Build", show: x => x.open && (x.build || editable()), groups: [g("Sheet", L("build.live"), "build.draw"), g("Equipment", ...SHOWN.map(i => `build.sec.${i}`)), g("Instruments & control", L("build.sensor"), L("build.pid"), L("build.trip")), g("Edit", "edit.copy", "edit.cut", "edit.paste", "edit.duplicate", "edit.flip", "edit.rename", "edit.selectAll", "edit.delete"), g("Arrange", "arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom", "arr.distH", "arr.distV"), g("Check", L("build.check"), L("build.clear"))] },
  { id: "sim", t: "Simulation", show: x => x.open && !x.draw, groups: [g("Mode", L("sim.build"), L("sim.runMode")), g("Run", L("sim.toggle"), "sim.step", "sim.restart"), g("Speed", "sim.speed1", "sim.speed5", "sim.speed20"), g("Events", L("sim.events"), L("sim.disturb"), L("sim.fault"), "sim.repairAll"), g("Utilities", "util.power", "util.air", "util.cw"), g("History", L("sim.snapshot"), "sim.history"), g("Model", L("sim.model"))] },
  { id: "control", t: "Control", show: x => x.sim || (x.build && x.type === "pid"), groups: [g("Controller", L("ctl.man"), L("ctl.auto"), L("ctl.cas"), "ctl.sp", "ctl.op"), g("Tuning", L("ctl.tune"), "ctl.tuning", "ctl.reverse", "ctl.direct"), g("Plant", L("ctl.allAuto")), g("Safety", L("safe.esd"), "safe.resetTrips", "safe.alarms")] },
  { id: "analysis", t: "Analysis", show: x => x.sim, groups: [g("Trends", L("an.trends"), "an.events", "an.clearTrend"), g("Trend window", "an.win120", "an.win300", "an.win600", "an.win1800"), g("Performance", L("an.metrics"), "an.pin", "an.unpin"), g("Data", L("an.csv"), "an.siminfo", "sim.history")] },

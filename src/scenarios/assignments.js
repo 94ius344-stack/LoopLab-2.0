@@ -5,6 +5,7 @@
    instructor can copy any of them, change it and hand it out.
      goal, given, task, test   what the student reads: one or two short sentences each. Name equipment by tag, give numbers
      want[i]    objective i in plain words (null: the standard text). It must say the same as the numbers in objectives
+     equip      true: the student may also add valves, pumps and piping, and redraw the pipes between the given equipment
      plant(f)   builds the starting plant      rules, objectives, limit   the standard test
      say[i]     what went wrong and what to check when objective i is not met
      hints      from general to nearly the answer      why  what the problem teaches, shown once it is solved
@@ -15,7 +16,7 @@ import { newSheet, addUnit, addStream, addSignal, byTag } from "../engine.js";
 import { finalize, V3 } from "../exams/package.js";
 import { ser } from "../storage/import-export.js";
 
-export const STAGES = { 1: "One loop", 2: "Loops that work together", 3: "Conflicts and failures" };
+export const STAGES = { 1: "One loop", 2: "Loops that work together", 3: "Conflicts and failures", 4: "Equipment problems" };
 const OPS = ["sp", "mode", "op", "tune", "autotune", "valve", "pump", "heat", "safety", "alarm", "pause", "speed"];
 const M = 60, at = (id, n, min, ...acts) => ({ id, n, on: true, at: min * M, after: "", dly: 0, when: [], any: false, hold: 0, rep: false, do: acts });
 const set = (tag, f, v, r = 0) => ({ k: "set", tag, f, v, r, d: 0 }), fault = (tag, f, p = {}) => ({ k: "fault", tag, f, p, d: 0 });
@@ -244,8 +245,124 @@ export const ASSIGNMENTS = [
   why: "This is an interlock: one machine starts because another one stopped. If you use low flow as the start signal instead, latch it. Otherwise the flow returns, the signal disappears and the pump stops again.",
   trade: "Direct start logic is fast and simple. A delay or a latch makes it steadier against false signals, but costs seconds without flow.",
   ask: ["When does a standby pump not help?", "When both pumps fail for the same reason: the same power supply, the same suction line or a blocked strainer."],
-  solve(f) { const n = addUnit(f, "logic", 500, 480, { fn: "NOT" }, "UZ-101"), b = T(f, "P-101B"); b.p.on = true; n.flip = true; wire(f, T(f, "P-101A"), "rs", n, "a"); wire(f, n, "out", b, "run") } }
+  solve(f) { const n = addUnit(f, "logic", 500, 480, { fn: "NOT" }, "UZ-101"), b = T(f, "P-101B"); b.p.on = true; n.flip = true; wire(f, T(f, "P-101A"), "rs", n, "a"); wire(f, n, "out", b, "run") } },
+
+ /* ---------- equipment: the plant itself is not good enough. The student adds equipment and redraws pipes (equip) ---------- */
+ { id: "a-relief", n: 14, stage: 4, equip: true, title: "Protect a vessel from too much pressure", topic: "Relief valve",
+  goal: "Keep the pressure in V-600 below 5 barg, also when its outlet is blocked.",
+  given: "A compressor feeds V-600 all the time. The vessel can burst above 5 barg. It has no relief valve. The line to the flare is ready but not connected.",
+  task: "Add a relief valve between V-600 and the flare. Choose its set pressure.",
+  test: "Block valve HV-600 closes for 5 minutes. Then it opens again.",
+  want: ["Pressure in V-600 is never more than 2 bar away from 3 barg: it stays below 5 barg and the vessel holds", "Nothing goes to the flare in the first 4 minutes (at most 0.1 L/s)", "The relief valve is closed again at the end (at most 0.1 L/s to the flare)", "Users get at least 9 L/s in the first 4 minutes"],
+  plant(f) { const s = addUnit(f, "feed", 80, 195, { mode: "F", F: 10, chem: "air", cp: 1.01 }, "Compressor"), d = addUnit(f, "drum", 280, 220, { C: 50, P0: 3, mawp: 5 }, "V-600"), v = addUnit(f, "valve", 440, 195, { Gmax: 8, open: 45 }, "PV-600"), h = addUnit(f, "valve", 580, 195, { Gmax: 60, open: 100, st: "ball" }, "HV-600"), p = addUnit(f, "product", 730, 195, { P: 0 }, "Users"); addUnit(f, "product", 580, 340, { P: 0, dest: "Flare" }, "Flare"); pipe(f, s, [d, "in1", "out1"], v, h, p); const t = tx(f, 280, 90, "PT-600", "P", d, 0, 8), c = pid(f, 400, 80, "PIC-600", { sp: 3, kc: 2, ti: 30, action: "direct", op: 45 }); wire(f, t, "out", c, "pv"); wire(f, c, "op", v, "op") },
+  lock: ["PV-600", "HV-600", "Users"], limit: 20 * M, rules: [at("e1", "The outlet is blocked", 5, set("HV-600", "open", 0)), at("e2", "The outlet opens again", 10, set("HV-600", "open", 100))],
+  objectives: [req("V-600", "P", "dev", { x: 3, tol: 2 }), req("Flare", "F", "range", { hi: 0.1, need: 100, to: 4 * M }), req("Flare", "F", "end", { hi: 0.1 }), req("Users", "F", "range", { lo: 9, need: 100, to: 4 * M })],
+  say: ["The pressure went too high. The relief valve must open below 5 barg and be large enough.", "Gas went to the flare in normal operation. Use a relief valve, not an open pipe, and set it above 3 barg.", "The relief valve did not close. It closes at 93 % of its set pressure. That must be above normal pressure.", "The users got too little gas in normal operation. The gas must go to them, not to the flare."],
+  hints: ["PIC-600 cannot help: its valve sits in the line that is blocked. The gas needs a second way out.", "Use a Relief valve from the Safety group. Pipe the free outlet of V-600 to it, and from there to the flare.", "The new relief valve opens at 6 barg. That is too high here. Set it to 4.5 barg."],
+  why: "With a blocked outlet, the compressor keeps filling the vessel. A controller cannot protect against that when its own valve is cut off. A relief valve needs no signal, no air and no power.",
+  trade: "A low set pressure gives more margin below 5 barg. But too close to normal pressure, the valve opens without need and does not close again. Product is lost to the flare.",
+  ask: ["May there be a block valve between the vessel and its relief valve?", "Only if it is locked open or a second relief valve is in service. A closed block valve takes the protection away, and nobody sees it."],
+  solve(f) { const r = addUnit(f, "psv", 430, 340, { set: 4.5, Gmax: 20 }, "PSV-600"); addStream(f, T(f, "V-600"), "out2", r, "in"); addStream(f, r, "out", T(f, "Flare"), "in") } },
+
+ { id: "a-small", n: 15, stage: 4, equip: true, title: "The control valve is too small", topic: "Parallel control valve",
+  goal: "Keep the level of TK-610 near 50 % when the demand grows.",
+  given: "LIC-610 controls the level with LV-610. The process soon takes about 10 L/s. LV-610 passes less than 7 L/s, even fully open.",
+  task: "Add a second control valve beside LV-610. It must work together with the first one.",
+  test: "The demand rises from 5 to about 10 L/s. Later it falls to about 3 L/s.",
+  want: ["TK-610 level stays between 40 and 60 %", "TK-610 level ends between 45 and 55 %", null],
+  plant(f) { const s = addUnit(f, "feed", 80, 160, { mode: "P", P: 3 }, "Supply"), v = addUnit(f, "valve", 270, 160, { Gmax: 4, open: 72 }, "LV-610"), k = addUnit(f, "tank", 480, 260, { area: 1, height: 2, L0: 50 }, "TK-610"), h = addUnit(f, "valve", 610, 380, { Gmax: 32, open: 50, st: "hand" }, "HV-610"), p = addUnit(f, "product", 760, 380, {}, "To process"); pipe(f, s, v, [k, "in1", "out1"], h, p); const t = tx(f, 600, 220, "LT-610", "L", k, 0, 100), c = pid(f, 380, 50, "LIC-610", { sp: 50, kc: 5, ti: 200, action: "reverse", op: 72 }); c.flip = true; wire(f, t, "out", c, "pv"); wire(f, c, "op", v, "op") },
+  lock: ["HV-610", "To process"], limit: 40 * M, rules: [at("e1", "Demand rises", 5, set("HV-610", "open", 100, 60)), at("e2", "Demand falls", 25, set("HV-610", "open", 30, 60))],
+  objectives: [req("TK-610", "L", "range", { lo: 40, hi: 60, need: 100 }), req("TK-610", "L", "end", { lo: 45, hi: 55 }), SAFE],
+  say: ["The level moved too far. Check that the second valve opens when the demand is high and closes when it is low.", "The level did not come back. Both valves must follow LIC-610.", "TK-610 overflowed. A valve that stays open by hand cannot close when the demand falls."],
+  hints: ["Look at LV-610 during the test: it is 100 % open and the level still falls. Tuning cannot add capacity.", "Put a Tee before LV-610 and a Mixer after it. The second valve goes between them, beside LV-610.", "Wire OP of LIC-610 to both valves, or use a Split rng. block: the small valve works first, then the large one."],
+  why: "At 100 % output a controller has nothing left to give. This is saturation: the equipment is the limit, not the tuning. Two valves in parallel add their capacities.",
+  trade: "One signal to both valves is simple, but each step of the output then moves more flow. With split range the small valve controls finely at low flow. At the point where the second valve takes over, the loop behaves differently.",
+  ask: ["Why not install one very large valve?", "At low flow it would work almost closed. Small movements then make large flow changes, and the seat wears. A common aim is 30 to 70 % open in normal operation."],
+  solve(f) { const v = T(f, "LV-610"), s = T(f, "Supply"), k = T(f, "TK-610"), a = addUnit(f, "splitter", 180, 160, {}, "TE-610"), b = addUnit(f, "valve", 270, 250, { Gmax: 4, open: 72 }, "LV-611"), m = addUnit(f, "mixer", 360, 160, {}, "MX-610"); cut(f, s, v); cut(f, v, k); addStream(f, s, "out", a, "in"); addStream(f, a, "out1", v, "in"); addStream(f, a, "out2", b, "in"); addStream(f, v, "out", m, "in1"); addStream(f, b, "out", m, "in2"); addStream(f, m, "out", k, "in1"); wire(f, T(f, "LIC-610"), "op", b, "op") } },
+
+ { id: "a-spare", n: 16, stage: 4, equip: true, title: "One pump and no spare", topic: "Spare pump",
+  goal: "When P-620A stops, get the cooling water back above 4 L/s within 25 s.",
+  given: "P-620A is the only pump between TK-620 and the reactor jacket. If it stops, there is no cooling.",
+  task: "Install a second pump beside P-620A. Make it start by itself when P-620A stops.",
+  test: "P-620A trips after 6 minutes and does not come back.",
+  want: ["Flow is back above 4 L/s within 25 s", "Flow ends between 4.5 and 5.5 L/s", "Flow stays between 4.5 and 5.5 L/s in the first 5 minutes", null],
+  plant(f) { const s = addUnit(f, "feed", 60, 120, { mode: "F", F: 5 }, "Cooling water"), k = addUnit(f, "tank", 200, 220, { area: 1, height: 2, L0: 60 }, "TK-620"), a = addUnit(f, "pump", 400, 350, { head: 3, Fr: 20 }, "P-620A"), v = addUnit(f, "valve", 610, 350, { Gmax: 8, open: 45 }, "LV-620"), p = addUnit(f, "product", 760, 350, {}, "Reactor jacket"); pipe(f, s, [k, "in1", "out1"], a, v, p); const l = tx(f, 330, 170, "LT-620", "L", k, 0, 100), c = pid(f, 610, 200, "LIC-620", { sp: 60, kc: 2, ti: 400, action: "direct", op: 45 }); wire(f, l, "out", c, "pv"); wire(f, c, "op", v, "op") },
+  limit: 20 * M, rules: [at("e1", "P-620A trips", 6, fault("P-620A", "ptrip"))],
+  objectives: [req("Reactor jacket", "F", "recover", { lo: 4, within: 25 }), req("Reactor jacket", "F", "end", { lo: 4.5, hi: 5.5 }), req("Reactor jacket", "F", "range", { lo: 4.5, hi: 5.5, need: 100, to: 5 * M }), SAFE],
+  say: ["The flow came back too late. The second pump must be piped beside P-620A, not behind it, and start by itself.", "The flow was not normal at the end. The second pump must keep running after it has started.", "The flow was disturbed in normal operation. Check the new pipes.", "TK-620 overflowed. Water kept coming in while no pump was running."],
+  hints: ["Two pumps in parallel need one common suction line and one common discharge line.", "Put a Tee before P-620A and a Mixer after it. The new pump goes between them.", "Wire the running signal (rs) of P-620A to a NOT block, and the NOT block to the run input of the new pump."],
+  why: "One pump without a spare is a single point of failure: one fault stops the process. Important pumps are therefore installed twice, and one of them can do the whole job.",
+  trade: "A spare that always runs loses no second, but uses power and wears out together with the first. A spare that waits must start when needed, so it has to be tested regularly.",
+  ask: ["What stops the water from flowing back through the pump that stands still?", "A check valve after each pump. In LoopLab a stopped pump blocks its line, so the check valve is already included. In a real plant you must install it."],
+  solve(f) { const k = T(f, "TK-620"), a = T(f, "P-620A"), v = T(f, "LV-620"), t = addUnit(f, "splitter", 290, 350, {}, "TE-620"), b = addUnit(f, "pump", 400, 450, { head: 3, Fr: 20 }, "P-620B"), m = addUnit(f, "mixer", 510, 350, {}, "MX-620"), n = addUnit(f, "logic", 470, 520, { fn: "NOT" }, "UZ-620"); n.flip = true; cut(f, k, a); cut(f, a, v); addStream(f, k, "out1", t, "in"); addStream(f, t, "out1", a, "in"); addStream(f, t, "out2", b, "in"); addStream(f, a, "out", m, "in1"); addStream(f, b, "out", m, "in2"); addStream(f, m, "out", v, "in"); wire(f, a, "rs", n, "a"); wire(f, n, "out", b, "run") } },
+
+ { id: "a-minflow", n: 17, stage: 4, equip: true, title: "Keep a minimum flow through a pump", topic: "Recycle line",
+  goal: "P-630 must always pump at least 2 L/s, also when the customer takes almost nothing.",
+  given: "P-630 pumps from TK-630 to the customer. Below 2 L/s the liquid in a centrifugal pump gets hot, and the pump can be damaged.",
+  task: "Build a recycle line from the pump discharge back to TK-630. Do not stop the pump.",
+  test: "The customer closes HV-630 almost completely for 10 minutes. Then the demand returns.",
+  want: ["P-630 always pumps at least 2 L/s", "Customer gets at least 4.5 L/s in the first 4 minutes", "Customer gets at least 4.5 L/s at the end", null],
+  plant(f) { const s = addUnit(f, "feed", 60, 100, { mode: "P", P: 3 }, "Supply"), l = addUnit(f, "valve", 160, 100, { Gmax: 6, open: 50 }, "LV-630"), k = addUnit(f, "tank", 300, 220, { area: 1, height: 2, L0: 50 }, "TK-630"), u = addUnit(f, "pump", 430, 360, { head: 3, Fr: 20 }, "P-630"), h = addUnit(f, "valve", 640, 360, { Gmax: 8, open: 45, st: "hand" }, "HV-630"), p = addUnit(f, "product", 780, 360, {}, "Customer"); pipe(f, s, l, [k, "in1", "out1"], u, h, p); const t = tx(f, 180, 250, "LT-630", "L", k, 0, 100), c = pid(f, 250, 40, "LIC-630", { sp: 50, kc: 5, ti: 200, action: "reverse", op: 50 }); c.flip = true; wire(f, t, "out", c, "pv"); wire(f, c, "op", l, "op") },
+  lock: ["HV-630", "Customer"], limit: 25 * M, rules: [at("e1", "The customer closes", 5, set("HV-630", "open", 4, 60)), at("e2", "The demand returns", 15, set("HV-630", "open", 45, 60))],
+  objectives: [req("P-630", "F", "range", { lo: 2, need: 100 }), req("Customer", "F", "range", { lo: 4.5, need: 100, to: 4 * M }), req("Customer", "F", "end", { lo: 4.5 }), SAFE],
+  say: ["The pump flow was too low. The recycle line must open before the flow falls to 2 L/s.", "The customer got too little in normal operation. Too much goes through the recycle line.", "The customer got too little at the end. The recycle valve must close again.", "TK-630 overflowed. Check LIC-630 and the new pipes."],
+  hints: ["What the customer does not take must go somewhere else. Where can it go without being lost?", "Put a Tee after P-630. Pipe its second outlet through a valve to a free inlet of TK-630.", "Measure the flow between P-630 and the Tee. FT to a PID, reverse action, SP 3 L/s, Kc 0.4, Ti 4 s, OP to the recycle valve."],
+  why: "A pump at almost no flow turns its power into heat. The recycle line keeps the liquid moving. The flow must be measured before the Tee, because the pump needs the flow, not the customer.",
+  trade: "A valve that is always a little open is simple and cannot fail, but the pump then moves extra liquid all day. A controlled valve saves that power, but needs a transmitter and a controller that work.",
+  ask: ["Why does the recycle go back to the tank and not to the pump inlet?", "In a short loop the same liquid comes back and gets hotter each time. The tank is large and takes up the heat."],
+  solve(f) { const k = T(f, "TK-630"), u = T(f, "P-630"), h = T(f, "HV-630"), t = addUnit(f, "splitter", 550, 360, {}, "TE-630"), v = addUnit(f, "valve", 470, 170, { Gmax: 6, open: 0 }, "FV-631"); v.flip = true; cut(f, u, h); const q = addStream(f, u, "out", t, "in"); addStream(f, t, "out1", h, "in"); addStream(f, t, "out2", v, "in"); addStream(f, v, "out", k, "in4"); const x = tx(f, 490, 440, "FT-631", "F", q, 0, 10), c = pid(f, 620, 170, "FIC-631", { sp: 3, kc: 0.4, ti: 4, action: "reverse", op: 0 }); c.flip = true; wire(f, x, "out", c, "pv"); wire(f, c, "op", v, "op") } },
+
+ { id: "a-strainer", n: 18, stage: 4, equip: true, title: "The strainer blocks", topic: "Second strainer",
+  goal: "Keep at least 4 L/s to the spray nozzles while strainer FL-640 is blocked.",
+  given: "FL-640 keeps dirt out of the nozzles. When it is full of dirt, the flow falls and the line must be stopped for cleaning.",
+  task: "Install a second strainer so that the nozzles keep running. All water must still pass a strainer.",
+  test: "FL-640 blocks quickly after 6 minutes.",
+  want: ["Nozzles always get at least 4 L/s", "FL-640 passes at least 2 L/s in the first 5 minutes", null],
+  plant(f) { const s = addUnit(f, "feed", 60, 120, { mode: "F", F: 6 }, "Water"), k = addUnit(f, "tank", 200, 220, { area: 1, height: 2, L0: 60 }, "TK-640"), o = addUnit(f, "product", 420, 120, { dest: "Drain" }, "Overflow line"), w = addUnit(f, "valve", 330, 200, { Gmax: 30, open: 5 }, "LV-641"), u = addUnit(f, "pump", 310, 350, { head: 3, Fr: 20 }, "P-640"), x = addUnit(f, "filter", 480, 350, { G: 40, foul: 1 }, "FL-640"), h = addUnit(f, "valve", 650, 350, { Gmax: 8, open: 42, st: "hand" }, "HV-640"), p = addUnit(f, "product", 790, 350, {}, "Nozzles"); pipe(f, s, [k, "in1", "out1"], u, x, h, p); addStream(f, k, "out2", w, "in"); addStream(f, w, "out", o, "in"); const t = tx(f, 80, 240, "LT-640", "L", k, 0, 100), c = pid(f, 260, 60, "LIC-640", { sp: 60, kc: 4, ti: 200, action: "direct", op: 5 }); wire(f, t, "out", c, "pv"); wire(f, c, "op", w, "op") },
+  lock: ["HV-640", "Nozzles", "LV-641", "LIC-640", "Overflow line"], keep: ["LT-640"], limit: 25 * M, rules: [at("e1", "FL-640 blocks", 6, fault("FL-640", "block", { x: 400 }))],
+  objectives: [req("Nozzles", "F", "range", { lo: 4, need: 100 }), req("FL-640", "F", "range", { lo: 2, need: 100, to: 5 * M }), SAFE],
+  say: ["The nozzles got too little. The second strainer must be beside FL-640, not behind it.", "The water went around FL-640. An open pipe beside a strainer takes all the flow, and the dirt with it.", "TK-640 overflowed."],
+  hints: ["A blocked strainer is a closed valve. The water needs a second way, and that way needs a strainer too.", "Put a Tee before FL-640 and a Mixer after it. The second strainer goes between them.", "Two open strainers share the flow. Or add a valve before the second one and open it when the flow falls."],
+  why: "A single strainer must be cleaned, and then the line stands still. With two strainers side by side, one works while the other is cleaned. Such a pair is sold as one unit: a duplex strainer.",
+  trade: "With both strainers open the pressure drop is lowest, but both collect dirt at the same time. With one on standby you always have a clean one, but somebody or something must switch over.",
+  ask: ["How do you see in time that a strainer is getting full?", "Measure the pressure before and after it. The difference rises with the dirt. An alarm on it tells you to clean before the flow falls."],
+  solve(f) { const u = T(f, "P-640"), x = T(f, "FL-640"), h = T(f, "HV-640"), t = addUnit(f, "splitter", 400, 350, {}, "TE-640"), y = addUnit(f, "filter", 480, 440, { G: 40, foul: 1 }, "FL-641"), m = addUnit(f, "mixer", 560, 350, {}, "MX-640"); cut(f, u, x); cut(f, x, h); addStream(f, u, "out", t, "in"); addStream(f, t, "out1", x, "in"); addStream(f, t, "out2", y, "in"); addStream(f, x, "out", m, "in1"); addStream(f, y, "out", m, "in2"); addStream(f, m, "out", h, "in") } },
+
+ { id: "a-passing", n: 19, stage: 4, equip: true, title: "The valve does not close tight", topic: "Separate shut-off valve",
+  goal: "Never let TK-650 go above 95 %, even when LV-650 leaks.",
+  given: "LIC-650 fills TK-650 through LV-650. Trip LSHH-651 closes the same valve at 85 %. If LV-650 leaks, both the controller and the trip are useless.",
+  task: "Install a separate shut-off valve in the filling line and let the trip close it.",
+  test: "LV-650 starts to leak. Then the outlet closes almost completely.",
+  want: ["TK-650 level never goes above 95 %", "TK-650 level stays between 45 and 55 % in the first 5 minutes", "Outlet flow is at least 4 L/s in the first 5 minutes", null],
+  plant(f) { const s = addUnit(f, "feed", 70, 160, { mode: "P", P: 3 }, "Supply"), v = addUnit(f, "valve", 330, 160, { Gmax: 6, open: 48 }, "LV-650"), k = addUnit(f, "tank", 480, 260, { area: 0.6, height: 2, L0: 50 }, "TK-650"), h = addUnit(f, "valve", 610, 390, { Gmax: 32, open: 50, st: "hand" }, "HV-650"), p = addUnit(f, "product", 760, 390, {}, "Loading"); pipe(f, s, v, [k, "in1", "out1"], h, p); const t = tx(f, 600, 200, "LT-650", "L", k, 0, 100), c = pid(f, 430, 50, "LIC-650", { sp: 50, kc: 5, ti: 200, action: "reverse", op: 48 }); c.flip = true; wire(f, t, "out", c, "pv"); wire(f, c, "op", v, "op"); const u = tx(f, 360, 300, "LT-651", "L", k, 0, 100), i = addUnit(f, "trip", 240, 300, { dir: ">", lim: 85, latch: true }, "LSHH-651"); u.flip = i.flip = true; wire(f, u, "out", i, "in"); wire(f, i, "out", v, "ts") },
+  lock: ["HV-650", "Loading"], limit: 30 * M, rules: [at("e1", "LV-650 starts to leak", 6, fault("LV-650", "leak", { leak: 25 })), at("e2", "Loading nearly stops", 8, set("HV-650", "open", 2))],
+  objectives: [req("TK-650", "L", "range", { hi: 95, need: 100 }), req("TK-650", "L", "range", { lo: 45, hi: 55, need: 100, to: 5 * M }), req("Loading", "F", "range", { lo: 4, need: 100, to: 5 * M }), SAFE],
+  say: ["The level went too high. The trip must close a second valve, not only LV-650.", "The level was disturbed in normal operation. The new valve must be fully open then.", "The outlet flow was too low in normal operation. The new valve must be fully open and large enough.", "TK-650 overflowed. Liquid still came in through LV-650."],
+  hints: ["LV-650 is told to close and does close. But liquid still gets through. What else can stop it?", "Put an On/off valve in the line between the supply and LV-650.", "Open the new valve to 100 %. Wire the output of LSHH-651 to its trip input."],
+  why: "A control valve works all day and its seat wears. It is made to control, not to close tight. Protection needs its own valve, which normally stands open and only has to close once.",
+  trade: "A separate valve costs money and adds a little pressure drop. It can also close by mistake and stop production. But then a fault in LV-650 can no longer flood the tank.",
+  ask: ["The shut-off valve stands open for years. How do you know that it will close?", "Test it. Plants move such valves at fixed intervals, partly or fully, and record the result."],
+  solve(f) { const s = T(f, "Supply"), v = T(f, "LV-650"), x = addUnit(f, "valve", 200, 160, { Gmax: 30, open: 100, st: "xv" }, "XV-651"); cut(f, s, v); addStream(f, s, "out", x, "in"); addStream(f, x, "out", v, "in"); wire(f, T(f, "LSHH-651"), "out", x, "ts") } },
+
+ { id: "a-furnace", n: 20, stage: 4, equip: true, title: "No flow to the furnace", topic: "Spare pump and fuel trip",
+  goal: "Never let the tubes of H-660 get hotter than 450 °C.",
+  given: "P-660A pumps oil through furnace H-660, and TIC-660 holds the outlet at 340 °C. Without flow the burner keeps heating the oil that stands in the tubes.",
+  task: "Install a spare pump that starts by itself. Also cut the fuel when there is no flow at all.",
+  test: "P-660A trips after 6 minutes. After 20 minutes the oil supply is cut off, for both pumps.",
+  want: ["Oil in the tubes of H-660 never gets hotter than 450 °C", "Flow is back above 4 L/s within 25 s after the pump trip", "Product is hot again: 330 to 350 °C from minute 15 to 19"],
+  plant(f) { const s = addUnit(f, "feed", 60, 300, { mode: "P", P: 1, T: 200, cp: 2.1 }, "Oil"), x = addUnit(f, "valve", 160, 300, { Gmax: 40, open: 100, st: "xv" }, "XV-660"), a = addUnit(f, "pump", 330, 300, { head: 4, Fr: 25 }, "P-660A"), h = addUnit(f, "valve", 510, 300, { Gmax: 6, open: 42, st: "hand" }, "HV-660"), u = addUnit(f, "furnace", 650, 282, { Qmax: 3000, q: 50 }, "H-660"), p = addUnit(f, "product", 840, 270, {}, "Hot oil"); pipe(f, s, x, a, h, u); const q = addStream(f, u, "out", p, "in"); const t = tx(f, 750, 190, "TT-660", "T", q, 0, 500), c = pid(f, 700, 410, "TIC-660", { sp: 340, kc: 1, ti: 120, action: "reverse", op: 50 }); c.flip = true; wire(f, t, "out", c, "pv"); wire(f, c, "op", u, "q") },
+  lock: ["Oil", "XV-660", "HV-660"], limit: 30 * M, rules: [at("e1", "P-660A trips", 6, fault("P-660A", "ptrip")), at("e2", "The oil supply is cut off", 20, set("XV-660", "open", 0))],
+  objectives: [req("H-660", "Th", "range", { hi: 450, need: 100 }), req("Hot oil", "F", "recover", { lo: 4, within: 25, to: 19 * M }), req("Hot oil", "T", "range", { lo: 330, hi: 350, need: 100, from: 15 * M, to: 19 * M })],
+  say: ["The tubes got too hot. With no flow the fuel must be cut, whatever the pumps do.", "The flow came back too late. The spare pump must start by itself when P-660A stops.", "The product was not at 340 °C. The fuel trip may have stopped the burner although the spare pump had taken over."],
+  hints: ["There are two failures. A spare pump helps against the first one only. What helps against the second?", "Spare pump: Tee, pump and Mixer beside P-660A, started by a NOT block. Fuel: an Interlock block on low flow, wired to the trip input of H-660.", "Interlock: flow below 2 L/s, latched. During the pump change the flow also dips. If the limit is too high, the burner stops then as well."],
+  why: "A spare pump protects production. The fuel trip protects the furnace. The spare does not help when both pumps lose their supply: that is a common cause. So the last protection must look at the flow itself.",
+  trade: "A high limit cuts the fuel early and keeps the tubes cooler, but the burner may then stop during a pump change. A low limit or a delay avoids that, and costs temperature.",
+  ask: ["Why is a fuel trip latched?", "The burner must not light again by itself when the flow returns. Somebody first checks the furnace and purges it with air."],
+  solve(f) { const x = T(f, "XV-660"), a = T(f, "P-660A"), h = T(f, "HV-660"), t = addUnit(f, "splitter", 240, 300, {}, "TE-660"), b = addUnit(f, "pump", 330, 400, { head: 4, Fr: 25 }, "P-660B"), m = addUnit(f, "mixer", 420, 300, {}, "MX-660"), n = addUnit(f, "logic", 400, 470, { fn: "NOT" }, "UZ-660"); n.flip = true; cut(f, x, a); cut(f, a, h); addStream(f, x, "out", t, "in"); addStream(f, t, "out1", a, "in"); addStream(f, t, "out2", b, "in"); addStream(f, a, "out", m, "in1"); addStream(f, b, "out", m, "in2"); const q = addStream(f, m, "out", h, "in"); wire(f, a, "rs", n, "a"); wire(f, n, "out", b, "run");
+   const l = tx(f, 460, 190, "FT-660", "F", q, 0, 10), i = addUnit(f, "trip", 560, 190, { dir: "<", lim: 2, role: "ilk", latch: true }, "FSLL-660"); wire(f, l, "out", i, "in"); wire(f, i, "out", T(f, "H-660"), "ts") } }
 ];
+/* Removes the pipe between two units. */
+function cut(f, a, b) { f.streams = f.streams.filter(s => !(s.a[0] === a.id && s.b[0] === b.id)) }
 
 /* shared plants */
 function gas(f) {
@@ -265,7 +382,7 @@ function level(f, tank, valve, x, y) { const t = tx(f, x, y, "LT-510", "L", T(f,
 /** The plant as given out, or with the model solution. */
 export function assignmentSheet(d, solved) { const f = newSheet(d.title); f.model = { hyd: "sqrt", pH: "smooth", dyn: true }; d.plant(f); if (solved) d.solve(f); return f }
 /** Process equipment stays as designed (it may be operated); instruments, controllers and signals are the student's. */
-function policy(d) { const lock = d.lock || [], keep = assignmentSheet(d).units.filter(u => !SIGNAL.has(u.type) && !lock.includes(u.tag)).map(u => u.tag); return { ops: OPS, add: ["inst", "ctl"], maint: false, lock, see: true, edit: true, keep: [...keep, ...(d.keep || [])] } }
+function policy(d) { const lock = d.lock || [], keep = assignmentSheet(d).units.filter(u => !SIGNAL.has(u.type) && !lock.includes(u.tag)).map(u => u.tag); return { ops: OPS, add: d.equip ? ["inst", "ctl", "aux"] : ["inst", "ctl"], maint: false, lock, see: true, edit: true, ...(d.equip ? { pipes: true } : {}), keep: [...keep, ...(d.keep || [])] } }
 const SIGNAL = new Set(["tx", "pid", "hic", "sum", "gain", "ratio", "split", "diff", "sel", "ll", "trip", "esd", "logic"]);
 /** The parts of the text, in the order in which they are read. */
 export const PARTS = [["goal", "Goal"], ["given", "Given"], ["task", "Your task"], ["test", "In the test"]];

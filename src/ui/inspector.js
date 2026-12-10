@@ -10,7 +10,7 @@ import { tuneAsync } from "../control/tune-client.js";
 import { ui, $, fmt, pd, rec, building } from "./state.js";
 import { midOf, sumF, outS } from "./canvas.js";
 import { snap, changed, select, selectedUnits, selectedLinks, drawing } from "./edit.js";
-import { freshRange, targetName, startPick, done, addSensor, del } from "./build.js";
+import { freshRange, targetName, startPick, done, addSensor, del, intoPipe } from "./build.js";
 import { toast } from "./sheets.js";
 import { materialOf, destOf, DESTS, setDesign, designOf, offDesign, toDesign, holdDesign, isStream, mixText, isEdited, PROPS } from "../core/materials.js";
 import { openSpec } from "./stream-spec.js";
@@ -149,7 +149,7 @@ export function renderInsp(){const el=$("insp");if(!ui.fs||!ui.sel){el.innerHTML
  const nl=selectedLinks().length;if(ui.msel.length||ui.lsel.length){const L=selectedUnits(),N=L.length+nl;el.innerHTML=`<div class="ih"><span class="tg">${N} selected</span><span class="sp"></span><button class="ib" data-act="close" aria-label="Clear selection">×</button></div><div class="ib2"><div class="plist">${L.map(u=>`<div class="pr"><span></span><span class="t">${esc(u.tag)}</span><span class="v">${esc(typeName(u))}</span></div>`).join("")}${nl?`<div class="pr"><span></span><span class="t">${nl} connection${nl>1?"s":""}</span><span class="v"></span></div>`:""}</div>${B?`<p class="note mu">Build › Arrange aligns or spaces these units. Drag any of them to move all.</p><div class="btns">${BT("del",`Delete ${N}`,"bad")}</div>`:""}</div>`;return}
  const head=(t,ty,ed)=>`<div class="ih">${ed?`<input class="tg" data-k="tag" value="${esc(t)}" aria-label="Tag"${B?"":" readonly"}>`:`<span class="tg">${esc(t)}</span>`}<span class="sp"></span><span class="ty">${esc(ty)}</span><button class="ib" data-act="close" aria-label="Close">×</button></div>`;
  if(ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s);if(!s){el.innerHTML="";return}const a=unitBy(ui.fs,s.a[0]),b=unitBy(ui.fs,s.b[0]);
-  el.innerHTML=head(`${a&&a.tag} → ${b&&b.tag}`,"Stream")+`<div class="ib2"><div id="live">${drawing()?"":heroHTML()}</div>`+(B&&isDyn()&&!drawing()?`<div class="row"><label>Pipe volume L</label><input class="num" inputmode="decimal" data-vol value="${s.vol??DYN.pipe}"></div>`:"")+(B||!addWhy("tx:FT")?`${mixText(ui.fs,s.id)?`<p class="note mu">From ${esc(mixText(ui.fs,s.id))}</p>`:""}<div class="sub">MEASURE</div><div class="nx">${[["Flow","tx:FT"],["Temp.","tx:TT"],["Press.","tx:PT"]].map(([l,i])=>`<button data-sen="${i}">+ ${l}</button>`).join("")}</div>${B||!editWhy(s)?`<div class="btns">${BT("del","Delete","bad")}</div>`:""}`:"")+`</div>`;return}
+  el.innerHTML=head(`${a&&a.tag} → ${b&&b.tag}`,"Stream")+`<div class="ib2"><div id="live">${drawing()?"":heroHTML()}</div>`+(B&&isDyn()&&!drawing()?`<div class="row"><label>Pipe volume L</label><input class="num" inputmode="decimal" data-vol value="${s.vol??DYN.pipe}"></div>`:"")+(B||!addWhy("tx:FT")?`${mixText(ui.fs,s.id)?`<p class="note mu">From ${esc(mixText(ui.fs,s.id))}</p>`:""}<div class="sub">MEASURE</div><div class="nx">${[["Flow","tx:FT"],["Temp.","tx:TT"],["Press.","tx:PT"]].map(([l,i])=>`<button data-sen="${i}">+ ${l}</button>`).join("")}</div>${(B||!editWhy(s))&&!addWhy("splitter")?`<div class="sub">PUT INTO THIS PIPE</div><div class="nx">${[["Tee","splitter"],["Mixer","mixer"],["Valve","valve"],["Pump","pump"],["Strainer","filter"]].map(([l,i])=>`<button data-into="${i}">+ ${l}</button>`).join("")}</div>`:""}${B||!editWhy(s)?`<div class="btns">${BT("del","Delete","bad")}</div>`:""}`:"")+`</div>`;return}
  if(ui.sel.g){const g=ui.fs.signals.find(x=>x.id===ui.sel.g);if(!g){el.innerHTML="";return}const a=unitBy(ui.fs,g.a[0]),b=unitBy(ui.fs,g.b[0]);
   el.innerHTML=head(`${a&&a.tag} → ${b&&b.tag}`,"Signal")+`<div class="ib2">${B||!editWhy(g)?`<div class="btns">${BT("del","Delete","bad")}</div>`:""}</div>`;return}
  const u=unitBy(ui.fs,ui.sel.u);if(!u){el.innerHTML="";return}
@@ -168,6 +168,7 @@ ins.addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(el.dataset
  if(el.tagName==="SELECT"||k==="txt")v=el.value;else if(el.dataset.opt&&el.value.trim()==="")v=null;else{v=parseFloat(el.value);if(isNaN(v)){renderInsp();return}v=limit(u,k,v)}
  put(u,k,v);if(u.type==="tx"&&k==="v")freshRange(u);if(!building())mark(`${u.tag} ${k} ${fmt(v,2)}`);changed(true)});
 ins.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!ui.fs)return;const u=ui.sel&&ui.sel.u?unitBy(ui.fs,ui.sel.u):null;
+ if(b.dataset.into&&ui.sel&&ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s),m=s&&midOf(route(ui.fs,s.a,s.b));if(m)intoPipe(b.dataset.into,s,m.x,m.y);return}
  if(b.dataset.sen&&ui.sel&&ui.sel.s)return addSensor(b.dataset.sen,null,ui.fs.streams.find(x=>x.id===ui.sel.s));
  if(b.dataset.crew!==undefined&&u){const w=crewTo(u,b.dataset.crew||null,l=>mark(l));if(w)toast(w,"w");renderInsp();return}
  {const f=b.dataset.st||b.dataset.sw;if(f&&u){const w=setWhy(u,f);if(w){toast(w,"w");return}}}

@@ -63,7 +63,7 @@ export function readTrade(T, run) {
   if (p.sp) add(`${p.key}|var`, `${p.l}: highest minus lowest`, p.unit, p.sp.b - p.sp.a, "low"); if (p.tot) add(`${p.key}|tot`, `${p.u.tag}: total amount`, "m³", p.tot.v, p.tot.b); if (p.rec) add(`${p.key}|rec`, `${p.l}: time below ${p.rec.lo} ${p.unit}`, "s", p.rec.v, "low")
  }
  for (const m of T.mv) { add(`${m.u.tag}|travel`, `${m.u.tag}: total movement`, "%", m.sum, "low"); add(`${m.u.tag}|rev`, `${m.u.tag}: changes of direction`, "", m.rev, "low"); add(`${m.u.tag}|noise`, `${m.u.tag}: movement with a noisy signal`, "% per min", m.noise, "low") }
- add("parts", "Instruments and blocks added", "", T.fs.units.filter(u => isAdded(run, u.id)).length, "low");
+ add("parts", "Parts added", "", T.fs.units.filter(u => isAdded(run, u.id)).length, "low");
  return out
 }
 

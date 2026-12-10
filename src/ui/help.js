@@ -5,13 +5,13 @@
 import { TYPES, FAULTS } from "../engine.js";
 import { CHEMICALS, CHEM_GROUPS } from "../core/chemicals.js";
 import { PROPS, NOT_MODELLED, GAS_NOTE } from "../core/materials.js";
-import { ITEMS, SECTIONS } from "./library.js";
+import { ITEMS, SECTIONS, SHOWN } from "./library.js";
 import { $ } from "./state.js";
 import { esc } from "./symbols.js";
 import { ico } from "./icons.js";
 import { C, poke } from "./registry.js";
 
-export const APP_VERSION = "2.0.0-beta.8";
+export const APP_VERSION = "2.0.0-beta.9";
 const GH = "https://github.com/94ius344-stack", LI = "https://www.linkedin.com/in/nour-m-41aa40363/";
 const k = id => { const s = C.keyOf(id); return s ? `<kbd>${esc(s)}</kbd>` : "" };
 const cmd = (id, t) => `<button class="lnk" data-cmd="${id}">${esc(t || C.get(id).label)}</button>`;
@@ -27,7 +27,7 @@ const TOPICS = [
 <p>New to control? ${cmd("learn.resume")} starts the first lesson.</p>`],
  ["build", "Building a flowsheet", "build", () => `<h3>Adding equipment</h3><p>Click an item in the Equipment panel to place it next to the selection, or drag it to where you want it. Nothing is connected automatically.</p>
 <h3>Connecting</h3><ul><li>A solid blue arrow is an output, a hollow arrow is an input. Signal ports carry their name.</li><li>The selected unit shows its ports. Hold <kbd>Ctrl</kbd> to show the ports of every unit.</li><li>Release the line anywhere on a unit: the port that fits is used. Release it on an arrow to choose that port yourself.</li><li>Drag from one port to a matching one: outlet to inlet makes a pipe, signal output to signal input makes a signal line. You can also click one port, then the other.</li>
-<li>Release a pipe from an outlet on empty canvas and it ends in a <b>product</b> there; from an inlet, it starts from a <b>feed</b>.</li><li>On a tank or drum you can release a pipe anywhere on the shell. Move nozzles, in Properties, shifts existing ones.</li><li>Transmitters have no pipe ports: drag a transmitter onto the vessel or pipe it measures (or select a pipe and use Measure in Properties).</li><li>To remove a link, click the pipe or signal line and press Delete.</li></ul>
+<li>Release a pipe from an outlet on empty canvas and it ends in a <b>product</b> there; from an inlet, it starts from a <b>feed</b>.</li><li>Release a pipe on another pipe and it joins it there: a pipe from an outlet flows in through a <b>mixer</b>, a pipe from an inlet branches off through a <b>tee</b>. This is how you put a second pump beside the first one. Both are also in the Piping group.</li><li>Select a pipe and use Put into this pipe in Properties to add a tee, mixer, valve, pump or strainer in the line.</li><li>On a tank or drum you can release a pipe anywhere on the shell. Move nozzles, in Properties, shifts existing ones.</li><li>Transmitters have no pipe ports: drag a transmitter onto the vessel or pipe it measures (or select a pipe and use Measure in Properties).</li><li>To remove a link, click the pipe or signal line and press Delete.</li></ul>
 <h3>Selecting</h3><ul><li>Click a unit; Ctrl+click or Shift+click adds to the selection.</li><li>Drag on empty canvas to draw a selection rectangle; it takes equipment and connections. The right or middle button moves the view. ${k("edit.selectAll")} selects everything.</li><li>Drag a selected unit to move the whole selection.</li></ul>
 <h3>Editing</h3><p>${cmd("edit.copy")} ${k("edit.copy")}, ${cmd("edit.paste")} ${k("edit.paste")}, ${cmd("edit.duplicate")} ${k("edit.duplicate")} (pipes and signals between copied units come along; new tags are assigned), ${cmd("edit.rename")} ${k("edit.rename")}, ${cmd("edit.delete")} ${k("edit.delete")}. ${cmd("edit.undo")} ${k("edit.undo")} and ${cmd("edit.redo")} ${k("edit.redo")} cover every change in Build mode.</p>
 <h3>Arranging</h3><p>With two or more units selected, the Arrange commands align edges or centres; with three or more, they space units evenly.</p>
@@ -52,7 +52,7 @@ const TOPICS = [
 <li>${cmd("sim.fault")}: make equipment fail now. Available faults: ${Object.values(FAULTS).map(f => esc(f.l)).join(", ")}. ${cmd("fault.repair")} or ${cmd("sim.repairAll")} clears them.</li>
 <li>${cmd("sim.snapshot")} ${k("sim.snapshot")} keeps the whole process state. The History panel also keeps an automatic point every 10 s of process time (the last 5 minutes), so you can rewind after a mistake.</li></ul>`],
  ["learn", "Lessons and assignments", "lesson", () => `<p>${cmd("learn.lessons")} teach one idea at a time with a goal that LoopLab checks while you work. Every assignment names the lesson to take before it, and the end of a lesson leads to its assignment.</p>
-<h3>Assignments</h3><p>${cmd("learn.asg")} are engineering problems. Each one says the goal, what is given, your task, what happens in the test and when you pass. You add instruments, controllers and signals. Any design that passes is right.</p>
+<h3>Assignments</h3><p>${cmd("learn.asg")} are engineering problems. Each one says the goal, what is given, your task, what happens in the test and when you pass. You add instruments, controllers and signals. In the equipment problems (14 to 20) you also add pumps, valves, strainers and piping, and you may remove and redraw the pipes. Any design that passes is right.</p>
 <ol><li>Build and try things out. The plant on the screen is for experiments: overflowing it costs nothing, and you can pause it or ${cmd("sim.restart", "restart")} it.</li><li>${cmd("asg.test")} puts your design on a fresh plant, lets it settle and runs the same disturbances every time. Each requirement is achieved, just missed or not achieved, with the measured value and a trend. For each one that was missed, <b>What went wrong</b> shows when it happened, after which disturbance, what the loops were doing, and where to look. It reports what was recorded; if that shows no clear cause, it says so.</li><li>${cmd("asg.watch")} runs that test in front of you. This is the best way to see why something went wrong.</li><li>Change the design and test again, as often as you like.</li></ol>
 <h3>Trade-offs</h3><p>The result also shows how good the design is: how far the controlled values moved, how much the valves moved, how much they move when the signal is noisy, and how many parts you added. Your last 6 different designs stand side by side, with what became better and what became worse, and each can be opened again. These figures do not change pass or fail.</p>
 <p>Stuck? ${cmd("asg.hint")} goes step by step, and ${cmd("asg.sol")} opens one design that passes. Your own design is kept on this computer. ${cmd("asg.project")} makes an ordinary project of it; ${cmd("asg.copy")} lets an instructor change the assignment and hand it out.</p>
@@ -88,7 +88,7 @@ function chemHelp() {
 <p>Example: <b>Neutralisation with a dosing pump</b> on the start screen (acid waste, caustic dosing pump on pH, level control on the outlet).</p>`
 }
 function equipment() {
- return `<p class="lead">Every item in the Equipment panel. Defaults can be changed in Properties.</p>` + SECTIONS.map(([h, list]) => `<h3>${esc(h[0] + h.slice(1).toLowerCase())}</h3><table class="ktab"><tr><th>Item</th><th>Type</th><th>Tag prefix</th><th>Faults</th></tr>${list.map(id => { const it = ITEMS[id], T = TYPES[it.t] || {}; const f = Object.values(FAULTS).filter(x => x.on === it.t).map(x => x.l).join(", ");
+ return `<p class="lead">Every item in the Equipment panel. Defaults can be changed in Properties.</p>` + SHOWN.map(i => SECTIONS[i]).map(([h, list]) => `<h3>${esc(h[0] + h.slice(1).toLowerCase())}</h3><table class="ktab"><tr><th>Item</th><th>Type</th><th>Tag prefix</th><th>Faults</th></tr>${list.map(id => { const it = ITEMS[id], T = TYPES[it.t] || {}; const f = Object.values(FAULTS).filter(x => x.on === it.t).map(x => x.l).join(", ");
   return `<tr><td>${esc(it.l)}</td><td>${esc(T.n || it.t)}</td><td>${esc((it.p && it.p.pre) || T.pre || "—")}</td><td class="g">${esc(f || "—")}</td></tr>` }).join("")}</table>`).join("")
 }
 function keysRef() {

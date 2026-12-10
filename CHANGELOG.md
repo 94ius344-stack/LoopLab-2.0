@@ -2,6 +2,15 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.9 (2026-12-10)
+
+- Seven new assignments, 14 to 20: equipment problems. The plant itself is not good enough, so the student adds equipment: a relief valve, a second control valve, a spare pump, a recycle line for minimum flow, a second strainer, a separate shut-off valve, and a spare pump with a fuel trip for a furnace.
+- In these assignments valves, pumps, strainers and piping can be added, and pipes can be removed and redrawn. The given equipment stays. Assignments 1 to 13 are unchanged.
+- Release a pipe on another pipe and it joins it there, through a tee or a mixer. Before, the pipe ended in a product or was refused.
+- Select a pipe and put a tee, mixer, valve, pump or strainer into it (Properties, Put into this pipe).
+- Tee and Mixer have their own equipment group, Piping. They were at the end of Vessels.
+- Furnaces have a new value for objectives and events: the temperature in the tubes.
+
 ### Test release 2.0.0-beta.8 (2026-12-10)
 
 - The result of a design test has a new section, What went wrong. For each missed objective it shows when it happened, after which disturbance, what the loops were doing (for example in MAN, valve fully open, swinging, wrong direction, transmitter not true), a trend around that moment with the limits, and where to look. If the record shows no clear cause, it says so.

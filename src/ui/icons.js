@@ -82,6 +82,7 @@ const P = {
  sensor: "M12 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 15v6M8 21h8",
  pid: "M3 5h18v14H3zM7 9h4v6M13 9h4M15 9v6",
  valve: "M3 7v10l9-5zM21 7v10l-9-5zM12 12V4M9 4h6",
+ tee: "M3 9h18M3 14h6v7M21 14h-6v7",
  pump: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 4h8M5 18l-2 3h18l-2-3",
  tank: "M5 6c0-2 14-2 14 0v12c0 2-14 2-14 0zM5 12h14",
  more: "M5 12h.01M12 12h.01M19 12h.01",
