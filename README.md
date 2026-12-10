@@ -1,5 +1,7 @@
 # LoopLab 2.0
 
+LoopLab is an interactive process control simulator where students build systems, design and tune control loops, experiment with disturbances, and troubleshoot faults. Featuring a free-build sandbox, guided learning, and teacher-created exams, it makes process control simple to explore and deep to master.
+
 **Process control training and simulation.** Build a flowsheet, wire instruments and controllers, run it, break it, and see how control loops behave.
 
 © 2026 Nour Mustafa. All rights reserved.
