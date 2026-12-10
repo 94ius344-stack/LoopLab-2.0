@@ -232,7 +232,7 @@ export function tick(fs, cmp, run, log) {
  const act_ = {};
  for (const u of fs.units) {
   const z = u.s || {}; let k = null;
-  if (u.type === "tank" && z.over) k = "over"; else if (u.type === "trip" && u.p.role !== "ilk" && z.tr) k = "trip"; else if (u.type === "psv" && u.p.st !== "prv" && u.p.st !== "bpr" && (z.burst || z.open > 1)) k = "relief"; else if (u.type === "drum" && z.rup) k = "rupture";
+  if ((u.type === "tank" || u.type === "cstr") && z.over) k = "over"; else if (u.type === "trip" && u.p.role !== "ilk" && z.tr) k = "trip"; else if (u.type === "psv" && u.p.st !== "prv" && u.p.st !== "bpr" && (z.burst || z.open > 1)) k = "relief"; else if (u.type === "drum" && z.rup) k = "rupture";
   if (!k) continue; const q = `${k}|${u.tag}`; act_[q] = true;
   if (run.safety[q] === undefined) { run.safety[q] = t; note(run, `${SAFETY[k]}: ${u.tag}`, log, "safety") }
   if (!run.safetyLog.some(x => x.q === q && x.t1 === null)) run.safetyLog.push({ q, k, tag: u.tag, t0: t, t1: null })

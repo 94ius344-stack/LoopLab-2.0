@@ -18,6 +18,8 @@
    - block:    strainer fouls x times faster than normal
    - cwfail:   cooler duty falls to (1 − loss) of normal
    - foul:     exchanger UA decays toward min × UA with time constant tau (s)
+   - sfail:    the stirrer motor of a reactor stops
+   - jfoul:    heat transfer of a reactor jacket decays in the same way as foul
    - air:      a control valve goes to its fail position
    - ctrip, hfail, flame: compressor stops; heater or burner gives no duty
    - vleak:    a tank loses rate L/s to the surroundings while it holds liquid
@@ -48,6 +50,8 @@ export const FAULTS = {
  ctrip:    { on: "comp", l: "Compressor tripped", p: {} },
  hfail:    { on: "heater", l: "Heater failed", p: {} },
  flame:    { on: "furnace", l: "Burner flame lost", p: {} },
+ sfail:    { on: "cstr", l: "Stirrer stopped", p: {} },
+ jfoul:    { on: "cstr", l: "Dirty jacket", p: { min: 0.3, tau: 600 } },
  vleak:    { on: "tank", l: "Vessel leaking", p: { rate: 1 } },           // L/s
  supply:   { on: "feed", l: "Supply lost", p: {} },
  chold:    { on: "pid", l: "Controller output frozen", p: {} },
@@ -73,7 +77,7 @@ export function prepass(fs) {
   const f = u.fault; if (!f) continue; const s = u.s;
   const on = fs.t >= (f.at || 0); s.fon = on; if (!on) continue; s.fage = fs.t - (f.at || 0);
   if (f.k === "noise" || f.k === "cav") s.fnz = draw();
-  if (f.k === "foul") s.fua = 1 - (1 - f.min) * (1 - Math.exp(-s.fage / Math.max(1, f.tau)))
+  if (f.k === "foul" || f.k === "jfoul") s.fua = 1 - (1 - f.min) * (1 - Math.exp(-s.fage / Math.max(1, f.tau)))
  }
  if (rng) fs.rng = rng.state
 }

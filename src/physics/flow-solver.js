@@ -21,11 +21,12 @@ import { failed } from "../core/faults.js";
 export function PA(g) {
  const u = g.a.u;
  if (u.type === "feed") return u.p.mode === "F" ? 40 : u.p.P + PATM;
+ if (u.type === "cstr") return PATM + u.p.Pg + 0.0981 * u.s.V / (u.p.area * 1000);
  if (u.type === "tank") return PATM + 0.0981 * u.s.V / (u.p.area * 1000) * (g.a.port === "out2" ? 0.8 : 1);
  return u.s.P
 }
 /** Pressure at the end of a segment, bar(a). Tanks are open (atmospheric inlet). */
-export function PB(g) { const u = g.b.u; if (u.type === "product") return u.p.P + PATM; if (u.type === "tank") return PATM; return u.s.P }
+export function PB(g) { const u = g.b.u; if (u.type === "product") return u.p.P + PATM; if (u.type === "tank") return PATM; if (u.type === "cstr") return PATM + u.p.Pg; return u.s.P }
 
 /** Flow the pressures would drive, before the flow cap. */
 export function rawFlow(g, Pa, Pb) {
@@ -53,7 +54,7 @@ export function conductances(segs, dt, dyn) {
    else if (e.type === "filter") inv += strainerInv(e, dt);
    else inv += 1 / GPIPE
   }
-  const a = g.a.u; if (!dyn && a.type === "tank" && a.s.V <= 0.5) zero = true;
+  const a = g.a.u; if (!dyn && (a.type === "tank" || a.type === "cstr") && a.s.V <= 0.5) zero = true;
   g.zero = zero; g.G = zero ? 0 : 1 / inv; g.lin = inv; g.qa = qa; g.qg = qg; g.gas = gas; g.H = H;
   g.cap = Math.min(g.cap ?? Infinity, a.type === "feed" && a.p.mode === "F" ? Math.max(0, a.p.F) : Infinity);
   g.live = !zero && g.cap > 0     // could pass flow if the pressures allowed it (balanceFlows lowers cap later, not this)
@@ -103,10 +104,10 @@ export function segmentFlows(segs) {
 export function balanceFlows(fs, cmp, dt) {
  const { segs, juncs, io } = cmp, sum = L => L.reduce((a, g) => a + g.F, 0);
  const cut = (L, f) => { for (const g of L) if (g.F > 0) { g.cap = g.F * f; g.starved = true; for (const it of g.items) if (it.el && (it.el.type === "pump" || it.el.type === "comp") && pumpRunning(it.el)) it.el.s.dry = true } };
- const ves = cmp.model.dyn ? fs.units.filter(u => (u.type === "tank" || u.type === "drum") && io[u.id].outs.length) : [];
+ const ves = cmp.model.dyn ? fs.units.filter(u => (u.type === "tank" || u.type === "drum" || u.type === "cstr") && io[u.id].outs.length) : [];
  for (let k = 0; k < juncs.length + 3; k++) {
   let again = false;
-  for (const u of ves) { const have = Math.max(0, u.type === "tank" ? u.s.V : u.p.C * (u.s.P - 0.05)) / dt, out = sum(io[u.id].outs); if (out > have * (1 + 1e-9) + 1e-9) { cut(io[u.id].outs, have / out); again = true } }
+  for (const u of ves) { const have = Math.max(0, u.type !== "drum" ? u.s.V : u.p.C * (u.s.P - 0.05)) / dt, out = sum(io[u.id].outs); if (out > have * (1 + 1e-9) + 1e-9) { cut(io[u.id].outs, have / out); again = true } }
   for (const j of juncs) {
    const i = sum(io[j.id].ins), o = sum(io[j.id].outs);
    if (j.s.P <= 0.0101 && o > i * (1 + 1e-6) + 1e-6) { cut(io[j.id].outs, i / o); again = true }

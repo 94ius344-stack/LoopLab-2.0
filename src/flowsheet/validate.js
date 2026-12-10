@@ -2,6 +2,7 @@
    LoopLab — Process Control Training & Simulation. */
 /* Structural checks. l: "err" blocks Simulate, "warn" asks, "info" is shown only. */
 import { TYPES } from "../core/types.js";
+import { chemIssues } from "./chem-check.js";
 
 export function validate(fs, cmp) {
  const is = []; const conn = new Set(); fs.streams.forEach(s => { conn.add(s.a[0] + ":" + s.a[1]); conn.add(s.b[0] + ":" + s.b[1]) });
@@ -14,8 +15,9 @@ export function validate(fs, cmp) {
   if (u.type === "product" && !has("in")) E("err", "not connected");
   if (u.type === "hx") { const t = has("in") + has("out"), s = has("sin") + has("sout"); if (t === 1 || s === 1 || (!t && !s)) E("err", "side open") }
   else if (T.inline) { if (!has("in") || !has("out")) E("err", "in/out open") }
-  if (u.type === "tank" || u.type === "drum") {
-   const i = T.ports.some(p => p[4] === "in" && p[3] === "p" && has(p[0])), o = T.ports.some(p => p[4] === "out" && p[3] === "p" && has(p[0]));
+  if (u.type === "cstr" && has("jin") !== has("jout")) E("err", `jacket ${has("jin") ? "outlet" : "inlet"} open`);
+  if (u.type === "tank" || u.type === "drum" || u.type === "cstr") {
+   const jk = T.pair ? ["jin", "jout"] : [], i = T.ports.some(p => p[4] === "in" && p[3] === "p" && !jk.includes(p[0]) && has(p[0])), o = T.ports.some(p => p[4] === "out" && p[3] === "p" && !jk.includes(p[0]) && has(p[0]));
    if (!i) E("warn", "no inlet"); if (!o) E("warn", "no outlet");
   }
   if (TYPES[u.type].node === "junc") { const ni = T.ports.filter(p => p[4] === "in" && has(p[0])).length, no = T.ports.filter(p => p[4] === "out" && has(p[0])).length; if (!ni || !no) E("err", "in/out open") }
@@ -30,6 +32,7 @@ export function validate(fs, cmp) {
   if (u.type === "trip") { if (!hs("in")) E("err", "no sensor"); if (!hs("out")) E("err", "no target") }
   if (u.type === "valve" && !hs("op") && u.p.open <= 0) E("info", "closed")
  }
+ if (cmp.sp && cmp.sp.length) is.push(...chemIssues(fs, cmp));
  if (cmp.cyclic) is.push({ l: "err", m: "Signal loop" });
  return is
 }

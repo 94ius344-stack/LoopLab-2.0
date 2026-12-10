@@ -2,12 +2,14 @@
    LoopLab — Process Control Training & Simulation. */
 /* Fluid library for material streams. Choosing a fluid sets the values the engine really uses for a source:
    pH (through the excess-base model in constants.js), heat capacity cp and the supply temperature.
-   Concentration, density, viscosity, phase change and reactions are NOT modelled.
+   Density, viscosity and phase change are NOT modelled. Concentration and reactions are modelled only for fluids with `comp`
+   (substances.js, reactions.js): ready solutions whose concentrations travel through the plant. Their cp is that of water,
+   except cpds: 0.9342 kg/L × 3.01 kJ/(kg K) = 2.812, because the model counts every litre as 1 kg.
    pH values are representative values for LoopLab's simplified pH model (range 0–14), not measured values of the
    product. cp values are typical values near the supply temperature; `sol` names the solution they refer to. `sol` and
    `haz` are reference text only. */
 
-export const CHEM_GROUPS = ["Water and utilities", "Hydrocarbons", "Gases", "Acids", "Bases", "Salts and chemical solutions", "Solvents and organics"];
+export const CHEM_GROUPS = ["Water and utilities", "Hydrocarbons", "Gases", "Acids", "Bases", "Salts and chemical solutions", "Solvents and organics", "Solutions with concentration"];
 
 /** key → {n name, s short label, f formula, g group, pH, cp kJ/kg·K, T °C, haz, sol reference solution, ico (≤4 chars), pre}
     noPH: pH has no meaning for this fluid; it is carried as neutral (7) and not shown. gas: see GAS_NOTE in materials.js. */
@@ -42,11 +44,17 @@ export const CHEMICALS = {
  glycol:   { n: "Ethylene glycol",       s: "Glycol",        f: "C₂H₆O₂",    g: 6, pH: 7,    cp: 3.28, T: 20, haz: "Harmful if swallowed", sol: "50 % solution", ico: "MEG", pre: "GL", alt: "antifreeze" },
  ethanol:  { n: "Ethanol",               s: "Ethanol",       f: "C₂H₅OH",    g: 6, pH: 7,    cp: 2.44, T: 20, haz: "Flammable", noPH: true,      ico: "EtOH", pre: "ET" },
  methanol: { n: "Methanol",              s: "Methanol",      f: "CH₃OH",     g: 6, pH: 7,    cp: 2.53, T: 20, haz: "Flammable, toxic", noPH: true, ico: "MeOH", pre: "ME" },
- co2w:     { n: "Carbonated water",      s: "Carb. water",   f: "H₂CO₃",     g: 6, pH: 4.5,  cp: 4.17, T: 15, haz: "",                          ico: "CO2",  pre: "CO2" }
+ co2w:     { n: "Carbonated water",      s: "Carb. water",   f: "H₂CO₃",     g: 6, pH: 4.5,  cp: 4.17, T: 15, haz: "",                          ico: "CO2",  pre: "CO2" },
+ salts:    { n: "Salt solution",         s: "Salt sol.",     f: "NaCl",      g: 7, pH: 7,    cp: 4.18, T: 20, haz: "", comp: "nacl:1",              ico: "SALT", pre: "SS", alt: "sodium chloride dilution" },
+ esters:   { n: "Ethyl acetate solution", s: "Ester sol.",   f: "CH₃COOC₂H₅", g: 7, pH: 7,   cp: 4.18, T: 25, haz: "Flammable vapour", comp: "etoac:0.1", ico: "ESTR", pre: "ES", alt: "reactant saponification" },
+ naohs:    { n: "Dilute caustic solution", s: "Dilute NaOH", f: "NaOH",      g: 7, pH: 13,   cp: 4.18, T: 25, haz: "Corrosive", comp: "naoh:0.1",   ico: "CAUS", pre: "DC", alt: "reactant saponification sodium hydroxide" },
+ thios:    { n: "Thiosulfate solution",  s: "Thiosulfate",   f: "Na₂S₂O₃",   g: 7, pH: 7,    cp: 4.18, T: 20, haz: "", comp: "s2o3:0.8",            ico: "THIO", pre: "TS", alt: "reactant oxidation" },
+ h2o2s:    { n: "Hydrogen peroxide solution", s: "Peroxide", f: "H₂O₂",      g: 7, pH: 7,    cp: 4.18, T: 20, haz: "Oxidiser, irritant", comp: "h2o2:1.6", ico: "H2O2", pre: "HP", alt: "reactant oxidation" },
+ cpds:     { n: "Cyclopentadiene feed",  s: "CPD feed",      f: "C₅H₆",      g: 7, pH: 7,    cp: 2.812, T: 105, haz: "Flammable", noPH: true, comp: "cpd:5.1", ico: "CPD", pre: "CPD", alt: "reactant cyclopentenol" }
 };
 
 /** Applies a fluid to a source: sets what the engine uses (pH, cp) and the symbol label; T only if asked. */
 export function applyChem(u, key, withT) {
  const c = CHEMICALS[key]; if (!c || u.type !== "feed") return false;
- u.p.chem = key; u.p.pH = c.pH; u.p.cp = c.cp; u.p.ico = c.ico; if (withT) u.p.T = c.T; return true
+ u.p.chem = key; u.p.pH = c.pH; u.p.cp = c.cp; u.p.ico = c.ico; if (c.comp) u.p.comp = c.comp; else delete u.p.comp; if (withT) u.p.T = c.T; return true
 }

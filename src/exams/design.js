@@ -80,10 +80,10 @@ export function* testing(pkg, sheet) {
  const man = fs.units.filter(u => u.type === "pid" && u.p.mode === "MAN" && !empty.includes(u.tag)).map(u => u.tag); if (man.length) notes.push(`In manual: ${man.join(", ")}. A controller in MAN does not react during the test`);
  for (const x of settling(pkg, fs, cmp, () => {
   tickWhy(W);
-  for (const u of fs.units) if ((u.type === "tank" && u.s.over) || (u.type === "trip" && u.p.role !== "ilk" && u.s.tr) || (u.type === "drum" && u.s.rup)) seen.add(u.tag)
+  for (const u of fs.units) if (((u.type === "tank" || u.type === "cstr") && u.s.over) || (u.type === "trip" && u.p.role !== "ilk" && u.s.tr) || (u.type === "drum" && u.s.rup)) seen.add(u.tag)
  })) yield x / 2;
  if (seen.size) notes.push(`Already before the first disturbance, ${[...seen].join(", ")} overflowed, tripped or burst: the plant does not run steadily with this design`);
- fs.t = 0; for (const u of fs.units) if (u.type === "tank") u.s.spill = u.s.leak = u.s.evap = 0; seal(fs, ex); testWhy(W);
+ fs.t = 0; for (const u of fs.units) if (u.type === "tank" || u.type === "cstr") u.s.spill = u.s.leak = u.s.evap = 0; seal(fs, ex); testWhy(W);
  const b = startBalance(fs), tr = startTrade(fs, cmp, pkg.objectives, lock, DT); while (!ex.done) { advance(fs, cmp, ex); tickBalance(b, cmp, DT); tickTrade(tr, cmp, DT); tickWhy(W); if (ex.n % 1500 === 0) yield 0.5 + ex.n / all / 2 }
  const bal = readBalance(b, fs), doubt = bad(fs) ? "the simulation produced an invalid number" : Math.abs(bal.pct) > MAX_ERR ? `the material balance of the simulation is off by ${Math.abs(bal.pct).toFixed(1)} %` : "";
  const s = scoreRun(ex); if (doubt) { s.lines.forEach(l => { l.status = "none"; l.v = l.f = 0; l.why = `not judged: ${doubt}` }); s.score = null; notes.unshift(`LoopLab gives no verdict on this design, because ${doubt}. Judge it by hand`) }

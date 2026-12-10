@@ -128,7 +128,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-try]
 function watch() {
  const ex = ui.exam; if (!canTest(ex)) return; sync(); const run = plantWith(ex.pkg, designOf(ui.fs)), { fs } = run, cmp = compile(fs);
  for (const _ of settling(ex.pkg, fs, cmp)); // the same lead-in as the test
- fs.t = 0; for (const u of fs.units) if (u.type === "tank") u.s.spill = u.s.leak = u.s.evap = 0; seal(fs, run.ex);
+ fs.t = 0; for (const u of fs.units) if (u.type === "tank" || u.type === "cstr") u.s.spill = u.s.leak = u.s.evap = 0; seal(fs, run.ex);
  openRun(run, { ...same(ex), watching: true }); if (!opWhy("speed")) ui.speed = 5; if (!ui.running) toggleRun(true); poke(); toast("The test now runs in your plant")
 }
 

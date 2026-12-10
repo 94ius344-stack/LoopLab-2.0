@@ -17,7 +17,7 @@ import { pointOf, valueOf, valueAt, unitOf } from "../core/points.js";
 const fin = v => typeof v === "number" && Number.isFinite(v), N = v => Math.abs(v) < 1e-4 ? "0" : String(+(+v).toPrecision(3));
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`, secs = s => s < 120 ? `${Math.round(s)} s` : `${+(s / 60).toFixed(1)} min`;
 const LEAD = 1800;                                   // s of the undisturbed run before the test that are kept
-const MOVERS = { valve: "open", pump: "spd", comp: "spd", heater: "q", furnace: "q", cooler: "q", tank: "q" };
+const MOVERS = { valve: "open", pump: "spd", comp: "spd", heater: "q", furnace: "q", cooler: "q", tank: "q", cstr: "spd" };
 const PASS = ["sum", "gain", "ratio", "split", "sel", "ll", "diff"];
 
 /* ---------- how the sheet is wired ---------- */
@@ -38,7 +38,7 @@ function reach(cmp, u, port, R = { pids: [], movers: [] }, seen = new Set()) {
 }
 /** Transmitters that measure value k of unit u. Flow is the same all along a line, so any place on it counts. */
 function measuring(fs, cmp, u, k) {
- const v = k === "V" ? "L" : k === "To" ? "T" : k, on = new Set([u.id]), vessel = u.type === "tank" || u.type === "drum";
+ const v = k === "V" ? "L" : k === "To" ? "T" : k, on = new Set([u.id]), vessel = u.type === "tank" || u.type === "drum" || u.type === "cstr";
  for (const g of cmp.segs) { const here = g.a.u === u || (g.b && g.b.u === u) || g.items.some(x => x.el === u), leaves = g.a.u === u; if (here && (!vessel || (leaves && v !== "L" && v !== "P"))) for (const x of g.items) if (x.st) on.add(x.st.id) }
  return fs.units.filter(t => t.type === "tx" && t.p.v === v && on.has(t.p.tg))
 }
@@ -48,10 +48,10 @@ function measuring(fs, cmp, u, k) {
 export function startWhy(fs, cmp, objectives, lock = []) {
  const pids = fs.units.filter(u => u.type === "pid").map(u => { const sel = (cmp.sigOut[`${u.id}:op`] || []).map(g => cmp.U[g.b[0]]).find(t => t && t.type === "sel"); return { u, own: !lock.includes(u.tag), tx: sensors(cmp, u, "pv"), out: reach(cmp, u, "op"), inf: info(cmp, srcOf(cmp, u, "pv")), sel } });
  return { fs, cmp, objectives, pids, start: structuredClone(fs), rows: [], n: 0, dt: 0.1,
-  tx: fs.units.filter(u => u.type === "tx"), movers: [...new Set(pids.flatMap(p => p.out.movers))], pumps: fs.units.filter(u => u.type === "pump" || u.type === "comp"), vessels: fs.units.filter(u => u.type === "tank" || u.type === "drum"),
+  tx: fs.units.filter(u => u.type === "tx"), movers: [...new Set(pids.flatMap(p => p.out.movers))], pumps: fs.units.filter(u => u.type === "pump" || u.type === "comp"), vessels: fs.units.filter(u => u.type === "tank" || u.type === "drum" || u.type === "cstr"),
   obj: objectives.map(o => o.type !== "req" ? [] : o.tag[0] === "@" ? fs.units.filter(u => u.type === o.tag.slice(1)) : [byTag(fs, o.tag)].filter(Boolean)) }
 }
-const vesselV = u => u.type === "tank" ? u.s.V / vmax(u) * 100 : u.s.P - PATM;
+const vesselV = u => u.type !== "drum" ? u.s.V / vmax(u) * 100 : u.s.P - PATM;
 /** After every step, before and during the test. */
 export function tickWhy(W) {
  if (++W.n % 10) return; const r = { t: W.n * W.dt, c: {}, m: {}, x: {}, p: {}, v: {}, o: null, w: null }, { cmp } = W;
@@ -98,7 +98,7 @@ function swing(rows, tag) {
  return a >= 1 && a >= 0.6 * b ? { t: L[0].t, a, per: 2 * (L[L.length - 1].t - L[0].t) / (L.length - 1) } : null
 }
 const since = (rows, i, ok) => { let j = i; while (j > 0 && ok(rows[j - 1])) j--; return { t: rows[j].t, all: j === 0 } };
-const name = u => u.type === "pump" || u.type === "comp" ? ["was at full speed", "was at speed 0 %"] : u.type === "valve" ? ["was fully open", "was fully closed"] : ["was at full duty", "was at duty 0 %"];
+const name = u => u.type === "pump" || u.type === "comp" || u.type === "cstr" ? ["was at full speed", "was at speed 0 %"] : u.type === "valve" ? ["was fully open", "was fully closed"] : ["was at full duty", "was at duty 0 %"];
 
 /** Facts about the value k of unit u at moment m. Each: { k: kind, t: since when (null: already before the test), s: sentence }. */
 function facts(W, u, k, m, marks, o, dir) {
@@ -168,7 +168,7 @@ export function readWhy(W, lines, ex, limit) {
   if (l.status === "met" || l.status === "none") return; const o = W.objectives[i]; let u, k, m, at, req = null;
   if (o.type === "safety") {
    const x = ex.safetyLog.find(y => y.k !== "trip"); if (!x) return; u = byTag(W.fs, x.tag); if (u && u.type === "psv") { const g = W.cmp.segs.find(s => s.items.some(y => y.el === u)); u = g && g.a.u } if (!u || !W.vessels.includes(u)) return;
-   k = u.type === "tank" ? "L" : "P"; m = { t: x.t0, dir: 1, what: x.t0 < 1 ? `${x.tag} ${x.k === "over" ? "was already overflowing" : x.k === "relief" ? "was already open" : "had already burst"} when the test began` : x.k === "over" ? `${x.tag} overflowed` : x.k === "relief" ? `${x.tag} opened` : `${x.tag} burst` }; const tag = u.tag; at = r => r.v[tag]
+   k = u.type !== "drum" ? "L" : "P"; m = { t: x.t0, dir: 1, what: x.t0 < 1 ? `${x.tag} ${x.k === "over" ? "was already overflowing" : x.k === "relief" ? "was already open" : "had already burst"} when the test began` : x.k === "over" ? `${x.tag} overflowed` : x.k === "relief" ? `${x.tag} opened` : `${x.tag} burst` }; const tag = u.tag; at = r => r.v[tag]
   } else if (o.type === "req") {
    const C = W.obj[i].map((x, j) => ({ x, at: r => r.o[i][j] })).map(c => ({ ...c, m: moment(o, test, c.at, i, limit) })).filter(c => c.m).sort((a, b) => (a.m.t ?? 1e9) - (b.m.t ?? 1e9))[0]; if (!C) return; ({ x: u, at, m } = C); k = o.k; req = o
   } else return;

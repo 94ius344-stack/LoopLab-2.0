@@ -3,7 +3,9 @@
 /* Points: every value of a unit that can be used in an event condition or an assignment objective.
    A point is named by tag and key, so it does not depend on ids or layout. Values are read from the simulation state.
    valueAt returns undefined when the unit does not exist or the value is not available; it never guesses. */
-import { PATM, VARS, pHOf } from "./constants.js";
+import { PATM, VARS, pHOf, concVar, concKey } from "./constants.js";
+import { SUBSTANCES } from "./substances.js";
+import { reactionOf, speciesOf, quality } from "./reactions.js";
 import { byTag, vmax } from "./model.js";
 import { srcOf, info, fromPct } from "./compile.js";
 
@@ -11,6 +13,7 @@ const P = (k, l, u, d = 1) => ({ k, l, u, d });
 const FLOW = P("F", "Flow", "L/s", 2), T = P("T", "Temperature", "°C"), PR = P("P", "Pressure", "barg", 2), PH = P("pH", "pH", "", 2), X = P("x", "Composition", "%"), RUN = P("run", "Running (1 or 0)", "", 0);
 const LIST = {
  feed: [FLOW, PR, T], product: [FLOW, T, PH, X, PR], tank: [P("L", "Level", "%"), P("V", "Volume", "L", 0), T, PH, X, P("spill", "Overflow so far", "L", 0)], drum: [PR, T],
+ cstr: [P("L", "Level", "%"), P("V", "Volume", "L", 0), T, P("Tj", "Jacket temperature", "°C"), PH, P("conv", "Conversion", "%"), P("yld", "Yield", "%"), P("sel", "Selectivity", "%"), P("pur", "Purity of the product", "mol %"), P("Qr", "Heat made by the reaction", "kW", 0), P("Qj", "Heat taken by the jacket", "kW", 0), RUN, P("spd", "Stirrer speed", "%", 0), P("spill", "Overflow so far", "L", 0)],
  mixer: [PR, T, PH, X], splitter: [PR, T, PH, X], valve: [P("open", "Position", "%", 0), FLOW], psv: [P("open", "Opening", "%", 0), FLOW],
  pump: [RUN, FLOW, P("spd", "Speed", "%", 0)], comp: [RUN, FLOW, P("spd", "Speed", "%", 0)], filter: [P("dP", "Pressure drop", "bar", 2), FLOW],
  hx: [P("Q", "Duty", "kW", 0), P("tO", "Tube outlet", "°C"), P("sO", "Shell outlet", "°C")], heater: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C")], furnace: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C"), P("Th", "Temperature in the tubes", "°C")], cooler: [P("To", "Outlet temperature", "°C")],
@@ -20,9 +23,10 @@ const LIST = {
 /** Points of a unit: [{k, l, u, d}]. A transmitter offers its reading, and the true value behind it. */
 export function pointsOf(u) {
  if (u.type === "tx") { const V = VARS[u.p.v] || VARS.F; return [P("v", `${V.n} reading`, V.u, V.d), P("tv", `${V.n}, true value`, V.u, V.d), P("alm", "In alarm (1 or 0)", "", 0)] }
- return LIST[u.type] || []
+ const L = LIST[u.type] || []; if (!["cstr", "tank", "product"].includes(u.type)) return L;
+ const R = reactionOf(u), K = R ? speciesOf(R) : u.s && u.s.cq ? Object.keys(u.s.cq) : []; return K.length ? [...L, ...K.map(k => P(concVar(k), `${SUBSTANCES[k].s} concentration`, "mol/L", 3))] : L
 }
-export const pointOf = (u, k) => pointsOf(u).find(p => p.k === k);
+export const pointOf = (u, k) => pointsOf(u).find(p => p.k === k) || (["cstr", "tank", "product"].includes(u.type) && SUBSTANCES[concKey(k)] ? P(k, `${SUBSTANCES[concKey(k)].s} concentration`, "mol/L", 3) : undefined);
 const num = v => typeof v === "number" && isFinite(v) ? v : undefined;
 const bit = v => v ? 1 : 0;
 
@@ -33,8 +37,9 @@ export function valueOf(cmp, u, k) {
   case "feed": return k === "F" ? sum(io.outs) : k === "P" ? (io.outs[0] ? num(io.outs[0].items[0].st.s.P - PATM) : undefined) : num(u.p.T);
   case "product": {
    if (k === "P") return u.p.P; const F = sum(io.ins); if (k === "F") return io.ins.length ? F : undefined; if (!(F > 1e-6)) return undefined;
-   const g = io.ins.find(x => x.F > 0); return k === "T" ? g.out.T : k === "pH" ? pHOf(g.out.c) : g.out.x * 100 }
-  case "tank": return k === "L" ? num(s.V / vmax(u) * 100) : k === "V" ? num(s.V) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : k === "x" ? num(s.x * 100) : s.spill || 0;
+   const g = io.ins.find(x => x.F > 0); if (concKey(k)) return g.out.cq && g.out.cq[concKey(k)] || 0; return k === "T" ? g.out.T : k === "pH" ? pHOf(g.out.c) : g.out.x * 100 }
+  case "cstr": if (k === "L") return num(s.V / vmax(u) * 100); if (k === "pH") return num(pHOf(s.c)); if (k === "run") return bit(s.spd > 1); if (concKey(k)) return s.cq && s.cq[concKey(k)] || 0; if (["conv", "yld", "sel", "pur"].includes(k)) { const R = reactionOf(u); return R ? num(quality(R, s.cq || {})[k]) : undefined } return num(s[k]);
+  case "tank": if (concKey(k)) return s.cq && s.cq[concKey(k)] || 0; return k === "L" ? num(s.V / vmax(u) * 100) : k === "V" ? num(s.V) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : k === "x" ? num(s.x * 100) : s.spill || 0;
   case "drum": case "mixer": case "splitter": return k === "P" ? num(s.P - PATM) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : num(s.x * 100);
   case "pump": case "comp": return k === "run" ? bit((s.out && s.out.rs) > 50) : num(k === "spd" ? s.spd : s.F || 0);
   case "heater": case "furnace": case "cooler": if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(k === "Th" ? s.Th : s.Q);

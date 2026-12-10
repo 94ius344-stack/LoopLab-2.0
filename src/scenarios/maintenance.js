@@ -26,13 +26,15 @@ export const ACTIONS = {
  element: { on: "heater", l: "Repair the heater", done: "heater repaired", fixes: ["hfail"] },
  relight: { on: "furnace", l: "Relight the burner", done: "burner relit", fixes: ["flame"] },
  plug: { on: "tank", l: "Repair the vessel shell", done: "shell inspected and repaired", fixes: ["vleak"] },
+ stir: { on: "cstr", l: "Reset the stirrer motor", done: "stirrer motor reset and restarted", fixes: ["sfail"] },
+ jacket: { on: "cstr", l: "Clean the jacket", done: "jacket cleaned", fixes: ["jfoul"] },
  supply: { on: "feed", l: "Restore the supply", done: "supply line checked and opened", fixes: ["supply"] },
  card: { on: "pid", l: "Replace the controller card", done: "controller card replaced", fixes: ["chold", "cfail"] },
  vessel: { on: "drum", l: "Repair the vessel", done: "vessel repaired", fixes: [], when: u => !!u.s.rup },
  disc: { on: "psv", l: "Replace the rupture disc", done: "disc replaced", fixes: [], when: u => !!u.s.burst }
 };
 export const jobsFor = u => Object.entries(ACTIONS).filter(([, a]) => a.on === u.type && (!a.when || a.when(u))).map(([k, a]) => ({ k, l: a.l }));
-const CHECKABLE = ["tx", "valve", "pump", "comp", "filter", "cooler", "hx", "tank", "drum", "psv", "heater", "furnace", "feed", "pid"];
+const CHECKABLE = ["tx", "valve", "pump", "comp", "filter", "cooler", "hx", "tank", "cstr", "drum", "psv", "heater", "furnace", "feed", "pid"];
 export const checkable = u => CHECKABLE.includes(u.type);
 
 const n = (v, d = 1) => v === undefined || v === null || !isFinite(v) ? "—" : (+v).toFixed(d);
@@ -47,6 +49,7 @@ export function fieldReport(fs, cmp, u) {
   case "cooler": return coolFactor(u) < 1 ? "Cooling water return line is almost still" : `Cooling water is flowing, supply at ${n(u.p.Tcw, 0)} °C`;
   case "hx": { const k = uaFactor(u); return `Duty ${n(Math.abs(z.Q || 0), 0)} kW; heat transfer is about ${n(k * 100, 0)} % of the clean value` }
   case "tank": return `Sight glass ${n(z.V / vmax(u) * 100, 0)} %, contents ${n(z.T, 0)} °C${z.over ? "; overflowing" : ""}${f === "vleak" ? "; liquid on the ground under the shell" : ""}`;
+  case "cstr": return `Sight glass ${n(z.V / vmax(u) * 100, 0)} %, contents ${n(z.T, 0)} °C, jacket ${n(z.Tj, 0)} °C; ${f === "sfail" ? "stirrer stands still, the motor breaker is open" : z.spd > 1 ? `stirrer turns at ${n(z.spd, 0)} %` : "stirrer stands still"}${f === "jfoul" ? "; deposits in the jacket return line" : ""}${z.over ? "; overflowing" : ""}`;
   case "heater": return f === "hfail" ? "No current in the element" : `Element working, demand ${n(z.q, 0)} %`;
   case "furnace": return f === "flame" ? "No flame at the burner" : `Flame steady, firing ${n(z.q, 0)} %`;
   case "feed": return f === "supply" ? "Supply line has no pressure" : "Supply line is pressurised";

@@ -22,7 +22,7 @@ export function tickTask(fs, task, dt, log) {
  for (const [i, e] of (d.events || []).entries()) if (!task.fired[i] && el >= e.t) { task.fired[i] = true; e.f(fs); note(task, fs, e.l, log) }
  for (const u of fs.units) {
   const z = u.s || {}; let k = null;
-  if (u.type === "tank" && z.over) k = "over"; else if (u.type === "trip" && u.p.role !== "ilk" && z.tr) k = "trip"; else if (u.type === "psv" && (z.burst || z.open > 1)) k = "relief"; else if (u.type === "drum" && z.rup) k = "rupture";
+  if ((u.type === "tank" || u.type === "cstr") && z.over) k = "over"; else if (u.type === "trip" && u.p.role !== "ilk" && z.tr) k = "trip"; else if (u.type === "psv" && (z.burst || z.open > 1)) k = "relief"; else if (u.type === "drum" && z.rup) k = "rupture";
   if (k && task.safety[k] === undefined) { task.safety[k] = fs.t; note(task, fs, `${SAFETY[k]}: ${u.tag}`, log) }
  }
  if (task.done || task.gaveUp) return;

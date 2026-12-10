@@ -3,8 +3,8 @@
 /* Material balance of a run, computed from the outside: what crossed the boundary against what is in the vessels.
    in (feeds) − out (products) − lost (overflow, leaks, boil-off, burst vessels) − change of inventory = error.
    Litres. Gas drums count C × P, the same measure the drum model uses. Pipes are full and hold a constant volume. */
-const held = fs => fs.units.reduce((a, u) => a + (u.type === "tank" ? u.s.V || 0 : u.type === "drum" ? u.p.C * (u.s.P || 0) : 0), 0);
-const lost = fs => fs.units.reduce((a, u) => a + (u.type === "tank" ? (u.s.spill || 0) + (u.s.leak || 0) + (u.s.evap || 0) : u.type === "drum" ? u.s.vent || 0 : 0), 0);
+const held = fs => fs.units.reduce((a, u) => a + (u.type === "tank" || u.type === "cstr" ? u.s.V || 0 : u.type === "drum" ? u.p.C * (u.s.P || 0) : 0), 0);
+const lost = fs => fs.units.reduce((a, u) => a + (u.type === "tank" || u.type === "cstr" ? (u.s.spill || 0) + (u.s.leak || 0) + (u.s.evap || 0) : u.type === "drum" ? u.s.vent || 0 : 0), 0);
 
 export const startBalance = fs => ({ in: 0, out: 0, held0: held(fs), lost0: lost(fs) });
 /** Call after each step. */

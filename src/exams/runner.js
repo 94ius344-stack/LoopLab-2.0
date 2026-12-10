@@ -125,7 +125,7 @@ export function tickExam(fs, ex, log) {
  });
  for (const u of fs.units) {
   const z = u.s || {}; let k = null;
-  if (u.type === "tank" && z.over) k = "over"; else if (u.type === "trip" && z.tr) k = "trip"; else if (u.type === "psv" && (z.burst || z.open > 1)) k = "relief"; else if (u.type === "drum" && z.rup) k = "rupture";
+  if ((u.type === "tank" || u.type === "cstr") && z.over) k = "over"; else if (u.type === "trip" && z.tr) k = "trip"; else if (u.type === "psv" && (z.burst || z.open > 1)) k = "relief"; else if (u.type === "drum" && z.rup) k = "rupture";
   const key = k && `${k}|${u.tag}`;
   if (k && ex.safety[key] === undefined) { ex.safety[key] = t; note(ex, fs, `${SAFETY[k]}: ${u.tag}`, log) }
  }

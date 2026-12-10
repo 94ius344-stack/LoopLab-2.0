@@ -3,11 +3,13 @@
 /* Material streams: what a source or product is, apart from how the engine solves it. No DOM.
    Stored in unit.p beside the engine's own fields, all optional, so sheets of every version load unchanged:
      feed     chem  fluid key (chemicals.js), "" = custom      mat  custom fluid name
+              comp str  dissolved substances and their strength in % (substances.js)
               dF dP dT  design flow, supply pressure, temperature. F, P, T stay the operating values the engine uses.
      product  dest  destination (DESTS)                        dP   design back pressure
    Properties are described once, in PROPS. A new property needs a row there, a library value and engine support. */
 import { CHEMICALS, CHEM_GROUPS } from "./chemicals.js";
 import { TYPES } from "./types.js";
+import { compOf, compText, parseComp } from "./substances.js";
 
 /** Fluid properties the engine carries from a source through the plant. Nothing else may be shown as a property. */
 export const PROPS = [
@@ -15,7 +17,7 @@ export const PROPS = [
  { k: "cp", l: "Heat capacity", u: "kJ/kg·K", st: 0.1, d: "Used in every heat balance" },
  { k: "x", l: "Composition tracer", u: "0–1", st: 0.1, d: "A generic fraction that mixes by flow; not a concentration of the fluid", def: 0 }
 ];
-export const NOT_MODELLED = "Not modelled: concentration, density (1 kg/L for every fluid), viscosity, phase change and reactions.";
+export const NOT_MODELLED = "Not modelled: density (1 kg/L for every fluid), viscosity and phase change. Concentrations are calculated only for the substances in the composition; reactions take place only in the Reactor.";
 export const GAS_NOTE = "Gas: use it with drums, compressors and gas valves. Heat balances take 1 kg per litre, so heater and cooler duties are not realistic for a gas.";
 export const DESTS = { "": "Not specified", storage: "Storage", process: "Process unit", header: "Header", drain: "Drain", flare: "Flare", atm: "Atmosphere" };
 
@@ -54,14 +56,20 @@ export const isSpecified = u => u.type === "feed" && Number.isFinite(u.p.dF) && 
 /** Sources that can reach a stream or unit, following the pipes backwards (each exchanger side on its own).
     Topology only: it says nothing about amounts. */
 export function sourcesOf(fs, id) {
- const q = fs.streams.filter(s => s.id === id || s.b[0] === id), seen = new Set(), hit = new Set();
+ const U0 = fs.units.find(x => x.id === id), jk = U0 && U0.type === "cstr" ? TYPES.cstr.pair : {};
+ const q = fs.streams.filter(s => s.id === id || (s.b[0] === id && !jk[s.b[1]])), seen = new Set(), hit = new Set();
  while (q.length) {
   const s = q.pop(); if (seen.has(s.id)) continue; seen.add(s.id);
   const u = fs.units.find(x => x.id === s.a[0]); if (!u) continue; if (u.type === "feed") { hit.add(u); continue }
-  const pair = TYPES[u.type].pair;
-  q.push(...fs.streams.filter(t => t.b[0] === u.id && (!pair || pair[t.b[1]] === s.a[1])))
+  const pair = TYPES[u.type].pair, side = pair && Object.values(pair).includes(s.a[1]);          // a reactor: the jacket is apart from the contents
+  q.push(...fs.streams.filter(t => t.b[0] === u.id && (!pair || (side ? pair[t.b[1]] === s.a[1] : !pair[t.b[1]]))))
  }
  return fs.units.filter(u => hit.has(u))
 }
 /** Short text for what reaches a place: "Water, NaOH". Unspecified sources go by their tag. */
 export const mixText = (fs, id) => [...new Set(sourcesOf(fs, id).map(u => materialOf(u).s || u.tag))].join(", ");
+/** Dissolved substances of a source as text, "" without any. */
+export const solutes = u => compText(compOf(u));
+/** True when the composition of a library fluid was changed by the user. */
+export const compEdited = u => { const L = materialOf(u).lib; return !!L && compKey(L.comp) !== compKey(u.p.comp) };
+const compKey = t => JSON.stringify(Object.entries(parseComp(t)).sort());

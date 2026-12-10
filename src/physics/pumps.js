@@ -10,7 +10,7 @@ import { headFactor } from "../core/faults.js";
 
 /** Contribution of a pump to its segment: {zero} when stopped, else {H, inv, cap?}. */
 export function pumpTerms(e, g) {
- const up = g.a.u; e.s.dry = pumpRunning(e) && up.type === "tank" && up.s.V <= 0.5;
+ const up = g.a.u; e.s.dry = pumpRunning(e) && (up.type === "tank" || up.type === "cstr") && up.s.V <= 0.5;
  const sf = (e.s.spd ?? 100) / 100;
  if (!pumpRunning(e) || sf <= 0.01) return { zero: true };
  if (e.p.st === "pd") return { H: 60, inv: 1 / GPUMP, cap: e.p.Fpd * sf };

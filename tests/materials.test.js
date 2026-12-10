@@ -19,7 +19,7 @@ const go = (f, s = 60) => { const c = E.compile(f); E.run(f, c, s); return c };
 const OLD = { water: [7, 4.18, 20], demin: [7, 4.18, 20], hotw: [7, 4.19, 80], acidw: [3.5, 4.15, 25], alkw: [10.5, 4.15, 25], hcl: [1, 3.47, 20], h2so4: [0.8, 3.89, 20], hno3: [0.9, 3.85, 20], h3po4: [1.6, 3.9, 20], acetic: [2.4, 4.05, 20], co2w: [4.5, 4.17, 15], naoh: [13, 3.65, 20], koh: [13, 3.7, 20], lime: [12.4, 3.9, 20], nh3: [11.6, 4.3, 20], na2co3: [11.6, 3.8, 20], naocl: [12, 3.8, 20], brine: [7, 3.3, 20], cacl2: [8, 2.9, -10], fecl3: [1.5, 2.9, 20], alum: [3, 3.8, 20], glycol: [7, 3.28, 20], ethanol: [7, 2.44, 20], methanol: [7, 2.53, 20], oil: [7, 2, 40] };
 test("all 25 earlier fluids keep their key and values; every category is filled", () => {
  assert.equal(Object.keys(OLD).length, 25); for (const [k, v] of Object.entries(OLD)) assert.deepEqual([CHEMICALS[k].pH, CHEMICALS[k].cp, CHEMICALS[k].T], v, k);
- assert.equal(CHEM_GROUPS.length, 7); CHEM_GROUPS.forEach((g, i) => assert.ok(Object.values(CHEMICALS).some(c => c.g === i), g));
+ assert.equal(CHEM_GROUPS.length, 8); CHEM_GROUPS.forEach((g, i) => assert.ok(Object.values(CHEMICALS).some(c => c.g === i), g));
  for (const [k, c] of Object.entries(CHEMICALS)) { assert.ok(!/%/.test(c.n + c.s), `${k}: concentration is not part of the name`); if (c.noPH) assert.equal(c.pH, 7) }
 });
 test("only properties the engine reads are offered", () => {

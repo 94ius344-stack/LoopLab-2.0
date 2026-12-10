@@ -7,7 +7,7 @@
      cool        kWh  coolers: heat removed (the cooler model has no water flow, so no water volume is claimed)
      in:<feed>   m³   liquid or gas drawn from that feed (chemicals, hot oil, cooling water, steam lines, raw material)
      out:<prod>  m³   sent to that product, flare or drain
-     spill       m³   tank overflow
+     spill       m³   tank or reactor overflow
      jobs        —    repairs done by the field crew
    Nothing else is charged. Prices come from the instructor.
    econ: { cur, eff, items: [{k, l, price}], product: tag, gate, full?, zero?, ref?, base? }
@@ -26,7 +26,7 @@ export function resources(fs) {
  if (has(u => u.type === "cooler")) add("cool");
  for (const u of fs.units) if (u.type === "feed") L.push({ k: `in:${u.tag}`, l: `${u.tag} used`, unit: "m³" });
  for (const u of fs.units) if (u.type === "product") L.push({ k: `out:${u.tag}`, l: `Sent to ${u.tag}`, unit: "m³" });
- if (has(u => u.type === "tank")) add("spill");
+ if (has(u => u.type === "tank" || u.type === "cstr")) add("spill");
  add("jobs"); return L
 }
 export const unitOf = k => R[k] ? R[k][1] : "m³";
@@ -50,7 +50,7 @@ export function meterStep(fs, cmp, m, dt, eff = EFF) {
  for (const u of fs.units) {
   if (u.type === "heater") { const Q = u.s.Q || 0; if (isSteamH(u)) add(m, "steam", Q * dt / LATENT); else add(m, "elec", Q * h) }
   else if (u.type === "furnace") add(m, "heat", (u.s.Q || 0) * h);
-  else if (u.type === "tank") { if (u.p.heater) add(m, "heat", u.p.Qmax * (u.s.q || 0) / 100 * h); const s = u.s.spill || 0, p = m.spill0[u.id]; m.spill0[u.id] = s; if (p !== undefined) add(m, "spill", (s - p) / 1000) }
+  else if (u.type === "tank" || u.type === "cstr") { if (u.p.heater) add(m, "heat", u.p.Qmax * (u.s.q || 0) / 100 * h); const s = u.s.spill || 0, p = m.spill0[u.id]; m.spill0[u.id] = s; if (p !== undefined) add(m, "spill", (s - p) / 1000) }
  }
 }
 /** Cost of the metered quantities at the instructor's prices. A resource that was not used costs nothing. */

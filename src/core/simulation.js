@@ -38,6 +38,10 @@ function actuate(fs, cmp, dt) {
    u.s.out = { rs: pumpRunning(u) ? 100 : 0 }
   }
   else if (u.type === "heater" || u.type === "cooler" || u.type === "furnace") { const v = sig(cmp, u, "q"); const off = u.s.trip || failed(u, "hfail") || failed(u, "flame") || (u.type === "heater" && u.p.st !== "steam" && noPower) || (u.type === "cooler" && (u.p.st === "air" ? noPower : noCw)); u.s.q = off ? 0 : clamp(v === undefined ? u.p.q : v, 0, 100) }
+  else if (u.type === "cstr") {   // stirrer: run switch, speed, trip, motor fault, power
+   if (noPower || failed(u, "sfail")) u.s.trip = true; const v = sig(cmp, u, "op"), to = u.p.on && !u.s.trip ? clamp(v === undefined ? u.p.spd : v, 0, 100) : 0;
+   u.s.spd = dyn ? toward(u.s.spd, to, 100 / DYN.ramp, dt) : to; u.s.out = { rs: u.s.spd > 1 ? 100 : 0 }; u.s.jF = 0
+  }
   else if (u.type === "tank") { const v = u.p.heater ? sig(cmp, u, "q") : undefined; u.s.q = u.p.heater ? clamp(v === undefined ? u.p.q : v, 0, 100) : 0 }
  }
 }
@@ -51,8 +55,8 @@ export function step(fs, cmp, dt) {
  solveJunctions(juncs, io);
  segmentFlows(segs);
  balanceFlows(fs, cmp, dt);
- propagate(segs, juncs, io, dt, cmp.model);
- integrateVessels(fs, io, dt, cmp.model);
+ propagate(segs, juncs, io, dt, cmp.model, cmp.sp);
+ integrateVessels(fs, io, dt, cmp.model, cmp.sp);
  guards(fs);
  fs.t += dt
 }

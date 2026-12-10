@@ -12,8 +12,9 @@ export function alarms(fs) {
   if (u.type === "trip" && u.p.role === "ilk") { if (u.p.byp) a.push({ id: u.id, sev: 1, m: `${u.tag} BYPASSED` }); else if (s.tr) a.push({ id: u.id, sev: 1, m: `${u.tag} INTERLOCK` }); continue }
   if (u.type === "trip" && s.tr) a.push({ id: u.id, sev: 2, m: `${u.tag} ${u.p.byp ? "BYPASSED" : "TRIP"}` });
   else if (u.type === "trip" && u.p.byp) a.push({ id: u.id, sev: 1, m: `${u.tag} BYPASSED` });
-  if (u.type === "tank" && s.over) a.push({ id: u.id, sev: 2, m: `${u.tag} OVERFLOW` });
-  if (u.type === "tank" && s.boil) a.push({ id: u.id, sev: 1, m: `${u.tag} BOILING` });
+  if ((u.type === "tank" || u.type === "cstr") && s.over) a.push({ id: u.id, sev: 2, m: `${u.tag} ${u.type === "tank" ? "OVERFLOW" : "FULL"}` });
+  if ((u.type === "tank" || u.type === "cstr") && s.boil) a.push({ id: u.id, sev: 1, m: `${u.tag} BOILING` });
+  if (u.type === "cstr" && u.p.on && s.trip && s.spd < 1) a.push({ id: u.id, sev: 2, m: `${u.tag} STIRRER STOPPED` });
   if (u.type === "drum" && s.rup) a.push({ id: u.id, sev: 3, m: `${u.tag} RUPTURED` });
   if (u.type === "tx" && s.bad && u.p.tg) a.push({ id: u.id, sev: 1, m: `${u.tag} ${s.oor ? "OUT OF RANGE" : "BAD PV"}` });
   if (u.type === "psv" && s.burst) a.push({ id: u.id, sev: 2, m: `${u.tag} BURST` });

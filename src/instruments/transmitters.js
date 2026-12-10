@@ -1,22 +1,25 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Transmitters: what they measure, their alarm logic and 4–20 mA-style % output, auto-ranging and attachment. */
-import { PATM, KINDS, clamp, pHOf, niceCeil } from "../core/constants.js";
+import { PATM, KINDS, clamp, pHOf, niceCeil, concKey } from "../core/constants.js";
 import { TYPES } from "../core/types.js";
 import { vmax } from "../core/model.js";
 import { info, srcOf } from "../core/compile.js";
 import { route, nearestOnPoly, boxOf } from "../flowsheet/geometry.js";
 import { measuredOf } from "../core/faults.js";
 import { signalOf } from "../core/models.js";
+import { parseComp } from "../core/substances.js";
 
 /** TRUE process value at the transmitter's target, in engineering units. The measured value (s.v) is this unless the
     transmitter has dead time, noise or damping (sensed) or an instrument failure is active (core/faults.js). */
 export function measure(cmp, u) {
- const id = u.p.tg; if (!id) return undefined; const v = u.p.v;
+ const id = u.p.tg; if (!id) return undefined; const v = u.p.v, ck = concKey(v);
+ if (ck) { const o = cmp.S[id] || cmp.U[id]; return !o || (cmp.U[id] && !["tank", "cstr"].includes(o.type) && TYPES[o.type].node !== "junc") ? undefined : o.s.cq && o.s.cq[ck] || 0 }
  const s = cmp.S[id]; if (s) { const z = s.s; return v === "F" ? z.F : v === "T" ? z.T : v === "P" ? z.P - PATM : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : undefined }
  const t = cmp.U[id]; if (!t) return undefined; const z = t.s;
  // tank pressure = hydrostatic head at the bottom: 0.0981 bar per metre of water
  if (t.type === "tank") { const L = z.V / vmax(t) * 100; return v === "L" ? L : v === "T" ? z.T : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : v === "P" ? 0.0981 * z.V / (t.p.area * 1000) : undefined }
+ if (t.type === "cstr") return v === "L" ? z.V / vmax(t) * 100 : v === "T" ? z.T : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : v === "P" ? t.p.Pg : undefined;   // in the stirred liquid; P in the gas space
  if (t.type === "drum" || TYPES[t.type].node === "junc") return v === "P" ? z.P - PATM : v === "T" ? z.T : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : undefined;
  return undefined
 }
@@ -47,16 +50,19 @@ export function evalTx(cmp, u, dt) {
  const pct = clamp((v - P.lo) / span * 100, -2.5, 102.5); s.f = s.f === undefined || !isFinite(s.f) ? pct : s.f + (pct - s.f) * Math.min(1, dt / 0.6); s.out = { out: P.sw ? (s.alm ? 100 : 0) : s.f }
 }
 
+/* Strongest source of substance k; for a product, the strongest source of anything. Used for ranges. */
+const concAt = (cmp, k) => { const C = Object.values(cmp.U).filter(x => x.type === "feed" && x.p.comp).map(x => parseComp(x.p.comp)), own = Math.max(0, ...C.map(c => c[k] || 0)); return own || Math.max(0, ...C.flatMap(c => Object.values(c))) };
 /** Default range for a transmitter from the current value (and default H/L for levels). */
 export function autoRange(cmp, u) {
  if (u.s) u.s.f = undefined; const v = measure(cmp, u); const k = u.p.v;
  if (k === "L" && u.p.hh == null && u.p.h == null && u.p.l == null && u.p.ll == null) Object.assign(u.p, { h: 80, l: 20 });
  if (k === "L" || k === "x") { u.p.lo = 0; u.p.hi = 100; return } if (k === "pH") { u.p.lo = 0; u.p.hi = 14; return }
+ if (concKey(k)) { u.p.lo = 0; u.p.hi = niceCeil(Math.max(0.02, (v || 0) * 1.5, concAt(cmp, concKey(k)))); return }
  u.p.lo = 0; const base = k === "T" ? 100 : k === "P" ? 5 : 10; u.p.hi = niceCeil(Math.max(base, (v || 0) * 2))
 }
 /** What a transmitter kind can be attached to. */
 export function targetsFor(fs, kind, v) {
- const out = []; const tanks = t => t.type === "tank", drums = t => t.type === "drum", juncs = t => TYPES[t.type].node === "junc";
+ const out = []; const tanks = t => t.type === "tank" || t.type === "cstr", drums = t => t.type === "drum", juncs = t => TYPES[t.type].node === "junc";
  const addU = f => fs.units.filter(f).forEach(u => out.push({ kind: "unit", u }));
  const addS = () => fs.streams.forEach(s => out.push({ kind: "stream", s }));
  if (kind === "FT") addS();

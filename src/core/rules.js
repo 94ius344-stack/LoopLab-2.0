@@ -22,7 +22,7 @@ import { FAULTS, setFault, repair } from "./faults.js";
 import { valueAt, pointOf } from "./points.js";
 
 export const UTILS = { power: "Electrical power", air: "Instrument air", cw: "Cooling water" };
-const EXTRA = { feed: ["pH", "x", "cp"], cooler: ["Tcw"], heater: [], drum: [] };
+const EXTRA = { feed: ["pH", "x", "cp", "str"], cooler: ["Tcw"], heater: [], drum: [] };
 /** Values of a unit an event may change. */
 export const settable = u => [...(OPERATING[u.type] || []), ...(EXTRA[u.type] || [])];
 export const MAX_RULES = 60;
@@ -74,7 +74,7 @@ export function fireRules(fs, cmp, dt = 0.1) {
  return out
 }
 /* operating values as they read in the event log */
-const WORD = { F: "flow", P: "pressure", T: "temperature", q: "duty", open: "opening", on: "running", spd: "speed", sp: "set point", op: "output", byp: "bypass", R: "ratio", x: "composition", cp: "heat capacity", Tcw: "coolant temperature", kc: "gain", ti: "integral time", td: "derivative time" };
+const WORD = { F: "flow", P: "pressure", T: "temperature", q: "duty", open: "opening", on: "running", spd: "speed", sp: "set point", op: "output", byp: "bypass", R: "ratio", x: "composition", cp: "heat capacity", Tcw: "coolant temperature", str: "strength", kc: "gain", ti: "integral time", td: "derivative time" };
 /** Makes an event happen at the next step, whatever its conditions. */
 export function triggerRule(fs, e) { const S = stateOf(fs); S.ev[e.id] = { n: 1 + (S.ev[e.id]?.n || 0), t: fs.t, h: 0, arm: false }; for (const a of e.do || []) S.q.push({ t: fs.t + (a.d || 0), a, e: e.id, n: e.n }) }
 /** Undoes everything events did: values, faults, utilities, and their history. */

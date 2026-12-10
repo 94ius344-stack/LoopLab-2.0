@@ -8,6 +8,11 @@
 import { VARS, KINDS } from "./constants.js";
 import { TYPES } from "./types.js";
 import { modelOf } from "./models.js";
+import { reactionOf, speciesOf } from "./reactions.js";
+import { parseComp } from "./substances.js";
+
+/** Substances on a sheet, in a fixed order: what its sources contain and what its reactors can make. Empty without chemistry. */
+export function speciesIn(fs) { const s = new Set(); for (const u of fs.units) { if (u.type === "feed" && u.p.comp) for (const k in parseComp(u.p.comp)) s.add(k); const R = reactionOf(u); if (R) speciesOf(R).forEach(k => s.add(k)) } return [...s].sort() }
 
 export function compile(fs) {
  const U = {}, S = {}; fs.units.forEach(u => U[u.id] = u); fs.streams.forEach(s => S[s.id] = s);
@@ -17,11 +22,13 @@ export function compile(fs) {
  for (const u of fs.units) {
   const T = TYPES[u.type]; if (T.inline || T.sig || T.draw) continue;
   for (const p of T.ports) {
-   if (p[3] !== "p" || p[4] !== "out") continue; let s = outS[u.id + ":" + p[0]]; if (!s) continue;
+   if (p[3] !== "p" || p[4] !== "out" || (T.pair && Object.values(T.pair).includes(p[0]))) continue; let s = outS[u.id + ":" + p[0]]; if (!s) continue;
    const g = { a: { u, port: p[0] }, items: [], b: null, F: 0, G: 0, H: 0, hyd: model.hyd, out: { T: 20, c: 0, x: 0, cp: 4.18 } }; let guard = 0;
    while (s && guard++ < 60) {
     g.items.push({ st: s }); const t = U[s.b[0]]; if (!t) break;
-    if (TYPES[t.type].inline) { const ip = s.b[1], pr = TYPES[t.type].pair, op = pr ? pr[ip] : "out"; g.items.push({ el: t, side: ip === "sin" ? "s" : "t" }); s = op && outS[t.id + ":" + op]; if (!s) break }
+    const jk = !TYPES[t.type].inline && TYPES[t.type].pair && TYPES[t.type].pair[s.b[1]];   // through the jacket of a reactor
+    if (jk) { g.items.push({ el: t, side: "j" }); s = outS[t.id + ":" + jk]; if (!s) break }
+    else if (TYPES[t.type].inline) { const ip = s.b[1], pr = TYPES[t.type].pair, op = pr ? pr[ip] : "out"; g.items.push({ el: t, side: ip === "sin" ? "s" : "t" }); s = op && outS[t.id + ":" + op]; if (!s) break }
     else { if (!TYPES[t.type].draw) g.b = { u: t, port: s.b[1] }; break }   // a drawing object is a dead end
    }
    segs.push(g); io[u.id].outs.push(g); if (g.b) io[g.b.u.id].ins.push(g)
@@ -33,7 +40,7 @@ export function compile(fs) {
  for (const g of fs.signals) { if (deg[g.b[0]] !== undefined && adj[g.a[0]]) { adj[g.a[0]].push(g.b[0]); deg[g.b[0]]++ } }
  const q = sigU.filter(u => !deg[u.id]), order = []; while (q.length) { const u = q.shift(); order.push(u); for (const v of adj[u.id]) { if (--deg[v] === 0) q.push(U[v]) } }
  const cyclic = order.length < sigU.length; if (cyclic) sigU.forEach(u => { if (!order.includes(u)) order.push(u) });
- return { U, S, outS, inS, sigIn, sigOut, segs, io, juncs, order, cyclic, model }
+ return { U, S, outS, inS, sigIn, sigOut, segs, io, juncs, order, cyclic, model, sp: speciesIn(fs) }
 }
 
 /** Value arriving at input `port` of unit u (from the source block's last output), or undefined. */
