@@ -2,6 +2,11 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.4 (2026-12-10)
+
+- A new controller takes its type and loop number as soon as a transmitter is connected to its PV: XIC-102 on LT-101 becomes LIC-101. Before, this waited for the OP connection and never happened in assignments. A tag that exists already gets a letter (LIC-401A); a tag you chose stays.
+- For values not in %, the untouched default set point of 50 is replaced by the present value. A set point you typed is no longer overwritten when OP is connected.
+
 ### Test release 2.0.0-beta.3 (2026-12-10)
 
 - All 13 assignments rewritten in plain engineering language: Goal, Given, Your task, In the test, You pass when. Titles say what is to be done. Plants, tests and limits are unchanged.

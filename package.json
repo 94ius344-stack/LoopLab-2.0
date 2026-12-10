@@ -1,6 +1,6 @@
 {
   "name": "looplab",
-  "version": "2.0.0-beta.3",
+  "version": "2.0.0-beta.4",
   "private": true,
   "description": "LoopLab â€” Process Control Training & Simulation. Copyright (c) 2026 Nour Mustafa. All rights reserved.",
   "type": "module",

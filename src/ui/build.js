@@ -32,15 +32,20 @@ export function finals(u,kind){const out=[];const T=TYPES[u.type];if(kind==="ts"
 export const freeIn=(u,n)=>!ui.fs.signals.some(g=>g.b[0]===u.id&&g.b[1]===n);
 export function finalPorts(u,kind,self){if(self&&u.id===self.id)return[];return finals(u,kind).filter(n=>freeIn(u,n))}
 export function targetName(u){const s=ui.fs.streams.find(x=>x.id===u.p.tg);if(s){const a=unitBy(ui.fs,s.a[0]),b=unitBy(ui.fs,s.b[0]);return`${a?a.tag:"?"} → ${b?b.tag:"?"}`}const t=unitBy(ui.fs,u.p.tg);return t?t.tag:"—"}
+/** A new controller takes its letter, loop number and unit from what it measures, as soon as PV is connected: XIC-102 on LT-101 becomes LIC-101.
+    A tag the user has chosen stays. The default set point of 50 is kept for values in %; elsewhere it is meaningless, so the present value is used. */
+export function adopt(p){const c=compile(ui.fs),src=srcOf(c,p,"pv");if(!src)return;const inf=info(c,src);
+ if(/^XIC-/.test(p.tag)&&inf.l!=="X"){const t=`${inf.l}IC-${numOf(src.tag)[1]||loopNo(ui.fs)}`,used=new Set(ui.fs.units.filter(u=>u!==p).map(u=>u.tag));p.tag=[t,..."ABCDEFGH"].map((x,i)=>i?t+x:x).find(x=>!used.has(x))||`${inf.l}IC-${loopNo(ui.fs)}`}
+ if(!drawing()&&src.type==="tx"&&inf.u!=="%"&&p.p.sp===(p.s.sp0??50)&&!srcOf(c,p,"sp")){const f2=flowsNow(),v=measure(compile(f2),unitBy(f2,src.id));if(Number.isFinite(v))p.p.sp=p.s.sp0=+clamp(v,inf.lo,inf.hi).toFixed(inf.d)}}
 export function commission(p,cb){ui.cmp=compile(ui.fs);const pvSrc=srcOf(ui.cmp,p,"pv"),og=ui.fs.signals.find(g=>g.a[0]===p.id&&g.a[1]==="op");if(!pvSrc||!og)return;
  if(scn()){const t=unitBy(ui.fs,og.b[0]);p.p.op=t&&t.type==="valve"?t.p.open:p.p.op;p.p.mode="MAN";p.s.I=p.p.op;p.p.cm=true;toast(`${p.tag} is in MAN. Set its tuning, then switch to AUTO`);return}
  const inf=info(ui.cmp,pvSrc),num=numOf(pvSrc.tag)[1]||String(loopNo(ui.fs));
- if(/^XIC-/.test(p.tag))p.tag=`${inf.l}IC-${num}`;
+ adopt(p);const free=p.p.sp===(p.s.sp0??50);
  const tgt=unitBy(ui.fs,og.b[0]);if(tgt&&tgt.type==="valve"&&/^HV-/.test(tgt.tag))tgt.tag=`${inf.l}V-${num}`;
  if(tgt&&tgt.type==="valve")p.p.op=tgt.p.open;else if(tgt&&finals(tgt).includes("q")&&og.b[1]==="q"){if(!(tgt.p.q>5))tgt.p.q=50;p.p.op=tgt.p.q}else if(tgt&&og.b[1]==="op"&&(tgt.type==="pump"||tgt.type==="comp"))p.p.op=tgt.p.spd??100;
  p.p.cm=true;toast(`${p.tag} · tuning…`);
  setTimeout(async()=>{const f0=ui.fs,f2=structuredClone(ui.fs),c2=compile(f2);f2.units.forEach(x=>initState(x));const p2=unitBy(f2,p.id);p2.p.mode="MAN";run(f2,c2,600);const pv2=unitBy(f2,pvSrc.id);
-  if(!srcOf(ui.cmp,p,"sp")){const mv=pv2.type==="tx"?measure(c2,pv2):undefined;if(mv!==undefined&&isFinite(mv))p.p.sp=+mv.toFixed(inf.d)}
+  if(free&&!srcOf(ui.cmp,p,"sp")){const mv=pv2.type==="tx"?measure(c2,pv2):undefined;if(mv!==undefined&&isFinite(mv))p.p.sp=+mv.toFixed(inf.d)}
   const r=await tuneAsync(ui.fs,p.id);if(ui.fs!==f0)return;if(r.err){toast(`${p.tag}: ${r.err}`,"w");changed(true);return}
   Object.assign(p.p,{action:r.action,kc:+r.kc.toFixed(2),ti:+r.ti.toFixed(1),td:0,mode:srcOf(ui.cmp,p,"sp")?"CAS":"AUTO"});p.s.tune=r;
   toast(`${p.tag} ✓ ${r.action} · Kc ${p.p.kc} · Ti ${p.p.ti}s`);changed(true);if(cb)cb()},40)}
@@ -112,8 +117,8 @@ export function handlePort(uid,pn){const u=unitBy(ui.fs,uid),p=portOf(u,pn);if(!
  if(ui.connecting.u===uid&&ui.connecting.n===pn){ui.connecting=null;ui.dirty=true;pill();return}
  {const why=whyNot(ui.connecting,u,p);if(why){toast(why,"w");return}}
  const c=ui.connecting,A=c.d==="out"?{u:c.u,n:c.n}:{u:uid,n:pn},B=c.d==="out"?{u:uid,n:pn}:{u:c.u,n:c.n};{const w=linkWhy(p.k,[A.u,A.n],[B.u,B.n]);if(w){toast(w,"w");return}}snap();const ua=unitBy(ui.fs,A.u),ub=unitBy(ui.fs,B.u);
- if(p.k==="p")addStream(ui.fs,ua,A.n,ub,B.n);else if(drawing())addSignal(ui.fs,ua,A.n,ub,B.n);
- else{addSignal(ui.fs,ua,A.n,ub,B.n);for(const q of[ua,ub])if(q.type==="pid"&&q.p.cm===false){ui.cmp=compile(ui.fs);if(srcOf(ui.cmp,q,"pv")&&ui.fs.signals.some(g=>g.a[0]===q.id&&g.a[1]==="op"))commission(q)}}
+ if(p.k==="p")addStream(ui.fs,ua,A.n,ub,B.n);else if(drawing()){addSignal(ui.fs,ua,A.n,ub,B.n);if(ub.type==="pid"&&B.n==="pv")adopt(ub)}
+ else{addSignal(ui.fs,ua,A.n,ub,B.n);if(ub.type==="pid"&&B.n==="pv"&&ub.p.cm===false){adopt(ub);if(!ui.fs.signals.some(g=>g.a[0]===ub.id))toast(`${ub.tag} reads ${ua.tag}. Next: connect its OP to what it moves`)}for(const q of[ua,ub])if(q.type==="pid"&&q.p.cm===false){ui.cmp=compile(ui.fs);if(srcOf(ui.cmp,q,"pv")&&ui.fs.signals.some(g=>g.a[0]===q.id&&g.a[1]==="op"))commission(q)}}
  ui.connecting=null;changed();pill()}
 export function del(){if(!editable())return;const us=selectedUnits();const ls=new Set(selectedLinks());if(!ui.sel&&!us.length)return;{const no=[...us,...[...ls].map(id=>({id}))].map(editWhy).find(w=>w);if(no){toast(no,"w");return}}snap();
  for(const u of us){

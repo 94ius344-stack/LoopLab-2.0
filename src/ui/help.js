@@ -11,7 +11,7 @@ import { esc } from "./symbols.js";
 import { ico } from "./icons.js";
 import { C, poke } from "./registry.js";
 
-export const APP_VERSION = "2.0.0-beta.3";
+export const APP_VERSION = "2.0.0-beta.4";
 const GH = "https://github.com/94ius344-stack", LI = "https://www.linkedin.com/in/nour-m-41aa40363/";
 const k = id => { const s = C.keyOf(id); return s ? `<kbd>${esc(s)}</kbd>` : "" };
 const cmd = (id, t) => `<button class="lnk" data-cmd="${id}">${esc(t || C.get(id).label)}</button>`;
