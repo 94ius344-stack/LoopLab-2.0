@@ -2,6 +2,22 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.11 (2026-12-11)
+
+- Dissolved substances. A material stream can carry a composition of 17 substances, entered in mol/L, g/L or mass %. Advanced: composition… in the stream specification searches by name, formula or PubChem number and shows each value with its conditions and source. Unknown substances cannot be added.
+- Own mixtures: save a composition with its pH, heat capacity and temperature, and use it in any project. A stream keeps its own copy.
+- Concentrations follow pipes, tees, mixers and tanks. A tank can start with a stored composition (Properties › More › Start with the present contents).
+- Stirred reactor (Vessels › Reactor): three feed nozzles, jacket, stirrer, gas space. Material and heat balances, reactions as data (ethyl acetate saponification, thiosulfate oxidation, cyclopentenol with two side reactions), feed that is not mixed in yet, jacket heat transfer that follows the level and the stirrer, boiling at the set pressure.
+- Why? in the reactor properties explains the present state from the calculated values, without giving the solution.
+- Reactor faults (stirrer stopped, dirty jacket) and the cooling water utility act on reactors. After a feed stop the contents react on.
+- Example Cooled Reactor. Lessons 15 to 19: concentration and dilution, residence time, reactor temperature, cooling failure and thermal runaway, selectivity. Assignments 21 to 24: concentration feedback, reactor temperature, reactant ratio, reactor trip.
+- Help: new topic Mixtures and reactions. docs/CHEMISTRY_MODEL.md describes the model as built, its numerics, checks and limits.
+- Undo and redo work while an assignment runs. The given plant stays as it is.
+- The More section of Properties stays open while several values are entered.
+- Long lesson titles no longer cause a horizontal scroll bar.
+- A composition that loses an unknown substance when a file is opened is now counted with the other dropped items.
+- Projects without chemistry run exactly as before: all 70 runs of the built-in examples and their experiments are identical.
+
 ### After 2.0.0-beta.10
 
 - Fixed: behind a closed valve a mixer or tee showed about 44 barg, and without inflow about -1 barg. It now shows the pressure the pumps or the supply can deliver, or the outlet pressure when the line drains. High-pressure alarms and trips no longer act on the wrong value. All 70 runs of the built-in examples and their experiments give identical results before and after.

@@ -12,6 +12,8 @@ import { newSheet, initState } from "../core/model.js";
 import { modelOf } from "../core/models.js";
 import { cleanRules } from "../core/rules.js";
 import { parseComp, compStr } from "../core/substances.js";
+/* a composition text lost a part on reading (unknown substance, bad number): counted as dropped */
+const cut = (raw, c) => !!raw && String(raw).split(";").filter(Boolean).length !== (c ? c.split(";").length : 0);
 import { REACTIONS } from "../core/reactions.js";
 import { hasNozzles } from "../flowsheet/geometry.js";
 
@@ -56,8 +58,8 @@ export function sanitize(raw, opts = {}) {
    for (const k of ["adb", "adl", "aof", "prh", "prhh"]) { const v = r.p[k]; if (typeof v === "number" && isFinite(v)) p[k] = limit({ type: r.type, p }, k, k[0] === "p" ? Math.round(v) : v) }
    if (r.p.aos === true) p.aos = true; if (typeof r.p.act === "string" && r.p.act.trim()) p.act = r.p.act.slice(0, 200); if (typeof r.p.sup === "string" && r.p.sup) p.sup = r.p.sup.slice(0, 12)
   }
-  if (r.type === "feed" && r.p) { const c = compStr(parseComp(r.p.comp)); if (c) { p.comp = c; if (typeof r.p.str === "number" && isFinite(r.p.str)) p.str = limit({ type: r.type, p }, "str", r.p.str) } else if (r.p.comp) drop++ }   // dissolved substances (substances.js)
- if (r.type === "tank" && r.p) { const c = compStr(parseComp(r.p.comp0)); if (c) p.comp0 = c; else if (r.p.comp0) drop++ }   // contents at start
+  if (r.type === "feed" && r.p) { const c = compStr(parseComp(r.p.comp)); if (cut(r.p.comp, c)) drop++; if (c) { p.comp = c; if (typeof r.p.str === "number" && isFinite(r.p.str)) p.str = limit({ type: r.type, p }, "str", r.p.str) } }   // dissolved substances (substances.js)
+ if (r.type === "tank" && r.p) { const c = compStr(parseComp(r.p.comp0)); if (cut(r.p.comp0, c)) drop++; if (c) p.comp0 = c }   // contents at start
   if (r.type === "cstr" && p.rx && !Object.hasOwn(REACTIONS, p.rx)) { p.rx = ""; drop++ }
   ids.add(r.id); const nu = { id: r.id, type: r.type, x: Math.round(+r.x), y: Math.round(+r.y), flip: !!r.flip, tag: String(r.tag || r.type).slice(0, 24), p, s: {} }; f.units.push(nu);
   if (r.np && typeof r.np === "object" && hasNozzles(nu)) { const np = {}, [x0, y0, x1, y1] = TYPES[r.type].box; for (const q of TYPES[r.type].ports) { const v = r.np[q[0]]; if (q[3] === "p" && Array.isArray(v) && isFinite(+v[0]) && isFinite(+v[1])) np[q[0]] = [clamp(+v[0], x0, x1), clamp(+v[1], y0, y1)] } if (Object.keys(np).length) nu.np = np }

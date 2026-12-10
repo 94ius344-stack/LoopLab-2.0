@@ -196,9 +196,9 @@ The choice is stored in the project file.
 - Not modelled:
   - density
   - viscosity
-  - concentration changes beyond the pH model
+  - concentrations of substances that LoopLab does not know
   - heat of neutralisation or dilution
-  - reactions
+  - reactions outside the stirred reactor (the reactor is described in CHEMISTRY_MODEL.md)
   - gas release
 - Hazard notes are reference text only.
 
@@ -304,5 +304,5 @@ NaN/∞ guards keep one bad value from spreading. The engine stops with a visibl
 
 **Not supported:**
 - Absolute numbers for a real plant: line sizes, pump selection, relief loads, heat duties, reagent consumption.
-- Anything that depends on reverse flow, transient pressure surges, two-phase flow, reaction kinetics or buffering.
+- Anything that depends on reverse flow, transient pressure surges, two-phase flow or buffering. Reaction kinetics only for the three reactions in the list, within their data ranges, and with the reactor assumptions named in CHEMISTRY_MODEL.md.
 - Safety-integrity (SIL) verification of any kind.

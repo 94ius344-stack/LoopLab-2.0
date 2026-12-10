@@ -4,6 +4,7 @@
    from the live data (palette, unit types, command registry), and About. Works offline. */
 import { TYPES, FAULTS } from "../engine.js";
 import { CHEMICALS, CHEM_GROUPS } from "../core/chemicals.js";
+import { REACTIONS } from "../core/reactions.js";
 import { PROPS, NOT_MODELLED, GAS_NOTE } from "../core/materials.js";
 import { ITEMS, SECTIONS, SHOWN } from "./library.js";
 import { $ } from "./state.js";
@@ -11,7 +12,7 @@ import { esc } from "./symbols.js";
 import { ico } from "./icons.js";
 import { C, poke } from "./registry.js";
 
-export const APP_VERSION = "2.0.0-beta.10";
+export const APP_VERSION = "2.0.0-beta.11";
 const GH = "https://github.com/94ius344-stack", LI = "https://www.linkedin.com/in/nour-m-41aa40363/";
 const k = id => { const s = C.keyOf(id); return s ? `<kbd>${esc(s)}</kbd>` : "" };
 const cmd = (id, t) => `<button class="lnk" data-cmd="${id}">${esc(t || C.get(id).label)}</button>`;
@@ -71,6 +72,7 @@ const TOPICS = [
 <li>Unsaved work is autosaved for recovery (Settings › Files). After a crash the start screen offers to recover it. Autosave is not a replacement for Save.</li>
 <li>LoopLab asks before closing or replacing a project with unsaved changes.</li></ul>`],
  ["chem", "Material streams and pH", "disturb", chemHelp],
+ ["react", "Mixtures and reactions", "tank", reactHelp],
  ["equipment", "Equipment reference", "equip", equipment],
  ["keys", "Keyboard shortcuts", "keys", keysRef],
  ["about", "About", "info", aboutHTML]
@@ -86,6 +88,17 @@ function chemHelp() {
 <li>For acid <i>and</i> caustic, use a <b>split range</b> block. For large flow changes add a flow loop in cascade.</li><li>Mix tanks give the residence time a pH loop needs; small volumes make pH loops hard to tune.</li></ul>
 <h3>Fluids available</h3>${CHEM_GROUPS.map((g, i) => `<h4>${esc(g)}</h4><table class="ktab"><tr><th>Fluid</th><th>Formula</th><th>pH</th><th>cp kJ/kg·K</th><th>Values typical of</th><th>Hazard</th></tr>${Object.values(CHEMICALS).filter(c => c.g === i).map(c => `<tr><td>${esc(c.n)}</td><td>${esc(c.f || "—")}</td><td>${c.noPH ? "—" : c.pH}</td><td>${c.cp}</td><td class="g">${esc(c.sol || "—")}</td><td class="g">${esc(c.haz || "—")}</td></tr>`).join("")}</table>`).join("")}
 <p>Example: <b>Neutralisation with a dosing pump</b> on the start screen (acid waste, caustic dosing pump on pH, level control on the outlet).</p>`
+}
+function reactHelp() {
+ return `<p class="lead">A stream can carry dissolved substances. LoopLab follows their concentrations through pipes, tanks and the stirred reactor. Reactions take place only in the reactor.</p>
+<h3>Composition of a stream</h3><ul><li>Open the specification of a material stream and choose <b>Advanced: composition…</b>.</li><li>Search a substance by name, formula or PubChem number, and enter its concentration in mol/L, g/L or mass %.</li><li><b>Data</b> shows the values LoopLab uses, with conditions and source. Values that are not used are named as such.</li><li>When the pH of the stream does not fit the composition, LoopLab says so and offers the calculated value.</li><li><b>Save mixture</b> keeps the composition, pH, heat capacity and temperature on this computer, under <b>My mixtures</b>. A stream keeps its own copy, so deleting a mixture does not change a project.</li></ul>
+<p>Concentrations are per litre of solution, with 1 kg/L everywhere. Solubility is not checked. Substances that LoopLab does not know cannot be added.</p>
+<h3>Tanks</h3><p>A tank starts as water. In Build mode, Properties › More › <b>Start with the present contents</b> stores what is in the tank now as its start.</p>
+<h3>Stirred reactor</h3><ul><li>Equipment › Vessels › <b>Reactor</b>: three feed nozzles, an outlet, a jacket (jin, jout) and a stirrer. Choose the reaction in Properties.</li><li>Material and heat balances for the stirred bulk and for feed that is not mixed in yet. Rates follow k = k₀·e<sup>−Ea/RT</sup> with the published orders.</li><li>The stirrer mixes the feed in and sets the film part of the jacket heat transfer. With the stirrer stopped, reactants collect apart and react later, when it starts again.</li><li>Jacket heat transfer UA is proportional to the level. A dirty jacket lowers it.</li><li>Measure temperature, level and concentrations with the usual transmitters on the reactor or its outlet.</li><li><b>Why?</b> in Properties explains the present state from the calculated values: what limits the conversion and where the heat goes.</li></ul>
+<h3>Reactions available</h3><table class="ktab"><tr><th>Reaction</th><th>Equation</th><th>Data for</th><th>Limits</th></tr>${Object.values(REACTIONS).map(r => `<tr><td>${esc(r.n)}</td><td>${esc(r.eq)}</td><td>${r.T[0]} to ${r.T[1]} °C, up to ${r.cm} mol/L</td><td>${esc(r.notes.join(" "))}</td></tr>`).join("")}</table>
+<p>Outside these ranges LoopLab still calculates, and Why? says that the reactor is outside the data. Results there are an extrapolation of the equations, not measured behaviour.</p>
+<h3>What is not modelled</h3><p>Heat loss to the surroundings, changes of density and heat capacity by reaction, gas formation (for example oxygen from hydrogen peroxide above 60 °C), solids, foaming and side reactions that are not in the list. The reactor model is checked against its own equations and against independent calculations; it is not validated against plant measurements.</p>
+<p>Example: <b>Cooled Reactor</b> on the start screen. Lessons 15 to 19 and assignments 21 to 24 use it.</p>`
 }
 function equipment() {
  return `<p class="lead">Every item in the Equipment panel. Defaults can be changed in Properties.</p>` + SHOWN.map(i => SECTIONS[i]).map(([h, list]) => `<h3>${esc(h[0] + h.slice(1).toLowerCase())}</h3><table class="ktab"><tr><th>Item</th><th>Type</th><th>Tag prefix</th><th>Faults</th></tr>${list.map(id => { const it = ITEMS[id], T = TYPES[it.t] || {}; const f = Object.values(FAULTS).filter(x => x.on === it.t).map(x => x.l).join(", ");

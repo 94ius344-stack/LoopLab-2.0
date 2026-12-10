@@ -88,3 +88,14 @@ test("concentrations typed in g/L and mass % arrive as mol/L; nonsense is refuse
  const U = await import("../src/storage/mixtures.js"), D = { comp: { nacl: 0 }, cu: "g" }; assert.equal(U.setConc(D, "nacl", "58,44"), ""); near(D.comp.nacl, 1, 0.001); D.cu = "wt"; U.setConc(D, "nacl", "5.844"); near(D.comp.nacl, 1, 0.001);
  for (const t of ["", "abc", "-1", "1e9"]) assert.notEqual(U.setConc(D, "nacl", t), "", t); near(D.comp.nacl, 1, 0.001)
 });
+
+test("a composition that loses an unknown substance on import keeps the rest and is counted", () => {
+ const r = JSON.parse(ser(cooledReactor())), base = sanitize(JSON.parse(JSON.stringify(r))).drop;
+ const fd = r.units.find(u => u.type === "feed" && u.p.comp); fd.p.comp = fd.p.comp + ";gold:9";
+ const t = r.units.find(u => u.type === "tank"); if (t) t.p.comp0 = "nacl:0.2;unobtainium:1";
+ const h = sanitize(r); assert.equal(h.drop, base + (t ? 2 : 1));
+ assert.ok(!h.f.units.find(u => u.id === fd.id).p.comp.includes("gold"));
+ if (t) assert.equal(h.f.units.find(u => u.id === t.id).p.comp0, "nacl:0.2");
+ const d = JSON.parse(ser(dilution())), d0 = sanitize(JSON.parse(JSON.stringify(d))).drop; B(d, "TK-801").p.comp0 = "nacl:0.2;unobtainium:1";
+ const k = sanitize(d); assert.equal(k.drop, d0 + 1); assert.equal(B(k.f, "TK-801").p.comp0, "nacl:0.2");
+});

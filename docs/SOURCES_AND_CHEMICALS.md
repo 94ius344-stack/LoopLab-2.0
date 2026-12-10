@@ -154,7 +154,7 @@ A generic tracer (0–1), mixed by flow and read by a Comp. analyser. It has no 
 
 ## 5. Honest limits: what a student should NOT conclude
 
-1. **Not modelled:** density, viscosity, reactions, heat of neutralisation, heat of dilution, gas release, buffering, solubility and freezing or boiling points of solutions. The CaCl₂ brine at −10 °C and the oil at 40 °C differ only in T and cp.
+1. **Not modelled:** density, viscosity, reactions outside the stirred reactor (see CHEMISTRY_MODEL.md), heat of neutralisation, heat of dilution, gas release, buffering, solubility and freezing or boiling points of solutions. The CaCl₂ brine at −10 °C and the oil at 40 °C differ only in T and cp.
 2. **The pH numbers are representative, not measured.** The "10 %" in a name does not set a concentration in the model.
    - In the **smooth** model, equal flows of HCl (pH 1) and NaOH (pH 13) mix to exactly pH 7. Real 10 % HCl (≈ 2.7 M) and 10 % NaOH (≈ 2.5 M) would not be exactly stoichiometric.
    - In the **strong** model, pH 1 means 0.1 M acid, much more dilute than real 10 % HCl. Reagent ratios found in LoopLab do not transfer to a real plant.

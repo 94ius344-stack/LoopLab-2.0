@@ -69,7 +69,11 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - Comparing several runs side by side. One reference run can be kept and shown behind the trends.
 
 ## Material streams
-- A source carries temperature, pH, heat capacity and one generic composition tracer. Concentration, density (1 kg/L for every fluid), viscosity, phase change, dilution, buffering and reactions are not modelled.
+- A source carries temperature, pH, heat capacity, one generic composition tracer and, optionally, concentrations of the 17 substances LoopLab knows. Density (1 kg/L for every fluid), viscosity, phase change, heat of dilution, solubility and buffering are not modelled.
+- Reactions take place only in the stirred reactor, and only the three reactions in the list. See docs/CHEMISTRY_MODEL.md.
+- The thiosulfate data cover 20 to 60 °C. Runaway temperatures above 60 °C are an extrapolation; the oxygen that hydrogen peroxide forms there is not modelled.
+- The reactor model is checked against its own equations and against independent calculations (closed balances, analytic steady state, a published adiabatic end temperature). It is not validated against plant measurements.
+- Reactor mixing time, the unmixed share of the feed and the film share of the jacket resistance are assumptions, not measured values.
 - Weak and strong acids and bases behave alike: only the pH value counts. pH values are representative for the simplified model, not measured values of the product.
 - Gases use the same stream model. Their heat balances take 1 kg per litre, so heater and cooler duties are not realistic. LoopLab warns when a gas goes to a tank or pump.
 - Steam is not offered as a fluid because latent heat is not modelled. Steam feeds in older projects still work as a hot liquid; use the steam heater for steam heating.
