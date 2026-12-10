@@ -1,39 +1,72 @@
-# Copyright (c) 2026 Nour Mustafa. All rights reserved.
-# Builds the desktop folder:  dist\LoopLab\LoopLab.exe  +  dist\LoopLab\app\ (the web app)
+﻿# Copyright (c) 2026 Nour Mustafa. All rights reserved.
+# Builds dist\LoopLab\ (LoopLab.exe with the whole app inside, README.txt, FONT-LICENCE.txt) and dist\LoopLab-<version>.zip.
 # Uses only what ships with Windows: PowerShell and the .NET Framework 4 C# compiler.
 $ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $here = $PSScriptRoot; $proj = Split-Path $here -Parent
-$out = Join-Path $proj "dist\LoopLab"; $app = Join-Path $out "app"
-$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-if (-not (Test-Path $csc)) { $csc = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe" }
-if (-not (Test-Path $csc)) { throw "C# compiler (.NET Framework 4) not found" }
+$dist = Join-Path $proj "dist"; $out = Join-Path $dist "LoopLab"
+$fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; if (-not (Test-Path "$fw\csc.exe")) { $fw = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319" }
+if (-not (Test-Path "$fw\csc.exe")) { throw "C# compiler (.NET Framework 4) not found" }
+$utf8 = New-Object Text.UTF8Encoding $false
+$cs = [IO.File]::ReadAllText((Join-Path $here "LoopLab.cs"), $utf8)
+$notice = [regex]::Match($cs, 'AssemblyCopyright\("([^"]+)"\)').Groups[1].Value
+$version = [regex]::Match([IO.File]::ReadAllText((Join-Path $proj "src\ui\help.js"), $utf8), 'APP_VERSION = "([^"]+)"').Groups[1].Value
+if (-not $notice -or -not $version) { throw "copyright notice or version not found" }
 
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-New-Item -ItemType Directory -Force $app | Out-Null
+New-Item -ItemType Directory -Force $out | Out-Null
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("looplab-build-" + [guid]::NewGuid().ToString("N")); New-Item -ItemType Directory $tmp | Out-Null
+try {
+  # the web app: only what the page loads, as one archive
+  $mem = New-Object IO.MemoryStream; $zip = New-Object IO.Compression.ZipArchive($mem, [IO.Compression.ZipArchiveMode]::Create, $true)
+  $files = @(Get-Item (Join-Path $proj "index.html")) + @("css", "src", "assets" | ForEach-Object { Get-ChildItem (Join-Path $proj $_) -Recurse -File })
+  foreach ($f in $files) {
+    $e = $zip.CreateEntry($f.FullName.Substring($proj.Length + 1).Replace("\", "/"), [IO.Compression.CompressionLevel]::Optimal)
+    $s = $e.Open(); $b = [IO.File]::ReadAllBytes($f.FullName); $s.Write($b, 0, $b.Length); $s.Dispose()
+  }
+  $zip.Dispose(); $plain = $mem.ToArray()
 
-# the web app: only what the page loads
-Copy-Item (Join-Path $proj "index.html") $app
-foreach ($d in "css", "src", "assets") { Copy-Item (Join-Path $proj $d) (Join-Path $app $d) -Recurse }
+  # encrypted with a key made from the copyright notice (see LoopLab.cs)
+  $sha = [Security.Cryptography.SHA256]::Create(); $aes = [Security.Cryptography.Aes]::Create(); $aes.Key = $sha.ComputeHash($utf8.GetBytes($notice)); $aes.GenerateIV()
+  $data = [byte[]]($aes.IV + $aes.CreateEncryptor().TransformFinalBlock($plain, 0, $plain.Length))
+  [IO.File]::WriteAllBytes("$tmp\app.bin", $data)
+  $hash = [BitConverter]::ToString($sha.ComputeHash($data)).Replace("-", "")
+  [IO.File]::WriteAllText("$tmp\Payload.cs", "[assembly: System.Reflection.AssemblyInformationalVersion(`"$version`")]`nstatic partial class LoopLab { const string PayloadHash = `"$hash`"; }", $utf8)
 
-if (-not (Test-Path (Join-Path $here "LoopLab.ico"))) { & (Join-Path $here "make-icon.ps1") | Out-Null }
-& $csc /nologo /target:winexe /optimize+ /platform:anycpu "/win32icon:$(Join-Path $here 'LoopLab.ico')" "/out:$(Join-Path $out 'LoopLab.exe')" /r:System.Windows.Forms.dll (Join-Path $here "LoopLab.cs")
-if ($LASTEXITCODE -ne 0) { throw "compile failed" }
+  if (-not (Test-Path (Join-Path $here "LoopLab.ico"))) { & (Join-Path $here "make-icon.ps1") | Out-Null }
+  & "$fw\csc.exe" /nologo /target:winexe /optimize+ /platform:anycpu /codepage:65001 "/win32icon:$(Join-Path $here 'LoopLab.ico')" "/out:$(Join-Path $out 'LoopLab.exe')" "/resource:$tmp\app.bin,app" /r:System.Windows.Forms.dll /r:System.IO.Compression.dll (Join-Path $here "LoopLab.cs") "$tmp\Payload.cs"
+  if ($LASTEXITCODE -ne 0) { throw "compile failed" }
+} finally { Remove-Item $tmp -Recurse -Force }
 
+Copy-Item (Join-Path $proj "assets\fonts\OFL.txt") (Join-Path $out "FONT-LICENCE.txt")
 @"
-LoopLab — Process Control Training & Simulation
-© 2026 Nour Mustafa. All rights reserved.
+LoopLab $version — Process Control Training & Simulation
+$notice
 
-Start:  double-click LoopLab.exe
-        Keep LoopLab.exe and the app folder together. You can move the whole folder anywhere.
+TEST VERSION
+        This copy is for testing. LoopLab is proprietary software. Please do not change it, remove the
+        copyright notice, or pass it on without permission from Nour Mustafa.
 
-Needs:  Windows 10 or 11 with Microsoft Edge (built into Windows 11).
+Start:  1. Extract the zip file first.
+        2. Double-click LoopLab.exe.
+        Windows may say "Windows protected your PC", because the program has no paid code-signing
+        certificate. If you received it directly from Nour Mustafa: More info > Run anyway.
+
+Needs:  Windows 10 or 11 with Microsoft Edge (built into Windows 11). No installation, no internet.
         LoopLab opens in its own Edge app window. It runs a small local server that only this
         computer can reach (127.0.0.1, ports 47815–47819) and stops when you close the window.
+
+Help:   Press F1 in LoopLab.
 
 Your saved sheets, exams, results, progress and settings are kept in:
         %LOCALAPPDATA%\LoopLab\EdgeProfile
 Delete that folder to reset LoopLab completely.
+
+LoopLab is a teaching simulator, not a design tool. Do not use its results for real plants.
+The IBM Plex fonts inside LoopLab belong to IBM Corp. and have their own licence: FONT-LICENCE.txt.
 "@ | Set-Content (Join-Path $out "README.txt") -Encoding utf8
 
-$n = (Get-ChildItem $out -Recurse -File | Measure-Object -Sum Length)
-"built $out : $($n.Count) files, $([Math]::Round($n.Sum / 1KB)) KB"
+$z = Join-Path $dist "LoopLab-$version.zip"; if (Test-Path $z) { Remove-Item $z -Force }
+[IO.Compression.ZipFile]::CreateFromDirectory($out, $z, [IO.Compression.CompressionLevel]::Optimal, $true)
+"built $out ($($files.Count) app files inside LoopLab.exe)"
+"built $z : $([Math]::Round((Get-Item $z).Length / 1KB)) KB, SHA-256 $((Get-FileHash $z).Hash)"

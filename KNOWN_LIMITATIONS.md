@@ -23,6 +23,8 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - Tested in a Chromium-based browser only. The desktop .exe will embed Chromium, so other browsers are not a target.
 - ES modules and the worker need the page to be served over http; opening `index.html` straight from disk won't work. The desktop launcher (LoopLab.exe) provides the local server.
 - Desktop app: needs Microsoft Edge (built into Windows 11). LoopLab opens in an Edge app window, not a fully separate app. If Edge keeps running in the background after the window closes, the launcher keeps running with it (no visible effect).
+- The desktop program holds the app in an encrypted archive tied to the copyright notice, and refuses to start when either was changed. This stops casual editing only. The page is readable in the browser while LoopLab runs, and a determined programmer can take the program apart.
+- The program has no code-signing certificate, so Windows SmartScreen may warn on first start.
 - Only the Latin and Latin Extended font subsets are bundled; other scripts (Greek, Cyrillic) fall back to Segoe UI.
 - Tested in the in-app desktop browser and at phone-size emulation, not on a real phone.
 

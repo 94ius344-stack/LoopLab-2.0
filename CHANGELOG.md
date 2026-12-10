@@ -2,6 +2,11 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.1 (2026-12-10)
+
+- One LoopLab.exe with the whole app inside; the separate app folder is gone. The program refuses to start when its copyright notice or contents were changed.
+- packaging\build.ps1 also makes the zip file for testers.
+
 ### Engineering environment (2026-12-10)
 
 **Simulation**

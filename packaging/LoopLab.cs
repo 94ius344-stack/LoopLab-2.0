@@ -1,16 +1,23 @@
-// Copyright (c) 2026 Nour Mustafa. All rights reserved.
+﻿// Copyright (c) 2026 Nour Mustafa. All rights reserved.
 // LoopLab — Process Control Training & Simulation.
 //
-// Desktop launcher. Serves the app folder next to this .exe on a local-only port (127.0.0.1) and opens it
+// Desktop launcher. The web app is inside this .exe as one encrypted archive, so there are no loose files to edit. It is
+// unpacked in memory only, served on a local-only port (127.0.0.1) and opened
 // in a Microsoft Edge app window (no address bar or tabs) with its own profile, so saved sheets, exams and
 // settings persist between runs. The server stops when the LoopLab window is closed.
+// The archive's key is derived from the copyright notice below, and its checksum is compiled in. Changing the notice or the
+// archive therefore stops the program from starting. This deters casual editing; it is not cryptographic protection, because
+// everything needed to open the archive is necessarily in this file.
 // Built with the C# compiler that ships with Windows (.NET Framework 4); see build.ps1.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -19,14 +26,15 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyTitle("LoopLab")]
 [assembly: System.Reflection.AssemblyProduct("LoopLab — Process Control Training & Simulation")]
 [assembly: System.Reflection.AssemblyCopyright("© 2026 Nour Mustafa. All rights reserved.")]
+[assembly: System.Reflection.AssemblyCompany("Nour Mustafa")]
 [assembly: System.Reflection.AssemblyVersion("2.0.0.0")]
 
-static class LoopLab
+static partial class LoopLab                                    // the other part, PayloadHash, is written by build.ps1
 {
     // Fixed ports keep the page origin the same between runs (browser storage is per origin).
     static readonly int[] Ports = { 47815, 47816, 47817, 47818, 47819 };
     const string Hello = "/__looplab";
-    static string root;
+    static readonly Dictionary<string, byte[]> files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
 
     static readonly Dictionary<string, string> Mime = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
         { ".html", "text/html; charset=utf-8" }, { ".js", "text/javascript; charset=utf-8" }, { ".mjs", "text/javascript; charset=utf-8" },
@@ -38,9 +46,7 @@ static class LoopLab
     [STAThread]
     static int Main()
     {
-        string exeDir = AppDomain.CurrentDomain.BaseDirectory;
-        root = Path.GetFullPath(Path.Combine(exeDir, "app"));
-        if (!File.Exists(Path.Combine(root, "index.html"))) { Fail("The \"app\" folder is missing next to LoopLab.exe.\n\nKeep LoopLab.exe and the app folder together."); return 1; }
+        if (!Unpack()) { Fail("This copy of LoopLab is damaged or was changed, so it cannot start.\n\nGet an original copy from the person who gave it to you."); return 1; }
         string edge = FindEdge();
         if (edge == null) { Fail("Microsoft Edge was not found. LoopLab opens in an Edge app window.\n\nInstall Microsoft Edge and try again."); return 1; }
 
@@ -59,6 +65,30 @@ static class LoopLab
         while (ProfileInUse()) Thread.Sleep(2000);
         listener.Stop();
         return 0;
+    }
+
+    // Reads the app into memory. False when the notice, the file properties or the archive are not the original ones.
+    static bool Unpack()
+    {
+        try {
+            Assembly me = Assembly.GetExecutingAssembly();
+            string notice = ((AssemblyCopyrightAttribute)Attribute.GetCustomAttribute(me, typeof(AssemblyCopyrightAttribute))).Copyright;
+            if (FileVersionInfo.GetVersionInfo(me.Location).LegalCopyright != notice) return false;
+            byte[] data;
+            using (Stream s = me.GetManifestResourceStream("app")) using (var m = new MemoryStream()) { s.CopyTo(m); data = m.ToArray(); }
+            using (SHA256 sha = SHA256.Create()) {
+                if (BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "") != PayloadHash) return false;
+                using (Aes aes = Aes.Create()) {
+                    aes.Key = sha.ComputeHash(Encoding.UTF8.GetBytes(notice));
+                    byte[] iv = new byte[16]; Array.Copy(data, iv, 16); aes.IV = iv;
+                    using (ICryptoTransform d = aes.CreateDecryptor()) data = d.TransformFinalBlock(data, 16, data.Length - 16);
+                }
+            }
+            using (var zip = new ZipArchive(new MemoryStream(data), ZipArchiveMode.Read))
+                foreach (ZipArchiveEntry e in zip.Entries)
+                    using (Stream s = e.Open()) using (var m = new MemoryStream()) { s.CopyTo(m); files["/" + e.FullName] = m.ToArray(); }
+            return files.ContainsKey("/index.html");
+        } catch (Exception) { return false; }
     }
 
     static string Profile() { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LoopLab", "EdgeProfile"); }
@@ -129,12 +159,10 @@ static class LoopLab
                 string path = Uri.UnescapeDataString(parts[1].Split('?', '#')[0]);
                 if (path == Hello) { Send(ns, 200, "text/plain", Encoding.UTF8.GetBytes("LoopLab"), head); return; }
                 if (path.EndsWith("/")) path += "index.html";
-                string full = Path.GetFullPath(Path.Combine(root, path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)));
-                if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(full)) {
-                    Send(ns, 404, "text/plain", Encoding.UTF8.GetBytes("Not found"), head); return;
-                }
-                string type; if (!Mime.TryGetValue(Path.GetExtension(full), out type)) type = "application/octet-stream";
-                Send(ns, 200, type, File.ReadAllBytes(full), head);
+                byte[] body;
+                if (!files.TryGetValue(path, out body)) { Send(ns, 404, "text/plain", Encoding.UTF8.GetBytes("Not found"), head); return; }
+                string type; if (!Mime.TryGetValue(Path.GetExtension(path), out type)) type = "application/octet-stream";
+                Send(ns, 200, type, body, head);
             } catch (Exception) { /* client went away */ }
         }
     }
