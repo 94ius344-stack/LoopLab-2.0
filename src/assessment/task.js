@@ -97,14 +97,15 @@ export function liveResult(task) {
  const run = task.run, d = task.def, f = run.faults[0], fixed = !!f && f.repaired !== null, u = unneeded(run), nS = Object.keys(run.safety).length;
  // a recovered plant is marked on the time it took; one that was abandoned, on the whole time allowed
  const save = run.limit; if (task.done) run.limit = 0; const D = task.done ? 1 : Math.min(1, run.n * 0.1 / save);
- const op = run.objectives.reduce((a, _, i) => a + share(run, i), 0) / run.objectives.length; run.limit = save;
+ const op = run.objectives.reduce((a, _, i) => a + share(run, i), 0) / run.objectives.length;
  const lines = [
   { l: "Fault repaired", cat: "Faults", w: 40, f: fixed ? jobFactor(u) : 0, why: (fixed ? `${f.tag} repaired at ${mmss(f.repaired)}` : "not repaired") + (u ? `; ${u} unnecessary job${u > 1 ? "s" : ""}` : "") },
   { l: "Plant inside its limits", cat: "Operation", w: 20, f: op, why: `${Math.round(op * 100)} % of the time, without the first ${run.grace} s after each upset` },
   { l: "Normal operation restored", cat: "Stability", w: 20, f: task.done ? 1 : 0, why: task.done ? `at ${mmss(task.doneAt - task.t0)}` : "not reached" },
   { l: "Safety", cat: "Safety", w: 20, f: Math.max(0, 1 - 0.5 * nS) * D, why: nS ? `${nS} safety event${nS > 1 ? "s" : ""} (−50 % each)` : "no safety events" }
  ].map(x => ({ ...x, v: x.w * x.f, max: x.w }));
- const score = total(lines); return { lines, score, fault: { tag: d.fault.tag, l: FAULTS[d.fault.k].l, at: d.fault.at }, report: reportOf(run, { lines, score }, { status: task.done ? "recovered" : "gave up" }) }
+ const score = total(lines), report = reportOf(run, { lines, score }, { status: task.done ? "recovered" : "gave up" }); run.limit = report.limit = save;
+ return { lines, score, fault: { tag: d.fault.tag, l: FAULTS[d.fault.k].l, at: d.fault.at }, report }
 }
 export const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 export { alarms };

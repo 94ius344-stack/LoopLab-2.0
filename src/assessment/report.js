@@ -15,11 +15,12 @@ const NAMES = { sp: "set point", R: "ratio", mode: "", op: "output", open: "open
 const val = v => typeof v === "number" ? String(+v.toPrecision(4)) : v === true ? "on" : v === false ? "off" : v === null ? "none" : String(v);
 export const EFFECT = { good: "Followed by improvement", bad: "Followed by worse operation", temp: "Worse at first, then recovered", danger: "Followed by a safety event", none: "No clear effect", mixed: "Plant upset at the same time" };
 
-/** Student interventions: operating changes within 10 s of each other are one intervention. */
+/** Student interventions (setting up an added instrument is not one): operating changes within 10 s of each other are one intervention. */
 export function interventions(run) {
  const L = []; let c = null;
+ const own = new Set(run.log.filter(e => e.add && e.add.type === "tx").map(e => e.add.tag));
  for (const e of run.log) {
-  if (e.tag === undefined || e.w === "s") continue; const t = e.n * DT;
+  if (e.tag === undefined || e.w === "s" || own.has(e.tag)) continue; const t = e.n * DT;
   if (!c || t - c.t1 > 10) { c = { t, t1: t, set: new Map() }; L.push(c) } c.t1 = t; c.set.set(`${e.tag}|${e.f}`, e.v)
  }
  return L.map(x => ({ t: x.t, t1: x.t1, l: [...x.set].map(([k, v]) => { const [tag, f] = k.split("|"); return f === "mode" ? `${tag} to ${v}` : `${tag} ${NAMES[f] ?? f} ${val(v)}` }).join(", "), effect: effectOf(run, x.t, x.t1) }))
@@ -50,13 +51,13 @@ export function reportOf(run, s, meta = {}) {
   ...run.alarmLog.map(a => ({ t: a.t0, k: "alarm", l: `Alarm: ${a.m}`, t1: a.t1 })),
   ...eps.filter(e => e.t1 !== null).map(e => ({ t: e.t1, k: "ok", l: `${e.tag} back inside its limits` }))
  ].sort((a, b) => a.t - b.t);
- const ser = run.ser.length > 480 ? run.ser.filter((_, i) => i % Math.ceil(run.ser.length / 480) === 0 || i === run.ser.length - 1) : run.ser;
+ const ser = run.ser.length > 480 ? run.ser.filter((_, i) => i % Math.ceil(run.ser.length / 480) === 0 || i === run.ser.length - 1) : run.ser.slice();
  const left = run.loops.filter(tag => { const L = ser[ser.length - 1]; return L && L.c[tag] && L.c[tag][3] === "MAN" });
  const R = {
   v: 1, student: meta.student || null, t, limit: run.limit, status: meta.status || (run.done ? "completed" : "stopped"), session: meta.session || null,
   score: s.score, lines: s.lines.map(({ l, cat, w, f, v, why }) => ({ l, cat, w, f, v, why })), cats,
-  quality: quality(run), steady: bands.length && run.n ? run.steady / run.n : null, calm: run.calm, bands, faults, jobs: run.jobs.map(j => ({ ...j, l: ACTIONS[j.a].l })), reports: run.reports, eps, safety,
-  alarms: run.alarmLog, stats: st, acts, line, ser, left,
+  quality: quality(run), steady: bands.length && run.n ? run.steady / run.n : null, calm: run.calm, bands, faults, jobs: run.jobs.map(j => ({ ...j, l: ACTIONS[j.a].l })), reports: run.reports.slice(), eps, safety,
+  alarms: run.alarmLog.map(a => ({ ...a })), stats: st, acts, line, ser, left,
   use: resources({ units: run.prot.units.map(u => u.ref) }).map(r => ({ ...r, qty: run.meter.q[r.k] || 0 })), econ
  };
  R.good = strengths(R, run); R.weak = weaknesses(R, run); return R

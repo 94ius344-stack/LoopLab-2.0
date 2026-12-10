@@ -19,6 +19,7 @@ export const sandbox = () => !!ui.fs && ui.mode === "sim" && !ui.task && !ui.exa
 
 /* ---------- disturbances ---------- */
 export function disturbM(preTag) {
+ if (!sandbox()) return;
  const U = ui.fs.units.filter(u => OPERATING[u.type]).sort((a, b) => a.tag.localeCompare(b.tag)); if (!U.length) { toast("Nothing on this sheet can be changed while running", "w"); return }
  const u0 = U.find(u => u.tag === preTag) || U[0];
  modal(`<h3>Apply a disturbance</h3><p class="msg">A step change to an operating value, applied now and logged in Events.</p>
@@ -33,7 +34,7 @@ function fillV() { const u = unitBy(ui.fs, $("dsU").value), k = $("dsK").value, 
  $("dsNow").textContent = `Now: ${BOOL.includes(k) ? (v ? "on" : "off") : v ?? "—"}` }
 $("mbx").addEventListener("change", e => { if (e.target.id === "dsU") fillK(); else if (e.target.id === "dsK") fillV() });
 $("mbx").addEventListener("click", e => {
- if (!e.target.closest("[data-dsgo]")) return; const u = unitBy(ui.fs, $("dsU").value), k = $("dsK").value, raw = $("dsX").value; if (!u || !k) return;
+ if (!e.target.closest("[data-dsgo]") || !sandbox()) return; const u = unitBy(ui.fs, $("dsU").value), k = $("dsK").value, raw = $("dsX").value; if (!u || !k) return;
  let v = BOOL.includes(k) ? raw === "true" : k === "mode" ? raw : parseFloat(raw);
  if (NUMBER(k)) { if (!isFinite(v)) { toast("Enter a number", "w"); return } v = limit(u, k, v) }
  if (k === "mode" && v === "CAS" && !ui.fs.signals.some(g => g.b[0] === u.id && g.b[1] === "sp")) { toast(`${u.tag} has no cascade set point input`, "w"); return }
@@ -48,8 +49,8 @@ export function inject(u, k) {
  if (!sandbox() || !u || !FAULTS[k] || FAULTS[k].on !== u.type) return false;
  setFault(u, k, ui.fs.t); mark(`Fault injected: ${u.tag} ${FAULTS[k].l.toLowerCase()}`); ui.mod = true; ui.dirty = true; poke(); toast(`${u.tag}: ${FAULTS[k].l}`); return true
 }
-export function fix(u) { if (!u || !u.fault) return false; const l = FAULTS[u.fault.k].l; repair(u); mark(`Repaired: ${u.tag} (${l.toLowerCase()})`); ui.dirty = true; poke(); toast(`${u.tag} repaired`); return true }
-export function fixAll() { const L = ui.fs ? ui.fs.units.filter(u => u.fault) : []; L.forEach(u => repair(u)); if (L.length) { mark(`Repaired all faults (${L.length})`); ui.dirty = true; poke(); toast(`${L.length} fault${L.length > 1 ? "s" : ""} repaired`) } return L.length }
+export function fix(u) { if (!sandbox() || !u || !u.fault) return false; const l = FAULTS[u.fault.k].l; repair(u); mark(`Repaired: ${u.tag} (${l.toLowerCase()})`); ui.dirty = true; poke(); toast(`${u.tag} repaired`); return true }
+export function fixAll() { if (!sandbox()) return 0; const L = ui.fs ? ui.fs.units.filter(u => u.fault) : []; L.forEach(u => repair(u)); if (L.length) { mark(`Repaired all faults (${L.length})`); ui.dirty = true; poke(); toast(`${L.length} fault${L.length > 1 ? "s" : ""} repaired`) } return L.length }
 export function faultM() {
  const U = ui.fs.units.filter(faultable).sort((a, b) => a.tag.localeCompare(b.tag)); if (!U.length) { toast("No equipment on this sheet can fail (add a transmitter, valve, pump, strainer, cooler or exchanger)", "w"); return }
  const sel = ui.sel && ui.sel.u && U.find(u => u.id === ui.sel.u) || U[0];

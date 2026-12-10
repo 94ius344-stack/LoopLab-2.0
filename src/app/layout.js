@@ -5,7 +5,7 @@
    "Reset workspace layout" restores the default of the current one. */
 
 export const PANELS = {
- palette:    { title: "Equipment", modes: ["build"], why: "Equipment can be added in Build mode only" },
+ palette:    { title: "Equipment", modes: ["build"], why: "Equipment can be added in Build mode, or in a scenario that allows it" },
  explorer:   { title: "Project" },
  tags:       { title: "Tags" },
  task:       { title: "Task", needs: "task", why: "Open a lesson, scenario or exam to use this panel" },
@@ -26,7 +26,7 @@ export const PRESETS = {
  build:      { title: "Build",      ...L(["palette", "explorer"], ["properties"], ["issues"], [], { left: 240, right: 300, bottom: 150, side: 360 }, { left: "palette", bottom: "issues" }) },
  simulation: { title: "Simulation", ...L(["tags", "task", "explorer"], ["properties"], ["trends"], ["alarms", "events", "siminfo"], { left: 240, right: 300, bottom: 230, side: 360 }, { left: "tags", bottom: "trends", side: "alarms" }) },
  analysis:   { title: "Analysis",   ...L(["tags", "explorer"], ["properties"], ["trends"], ["metrics", "history", "events"], { left: 220, right: 280, bottom: 330, side: 440 }, { left: "tags", bottom: "trends", side: "metrics" }) },
- learning:   { title: "Learning",   ...L(["task", "tags"], ["properties"], ["trends"], ["alarms", "events"], { left: 280, right: 300, bottom: 220, side: 340 }, { left: "task", bottom: "trends", side: "alarms" }) }
+ learning:   { title: "Learning",   ...L(["task", "tags", "palette"], ["properties"], ["trends"], ["alarms", "events"], { left: 280, right: 300, bottom: 220, side: 340 }, { left: "task", bottom: "trends", side: "alarms" }) }
 };
 const clone = o => JSON.parse(JSON.stringify(o));
 const clampSize = (d, v) => Math.round(Math.min(LIMITS[d][1], Math.max(LIMITS[d][0], +v || LIMITS[d][0])));

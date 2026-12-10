@@ -68,7 +68,7 @@ export function econScore(econ, run) {
  const R0 = econ.ref && econ.ref.cost > 0 && econ.ref.on > 0 ? econ.ref : null, B = econ.base, r = R0 || B;
  const full = econ.full ?? (R0 ? 1 : 0.8), zero = econ.zero ?? 2, out = { kind: R0 ? "reference" : "baseline", full, zero, quality: run.quality, gate: econ.gate };
  if (!r || !(r.cost > 0) || !(r.on > 0)) return { ...out, f: 0, why: "There is no reference cost to compare with" };
- out.cr = r.cost / r.on; out.c = run.on > 0 ? run.cost / run.on : null;
+ out.cr = r.cost / r.on; out.on = r.on; out.c = run.on > 0 ? run.cost / run.on : null;
  // production is compared with 90 % of what the baseline plant made in the same time (t = the whole run, finished or not)
  out.prodF = B && B.prod > 0 && B.t > 0 ? clamp01(run.prod / (0.9 * B.prod * run.t / B.t || Infinity)) : 1;
  if (out.c === null) return { ...out, f: 0, price: 0, why: "No product was delivered on specification" };

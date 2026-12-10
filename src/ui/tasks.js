@@ -1,20 +1,21 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
-/* Learn and Troubleshoot in the app: home cards, the task panel (left column in Run), diagnosis form,
-   debrief, and saved progress. The task logic itself is in assessment/task.js. */
-import { FAULTS, faultsFor, unitBy } from "../engine.js";
+/* Learn and Troubleshoot in the app: lists, the task panel, debrief / report and saved progress.
+   Troubleshooting happens in the plant itself: the student operates it, sends the field crew from Properties and has the
+   fault repaired. The task logic is in assessment/task.js, the rules in scenarios/run.js. */
 import { esc } from "./symbols.js";
 import { ui, $ } from "./state.js";
 import { changed } from "./edit.js";
 import { recents } from "./files.js";
 import { poke } from "./registry.js";
 import { mark } from "./inspector.js";
-import { openSheet, modal, toast, goHome } from "./sheets.js";
+import { openSheet, modal, confirmM, goHome } from "./sheets.js";
 import { toggleRun } from "./toolbar.js";
 import { LESSONS } from "../scenarios/lessons.js";
 import { FAULT_TASKS, DIFF } from "../scenarios/troubleshoot.js";
-import { baseSheet } from "../scenarios/bases.js";
-import { startTask, tickTask, diagnose, result, ACTIONS, REPAIR_DELAY, mmss } from "../assessment/task.js";
+import { startTask, tickTask, tickLive, result, mmss } from "../assessment/task.js";
+import { openReport } from "./report-ui.js";
+import { crewLine } from "./access.js";
 
 export const TASKS = [...LESSONS, ...FAULT_TASKS];
 export const taskById = id => TASKS.find(t => t.id === id);
@@ -43,32 +44,31 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-task
 /* ---------- open / run ---------- */
 export function openTask(id) {
  const def = taskById(id); if (!def) return goHome();
- const { fs, task } = startTask(def); fs.name = def.title; fs.ev = [];
+ const { fs, task } = startTask(def, { live: true }); fs.name = def.title; fs.ev = [];
  openSheet(fs, "sim", task); ui.file = { kind: "task", ref: id, name: def.title }; recents.touch({ kind: "task", ref: id, name: def.title }); renderTaskPanel(true); poke();
  if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id)
 }
 /** Called after each simulation step. */
-export function taskStep() { if (ui.task) tickTask(ui.fs, ui.task, 0.1, l => mark(l)) }
+export function taskStep() { const t = ui.task; if (!t) return; if (!t.run) tickTask(ui.fs, t, 0.1, l => mark(l)); else if (!t.gaveUp) { tickLive(ui.fs, ui.cmp, t, l => mark(l)); if (t.done && !t.res) t.res = result(ui.fs, t) } }
 /** Called every animation frame: panel refresh, debrief when complete. */
 export function taskFrame() {
  const t = ui.task; if (!t) return;
- if (t.done && !t.shown) { t.shown = true; const r = result(ui.fs, t); saveProg(t.def.id, r.score); renderTaskPanel(true); debriefM(); return }
+ if (t.done && !t.shown) { t.shown = true; if (t.run && ui.running) toggleRun(true); const r = t.res || result(ui.fs, t); saveProg(t.def.id, r.score); renderTaskPanel(true); debriefM(); return }
  renderTaskPanel(false)
 }
 let sig = "";
 export function renderTaskPanel(force) {
  const el = $("taskP"), t = ui.task; if (!el) return;
  if (!t) { if (el.innerHTML) el.innerHTML = ""; sig = ""; return }
- const d = t.def, el2 = ui.fs.t - t.t0, rep = t.repairAt !== null && !t.repaired ? Math.max(0, t.repairAt - ui.fs.t) : null;
- const s = [t.cur, t.done, t.gaveUp, t.diagOk, !!t.repaired, t.diags.length, rep === null ? "" : Math.ceil(rep)].join();
+ const d = t.def, el2 = ui.fs.t - t.t0, crew = t.run ? crewLine() : "", rep = t.run ? t.run.reports[t.run.reports.length - 1] : null;
+ const s = [d.id, t.cur, t.done, t.gaveUp, t.run ? t.run.reports.length : "", crew].join();
  const clock = el.querySelector(".tk-c"); if (clock) clock.textContent = mmss(el2);
  if (!force && s === sig) return; sig = s;
- const k = d.kind === "fault" ? `Troubleshoot · ${DIFF[d.diff]}` : `Lesson ${d.n}`;
- const status = d.kind !== "fault" ? "" : t.done ? "Recovered" : rep !== null ? `Repair crew arriving in ${mmss(rep)}` : t.repaired ? "Repaired: bring the process back" : t.diags.length && !t.diagOk ? `${t.diags.length} diagnosis${t.diags.length > 1 ? "es" : ""} not confirmed` : "";
+ const k = t.run ? `Troubleshoot · ${DIFF[d.diff]}` : `Lesson ${d.n}`, over = t.done || t.gaveUp;
  el.innerHTML = `<div class="tk"><div class="tk-k"><span>${esc(k)}</span><span class="tk-c">${mmss(el2)}</span></div><div class="tk-t">${esc(d.title)}</div><p class="tk-b">${esc(d.brief)}</p>
 <ol class="tk-s">${t.steps.map((x, i) => `<li class="${x.done ? "done" : i === t.cur && !t.done ? "cur" : ""}">${esc(x.text)}</li>`).join("")}</ol>
-${status ? `<div class="tk-st">${esc(status)}</div>` : ""}
-<div class="btns">${d.kind === "fault" && !t.diagOk && !t.done && !t.gaveUp ? `<button class="on" data-tk="diag">Diagnose</button>` : ""}${t.done || t.gaveUp ? `<button data-tk="debrief" class="on">Debrief</button>` : `<button data-tk="giveup">${d.kind === "fault" ? "Give up" : "Show debrief"}</button>`}<button data-tk="restart">Restart</button></div></div>`
+${t.run ? `<p class="tk-h">${over ? t.done ? "The plant has recovered." : "Stopped." : `Operate the plant as usual. Select equipment to send the field crew there, or add instruments from Equipment.`}</p>${crew ? `<div class="tk-st">${esc(crew)}</div>` : rep ? `<div class="tk-r"><b>${esc(rep.tag)}</b> ${esc(rep.text)}</div>` : ""}` : ""}
+<div class="btns">${over ? `<button data-tk="debrief" class="on">${t.run ? "Report" : "Debrief"}</button>` : `<button data-tk="giveup">${t.run ? "Stop and see report" : "Show debrief"}</button>`}<button data-tk="restart">Restart</button></div></div>`
 }
 $("taskP").addEventListener("click", e => {
  const b = e.target.closest("[data-tk]"); if (b) taskAction(b.dataset.tk)
@@ -76,9 +76,8 @@ $("taskP").addEventListener("click", e => {
 /** Task actions (panel buttons and Learning ribbon commands). */
 export function taskAction(a) {
  if (!ui.task) return;
- if (a === "diag") diagnoseM();
- else if (a === "debrief") debriefM();
- else if (a === "giveup") { ui.task.gaveUp = true; mark("Gave up"); renderTaskPanel(true); debriefM() }
+ if (a === "debrief") debriefM();
+ else if (a === "giveup") { const t = ui.task, stop = () => { if (ui.task !== t || t.done) return; t.gaveUp = true; if (t.run) { if (ui.running) toggleRun(true); t.res = result(ui.fs, t) } mark("Stopped"); renderTaskPanel(true); debriefM() }; if (t.run) confirmM("Stop this scenario?", "The report shows what was wrong. You can restart the scenario afterwards.", "Stop", stop, "on"); else stop() }
  else if (a === "restart") openTask(ui.task.def.id)
 }
 
@@ -86,46 +85,20 @@ export function taskAction(a) {
 export function taskActs() { const d = ui.task && ui.task.def; return d ? (d.acts || []).map((x, i) => `<button data-x="${i}">⚡ ${esc(x.l)}</button>`).join("") : null }
 export function taskAct(i) { const x = ui.task.def.acts[i]; if (!x) return; x.f(ui.fs); mark(x.l); changed(true); if (!ui.running) toggleRun() }
 
-/* ---------- diagnosis ---------- */
-function diagnoseM() {
- const units = ui.fs.units.filter(u => faultsFor(u.type).length).sort((a, b) => a.tag.localeCompare(b.tag));
- const evid = ui.fs.units.filter(u => u.type === "tx" || u.type === "pid").sort((a, b) => a.tag.localeCompare(b.tag));
- modal(`<h3>Diagnosis</h3>
-<div class="row"><label>Faulty equipment</label><select id="dgU"><option value="">Choose…</option>${units.map(u => `<option value="${esc(u.tag)}">${esc(u.tag)}</option>`).join("")}</select></div>
-<div class="row"><label>What is wrong</label><select id="dgK" disabled><option value="">—</option></select></div>
-<div class="row"><label>Corrective action</label><select id="dgA"><option value="">Choose…</option>${Object.entries(ACTIONS).map(([k, a]) => `<option value="${k}">${esc(a.l)}</option>`).join("")}</select></div>
-<div class="sub">Evidence (readings that show it)</div><div class="dgE">${evid.map(u => `<label><input type="checkbox" value="${esc(u.tag)}">${esc(u.tag)}</label>`).join("")}</div>
-<div class="btns"><button data-mclose>Cancel</button><button data-dgo class="on" disabled>Submit</button></div>`)
-}
-const dgReady = () => { const go = document.querySelector("[data-dgo]"); if (go) go.disabled = !($("dgU").value && $("dgK").value && $("dgA").value) };
-$("mbx").addEventListener("change", e => {
- if (e.target.id === "dgU") { const u = ui.fs.units.find(x => x.tag === e.target.value), k = $("dgK"); k.innerHTML = `<option value="">Choose…</option>` + (u ? faultsFor(u.type).map(f => `<option value="${f.k}">${esc(f.l)}</option>`).join("") : ""); k.disabled = !u }
- if (["dgU", "dgK", "dgA"].includes(e.target.id)) dgReady()
-});
-$("mbx").addEventListener("click", e => {
- if (!e.target.closest("[data-dgo]") || !ui.task) return;
- const d = { tag: $("dgU").value, k: $("dgK").value, action: $("dgA").value, evidence: [...document.querySelectorAll(".dgE input:checked")].map(x => x.value) };
- const r = diagnose(ui.fs, ui.task, d); mark(`Diagnosis: ${d.tag} ${FAULTS[d.k].l.toLowerCase()}`);
- $("modal").classList.remove("on"); renderTaskPanel(true);
- toast(r.correct ? `Confirmed · repair crew in ${REPAIR_DELAY} s` : "Not confirmed · keep looking", r.correct ? "" : "w")
-});
-
 /* ---------- debrief ---------- */
+function reportM() {
+ const t = ui.task, d = t.def, r = t.res || (t.res = result(ui.fs, t));
+ openReport(r.report, { title: d.title, sub: `Troubleshooting · ${DIFF[d.diff]}`, close: "Back to the plant", tailName: "Model answer",
+  tail: `<h2>Model answer</h2><p>${esc(d.solution)}</p><h3>Signs that could be seen</h3><table class="rp-t n2"><tbody>${r.symptoms.map(s => `<tr><td>${esc(s.text)}</td><td>${s.t === null ? "did not appear in this run" : mmss(s.t - t.t0)}</td></tr>`).join("")}</tbody></table>`,
+  buttons: [{ l: "Restart", f: () => { $("page").classList.remove("on"); openTask(d.id) } }, { l: "Start screen", f: () => { $("page").classList.remove("on"); goHome() } }] })
+}
 export function debriefM() {
- const t = ui.task; if (!t) return; const d = t.def, r = result(ui.fs, t), T = s => s === null || s === undefined ? "—" : mmss(s - t.t0);
+ const t = ui.task; if (!t) return; if (t.run) return reportM(); const d = t.def, r = result(ui.fs, t), T = s => s === null || s === undefined ? "—" : mmss(s - t.t0);
  let h = `<h3>${esc(d.title)}</h3>`;
- if (d.kind === "fault") {
-  h += `<div class="db-score"><b>${r.score}</b><span>/ 100 · ${t.done ? "recovered" : t.gaveUp ? "gave up" : "in progress"}</span></div>
-<table class="db-t">${r.lines.map(l => `<tr><td>${esc(l.l)}</td><td class="w">${esc(l.why)}</td><td class="n">${l.v} / ${l.max}</td></tr>`).join("")}</table>
-<div class="sub">The fault</div><p>${esc(r.fault.tag)}: ${esc(r.fault.l)}, from ${mmss(r.fault.at)}</p>
-<div class="sub">Symptoms</div><table class="db-t">${r.symptoms.map(s => `<tr><td>${esc(s.text)}</td><td class="n">${s.t === null ? "not seen" : T(s.t)}</td></tr>`).join("")}</table>
-<div class="sub">Model answer</div><p>${esc(d.solution)}</p>`
- } else {
   h += `<table class="db-t">${r.steps.map(s => `<tr><td>${esc(s.text)}</td><td class="n">${s.done ? T(s.t) : "—"}</td></tr>`).join("")}</table>`;
   if (d.id === "l-feedforward") h += `<p>Largest pressure deviation: with feedforward <b>${t.mem.on === undefined ? "—" : t.mem.on.toFixed(2) + " bar"}</b>, without <b>${t.mem.off === undefined ? "—" : t.mem.off.toFixed(2) + " bar"}</b>.</p>`;
   if (d.id === "l-integral" && t.mem.off !== undefined) h += `<p>Offset with proportional only: <b>${t.mem.off.toFixed(1)} %</b>.</p>`;
-  h += `<div class="sub">What happened</div><p>${esc(d.debrief)}</p>`
- }
+  h += `<div class="sub">What happened</div><p>${esc(d.debrief)}</p>`;
  if (r.safety.length) h += `<div class="sub">Safety events</div><table class="db-t">${r.safety.map(s => `<tr><td>${esc(s.l)}</td><td class="n">${T(s.t)}</td></tr>`).join("")}</table>`;
  h += `<div class="sub">Timeline</div><table class="db-t">${t.events.map(e => `<tr><td>${esc(e.l)}</td><td class="n">${T(e.t)}</td></tr>`).join("") || `<tr><td>—</td></tr>`}</table>`;
  modal(h + `<div class="btns"><button data-tkm="home">Home</button><button data-tkm="restart">Restart</button><button data-mclose class="on">Close</button></div>`)
@@ -134,4 +107,3 @@ $("mbx").addEventListener("click", e => {
  const b = e.target.closest("[data-tkm]"); if (!b) return; $("modal").classList.remove("on");
  if (b.dataset.tkm === "home") goHome(); else if (ui.task) openTask(ui.task.def.id)
 });
-export { unitBy };

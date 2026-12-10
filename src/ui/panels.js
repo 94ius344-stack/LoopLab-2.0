@@ -24,13 +24,15 @@ const ICON = { feed: "import", product: "export", tank: "tank", drum: "tank", va
 const GROUPS = [["Equipment", u => !TYPES[u.type].sig && u.type !== "tx"], ["Instruments", u => u.type === "tx"], ["Control", u => TYPES[u.type].sig && !["trip", "esd"].includes(u.type)], ["Safety", u => ["trip", "esd"].includes(u.type) || u.type === "psv"]];
 const set = (id, h) => { const e = $(id); if (e && e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h } };
 
+/* Faults are listed in the sandbox only: in a scenario finding them is the task. */
+const shown = () => !ui.task && !ui.exam;
 /* ---------- Project explorer ---------- */
 export function renderExplorer() {
  if (!ui.fs) { set("pExp", `<div class="empty">No project open.</div>`); return }
  const sel = new Set(selectedUnits().map(u => u.id)), used = new Set();
  let h = `<div class="ph"><span>${esc(ui.fs.name)}</span></div>`;
  for (const [g, f] of GROUPS) { const L = ui.fs.units.filter(u => !used.has(u.id) && f(u)).sort((a, b) => a.tag.localeCompare(b.tag)); L.forEach(u => used.add(u.id)); if (!L.length) continue;
-  h += `<div class="ph"><span>${g}</span><span class="sp"></span><span>${L.length}</span></div>` + L.map(u => `<button class="pr${sel.has(u.id) ? " sel" : ""}${u.fault ? " fault" : ""}" data-eu="${u.id}">${ico(ICON[u.type] || "equip")}<span class="t">${esc(u.tag)}</span><span class="v">${u.fault ? "FAULT" : esc(typeName(u))}</span></button>`).join("") }
+  h += `<div class="ph"><span>${g}</span><span class="sp"></span><span>${L.length}</span></div>` + L.map(u => `<button class="pr${sel.has(u.id) ? " sel" : ""}${u.fault && shown() ? " fault" : ""}" data-eu="${u.id}">${ico(ICON[u.type] || "equip")}<span class="t">${esc(u.tag)}</span><span class="v">${u.fault && shown() ? "FAULT" : esc(typeName(u))}</span></button>`).join("") }
  h += `<div class="ph"><span>Connections</span><span class="sp"></span><span>${ui.fs.streams.length} pipes · ${ui.fs.signals.length} signals</span></div>`;
  if (!ui.fs.units.length) h += `<div class="empty">Empty. Add equipment from the Equipment panel or the Build tab.</div>`;
  set("pExp", h)
@@ -101,7 +103,7 @@ export function renderSimInfo() {
  const rows = [["Mode", building() ? "Build" : ui.running ? "Running" : "Paused"], ["Process time", mmss(f.t)], ["Speed", `${ui.speed}× real time`], ["Keeping up", !ui.running ? "—" : ui.behind ? `Behind by ${ui.behind.toFixed(1)} s of process time` : "Yes"], ["Integration step", "0.1 s (fixed, explicit Euler)"], ["Valve flow law", modelOf(f).hyd === "sqrt" ? "Square-root (turbulent)" : "Linear (LoopLab 1.0)"], ["pH model", modelOf(f).pH === "strong" ? "Strong acid / strong base" : "Teaching curve"], ["Engine", ui.engErr ? "Stopped: " + ui.engErr : "OK"],
   ["Units · pipes · signals", `${f.units.length} · ${f.streams.length} · ${f.signals.length}`], ["Control loops", `${loops.length} (${loops.filter(u => u.p.mode !== "MAN").length} in AUTO/CAS)`],
   ["Active alarms", String(ui.alms.length)], ["Trend samples", `${ui.hist.length} (every 0.5 s)`], ["Random seed", f.seed === undefined ? "default (1)" : String(f.seed)],
-  ["Injected faults", faults.length ? faults.map(u => `${u.tag}: ${FAULTS[u.fault.k].l}${u.s.fon ? "" : " (from " + mmss(u.fault.at) + ")"}`).join("; ") : "None"],
+  ["Injected faults", !shown() ? "Not shown in scenarios" : faults.length ? faults.map(u => `${u.tag}: ${FAULTS[u.fault.k].l}${u.s.fon ? "" : " (from " + mmss(u.fault.at) + ")"}`).join("; ") : "None"],
   ["Autosave", settings.get("autosave") ? (autosavedAt ? "Last " + new Date(autosavedAt).toLocaleTimeString() : `Every ${settings.get("autosave")} s when there are changes`) : "Off"]];
  set("pSim", `<table class="kv">${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join("")}</table>`)
 }

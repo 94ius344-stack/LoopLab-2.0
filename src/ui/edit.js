@@ -12,6 +12,7 @@ import { renderTags } from "./dock.js";
 import { chip } from "./toolbar.js";
 import { toast } from "./sheets.js";
 import { poke } from "./registry.js";
+import { scn, sync } from "./access.js";
 
 /** Records the sheet before an edit (one undo step). */
 export function snap(){ui.undoS.push(serT(ui.fs));if(ui.undoS.length>60)ui.undoS.shift();ui.redoS=[];ui.mod=true;updUndo()}
@@ -27,7 +28,8 @@ export function feedRule(){let msg=null;for(const g of ui.cmp.segs){const a=g.a.
   if(!v&&!pm&&!els.some(e=>e.type==="psv"))continue;const F=a.p.F;a.p.mode="P";a.p.P=pm&&!v?0.5:3;ui.cmp=compile(ui.fs);if(v)sizeValve(v,F);msg=`${a.tag} → ${a.p.P} barg`}
  if(msg){ui.cmp=compile(ui.fs);toast(msg)}}
 function preSolve(){if(!ui.fs||!building()||!ui.fs.units.length)return;initAll(ui.fs);ui.cmp=compile(ui.fs);run(ui.fs,ui.cmp,600);ui.fs.t=0;ui.fs.ev=[];ui.hist=[];ui.lastSample=0;if(ui.rw)ui.rw.clear();ui.issues=validate(ui.fs,ui.cmp);chip();ui.dirty=true;liveInsp()}
-export function changed(quiet){ui.cmp=compile(ui.fs);ui.fs.units.forEach(u=>initState(u));if(!quiet)feedRule();ui.mod=true;ui.dirty=true;ui.issues=validate(ui.fs,ui.cmp);chip();renderInsp();if(building()){clearTimeout(ui.psT);ui.psT=setTimeout(preSolve,250)}}
+/** After any change to the sheet. In a scenario the change is checked at once and put back if it is not allowed. */
+export function changed(quiet){if(scn()){quiet=true;const no=sync();if(no.length)toast(no[0],"w")}ui.cmp=compile(ui.fs);ui.fs.units.forEach(u=>initState(u));if(!quiet)feedRule();ui.mod=true;ui.dirty=true;ui.issues=validate(ui.fs,ui.cmp);chip();renderInsp();if(building()){clearTimeout(ui.psT);ui.psT=setTimeout(preSolve,250)}}
 /** Selects one item (or nothing). The multi-selection is cleared unless keep is true. */
 export function select(o,keep){ui.sel=o;if(!keep)ui.msel=[];ui.connecting=null;ui.dirty=true;renderInsp();if(!building())renderTags();poke();if(o&&mobile())setTimeout(()=>{const u=o.u?unitBy(ui.fs,o.u):null;if(u)ensureVisible(u)},60)}
 /** Units in the selection (primary + multi), in sheet order. */

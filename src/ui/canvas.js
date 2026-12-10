@@ -4,6 +4,7 @@
 import { TYPES, VARS, PATM, clamp, pHOf, unitBy, vmax, ports, boxOf, route, nearestOnPoly, srcOf, info, fromPct } from "../engine.js";
 import { unitSvg, esc } from "./symbols.js";
 import { ui, $, fmt, pd, building, mobile } from "./state.js";
+import { scn, editable, linkWhy, boardLevel, boardText, command } from "./access.js";
 
 /* ---------- rendering ---------- */
 export function preview(f){let h="";
@@ -16,7 +17,7 @@ export function isFree(u,p){if(p.k==="p")return!ui.fs.streams.some(s=>(s.a[0]===
 export function compatible(c,u,p){return!whyNot(c,u,p)}
 /** Why port p of unit u cannot take the connection being drawn (c), or "" if it can. */
 export function whyNot(c,u,p){if(u.id===c.u)return"A unit cannot be piped or wired to itself";if(p.k!==c.k)return c.k==="p"?"That is a signal port · pipes join process ports":"That is a process port · signals join signal ports";
- if(p.d===c.d)return c.d==="out"?"Outlet to outlet · end on an inlet":"Inlet to inlet · start from an outlet";if(p.k==="p"&&!isFree(u,p))return"That port already has a pipe";return""}
+ if(p.d===c.d)return c.d==="out"?"Outlet to outlet · end on an inlet":"Inlet to inlet · start from an outlet";if(p.k==="p"&&!isFree(u,p))return"That port already has a pipe";const me=[c.u,c.n],it=[u.id,p.n];return c.d==="out"?linkWhy(p.k,me,it):linkWhy(p.k,it,me)}
 export function midOf(pts){let best=-1,bi=0;for(let i=0;i<pts.length-1;i++){const l=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y);if(l>best){best=l;bi=i}}const A=pts[bi],B=pts[bi+1];return{x:(A.x+B.x)/2,y:(A.y+B.y)/2,h:A.y===B.y}}
 export function anchorOf(tx){const id=tx.p.tg;const s=ui.fs.streams.find(x=>x.id===id);if(s){s._p=route(ui.fs,s.a,s.b);if(s._p.length<2)return null;const n=nearestOnPoly(s._p,tx.x,tx.y);return{x:n.x,y:n.y}}
  const t=unitBy(ui.fs,id);if(!t)return null;const b=boxOf(t);return{x:clamp(tx.x,b[0],b[2]),y:clamp(tx.y,b[1],b[3])}}
@@ -33,7 +34,7 @@ export function renderAll(){if(!ui.fs)return;let h=`<rect x="-8000" y="-8000" wi
   if(badge[u.id])h+=`<g class="badge" transform="translate(${bx} ${by})"><rect x="-7" y="-7" width="14" height="14" rx="2" class="${badge[u.id]==="err"?"f-crit":"bg-panel"}" style="stroke:var(--${badge[u.id]==="err"?"crit":"warn"});stroke-width:1.5"/><text y="4" text-anchor="middle" font-size="10" font-weight="800" style="fill:var(--${badge[u.id]==="err"?"bg-panel":"warn"})">!</text></g>`;
   if(am[u.id])h+=am[u.id]>=2?`<g class="badge" transform="translate(${bx} ${by})"><path d="M0 -9L9 0L0 9L-9 0Z" class="f-crit"/><text y="3.5" text-anchor="middle" font-size="9" font-weight="800" class="f-ink">1</text></g>`:`<g class="badge" transform="translate(${bx} ${by})"><path d="M0 -9L9 7H-9Z" class="f-alarm"/><text y="5" text-anchor="middle" font-size="9" font-weight="800" class="f-ink">2</text></g>`;
   h+=`</g>`}
- if(building()&&!ui.pick){const rr=ui.ports&&!ui.connecting?Math.max(8,13/ui.cam.k):Math.max(11,22/ui.cam.k);for(const u of ui.fs.units){const me=ui.sel&&ui.sel.u===u.id&&mobile();if(!me&&!ui.connecting&&!ui.ports)continue;for(const p of ports(u)){const ok=ui.connecting&&compatible(ui.connecting,u,p),org=ui.connecting&&ui.connecting.u===u.id&&ui.connecting.n===p.n,no=ui.connecting&&!ok&&!org;
+ if(editable()&&!ui.pick){const rr=ui.ports&&!ui.connecting?Math.max(8,13/ui.cam.k):Math.max(11,22/ui.cam.k);for(const u of ui.fs.units){const me=ui.sel&&ui.sel.u===u.id&&mobile();if(!me&&!ui.connecting&&!ui.ports)continue;for(const p of ports(u)){const ok=ui.connecting&&compatible(ui.connecting,u,p),org=ui.connecting&&ui.connecting.u===u.id&&ui.connecting.n===p.n,no=ui.connecting&&!ok&&!org;
    if(no&&(p.k!==ui.connecting.k||u.id===ui.connecting.u))continue;if(!ui.connecting&&!isFree(u,p)&&p.k==="p")continue;
    // outlets are solid, inlets hollow; while drawing, valid targets are large and accented, used/same-direction ports faint
    h+=`<circle class="pt ${p.k} ${p.d}${ok||org?" ok":""}${no?" no":""}" cx="${p.x}" cy="${p.y}" r="${ok||org?6:no?2.6:p.k==="p"?4.2:3.4}"/><circle class="pth" data-pt="${u.id}|${p.n}" cx="${p.x}" cy="${p.y}" r="${no?Math.max(6,10/ui.cam.k):rr}"><title>${esc(u.tag)} · ${p.k==="p"?(p.d==="out"?"outlet":"inlet"):(p.d==="out"?"signal out":"signal in")} ${esc(p.n)}</title></circle>`}}}
@@ -43,18 +44,18 @@ export const setT=(id,t,c)=>{const e=document.getElementById(id);if(e){if(e.text
 export const setF=(id,on)=>{const e=document.getElementById(id);if(e)e.style.fill=on?"var(--eq)":""};
 export const sumF=l=>(l||[]).reduce((a,g)=>a+g.F,0);
 export const outS=(u,p)=>ui.fs.streams.find(s=>s.a[0]===u.id&&s.a[1]===(p||"out"));
-export function updateDyn(){if(!ui.fs||!ui.cmp)return;
- for(const s of ui.fs.streams)setT("sv-"+s.id,s.s.F>0.005?fmt(s.s.F,2)+" L/s":"");
+export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=scn();
+ for(const s of ui.fs.streams)setT("sv-"+s.id,!R&&s.s.F>0.005?fmt(s.s.F,2)+" L/s":"");
  for(const u of ui.fs.units){const z=u.s,io=ui.cmp.io[u.id];let t="";
   switch(u.type){
   case"feed":t=`${fmt(sumF(io&&io.outs),2)} L/s · ${fmt(u.p.T,0)}°C`;break;
   case"product":t=`${fmt(sumF(io&&io.ins),2)} L/s`;break;
-  case"tank":{const L=z.V/vmax(u)*100,lq=document.getElementById("lq-"+u.id);if(lq){const hh=clamp(L,0,100)*(u.p.style==="reactor"?1.18:1.08);lq.setAttribute("y",59-hh);lq.setAttribute("height",hh)}
+  case"tank":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100,lq=document.getElementById("lq-"+u.id);if(lq){const hh=clamp(L,0,100)*(u.p.style==="reactor"?1.18:1.08);lq.setAttribute("y",59-hh);lq.setAttribute("height",hh)}
    const ph=pHOf(z.c);t=`${fmt(L,0)}% · ${fmt(z.T,0)}°C`+(Math.abs(ph-7)>0.05?` · pH ${fmt(ph,1)}`:"");const hz=document.getElementById("hz-"+u.id);if(hz)hz.style.stroke=z.q>1?"var(--alarm)":"";break}
   case"drum":t=z.rup?"RUPTURED":`${fmt(z.P-PATM,2)} barg`;break;
-  case"valve":setF("vb-"+u.id,z.open>0.5);t=z.trip?"TRIP":u.p.st==="check"||u.p.st==="orifice"?`${fmt(z.F,2)} L/s`:`${fmt(z.open,0)}%`;break;
+  case"valve":setF("vb-"+u.id,(R?command(u):z.open)>0.5);t=z.trip?"TRIP":u.p.st==="check"||u.p.st==="orifice"?`${fmt(z.F,2)} L/s`:`${fmt(z.open,0)}%`;break;
   case"psv":setF("vb-"+u.id,z.open>0.5);t=z.burst?"BURST":z.open>0.5?(u.p.st==="prv"||u.p.st==="bpr"?`${fmt(z.open,0)}%`:"OPEN"):`${fmt(u.p.set,1)} barg`;break;
-  case"pump":case"comp":{const on=u.p.on&&!z.trip;setF("pb-"+u.id,on&&(z.F||0)>0.01);t=z.trip?"TRIP":!u.p.on?"STOP":`${fmt(z.F,2)} L/s`+((z.spd??100)<99.5?` · ${fmt(z.spd,0)}%`:"");break}
+  case"pump":case"comp":{const on=u.p.on&&!z.trip;setF("pb-"+u.id,on&&(!!R||(z.F||0)>0.01));t=z.trip?"TRIP":!u.p.on?"STOP":`${fmt(z.F,2)} L/s`+((z.spd??100)<99.5?` · ${fmt(z.spd,0)}%`:"");break}
   case"hx":t=`${fmt(Math.abs(z.Q||0),0)} kW`;break;
   case"heater":case"furnace":{const e=document.getElementById((u.type==="furnace"?"fz-":"hz-")+u.id);if(e)e.style.stroke=z.q>1?"var(--alarm)":"";const o=outS(u);t=z.trip?"TRIP":`${fmt(z.Q,0)} kW`+(o?` · ${fmt(o.s.T,0)}°C`:"");break}
   case"cooler":{const o=outS(u);t=o?`${fmt(o.s.T,0)}°C`:"";break}
@@ -68,7 +69,7 @@ export function updateDyn(){if(!ui.fs||!ui.cmp)return;
   case"ratio":t=`R ${fmt(z.R,2)}`;break;
   case"split":t=`${fmt(z.out&&z.out.a,0)} / ${fmt(z.out&&z.out.b,0)}`;break;
   case"diff":{const inf=info(ui.cmp,u);t=`Δ ${fmt((z.out&&z.out.out||0)/100*(inf.hi-inf.lo),2)}`;break}}
-  setT("vt-"+u.id,t)}
+  if(R)t=boardText(u)??t;setT("vt-"+u.id,t)}
  const m=Math.floor(ui.fs.t/60),sc=Math.floor(ui.fs.t%60);$("clk").textContent=`${m}:${String(sc).padStart(2,"0")}`}
 
 /* ---------- editing core ---------- */

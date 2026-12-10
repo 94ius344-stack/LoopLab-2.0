@@ -10,6 +10,7 @@ import { snap, changed, select, selectedUnits, toggleSel, setSel, toWorld } from
 import { pill, pickTap, handlePort, dropOpen } from "./build.js";
 import { inRect } from "../app/arrange.js";
 import { poke } from "./registry.js";
+import { editable, editWhy } from "./access.js";
 
 export const ptrs=new Map();let drag=null,pan=null,pinch=null,portDown=null,box=null;
 export function zoomAt(cx,cy,k,c0){const r=cv.getBoundingClientRect();const wx=(cx-r.left-c0.x)/c0.k,wy=(cy-r.top-c0.y)/c0.k;ui.cam={k,x:cx-r.left-wx*k,y:cy-r.top-wy*k};applyCam();if(building())ui.dirty=true;poke()}
@@ -21,7 +22,7 @@ cv.addEventListener("pointerdown",e=>{if(!ui.fs||e.button===2)return;try{cv.setP
  if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,c:{...ui.cam}};drag=null;pan=null;box=null;return}
  const t=e.target,multi=e.ctrlKey||e.metaKey||e.shiftKey;
  if(ui.pick){pan={x:e.clientX,y:e.clientY,cx:ui.cam.x,cy:ui.cam.y,moved:false,tap:t};return}
- const pt=t.closest("[data-pt]");if(pt&&building()){const[a,b]=pt.dataset.pt.split("|");const was=ui.connecting;handlePort(a,b);if(!was&&ui.connecting)portDown={u:a,n:b,sx:e.clientX,sy:e.clientY,moved:false};return}
+ const pt=t.closest("[data-pt]");if(pt&&editable()){const[a,b]=pt.dataset.pt.split("|");const was=ui.connecting;handlePort(a,b);if(!was&&ui.connecting)portDown={u:a,n:b,sx:e.clientX,sy:e.clientY,moved:false};return}
  const un=t.closest("[data-u]");if(un){const u=unitBy(ui.fs,un.dataset.u);if(u){
   if(multi){toggleSel(u.id);return}
   const group=selectedUnits().some(x=>x.id===u.id)&&selectedUnits().length>1?selectedUnits():[u];
@@ -34,7 +35,7 @@ cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(
  if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()];zoomAt(pinch.cx,pinch.cy,clamp(pinch.c.k*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,0.25,3),pinch.c);return}
  if(box){box.x1=e.clientX;box.y1=e.clientY;drawBand();return}
  if(portDown){if(!portDown.moved&&Math.hypot(e.clientX-portDown.sx,e.clientY-portDown.sy)<6)return;portDown.moved=true;drawWire(e);return}
- if(drag){if(!building())return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(!drag.moved&&Math.hypot(dx,dy)<6)return;if(!drag.moved){snap();drag.moved=true}
+ if(drag){if(!editable()||drag.group.some(editWhy))return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(!drag.moved&&Math.hypot(dx,dy)<6)return;if(!drag.moved){snap();drag.moved=true}
   for(const s of drag.start){s.u.x=snapG(s.x+dx/ui.cam.k);s.u.y=snapG(s.y+dy/ui.cam.k)}ui.dirty=true;return}
  if(pan){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(!pan.moved&&Math.hypot(dx,dy)<6)return;pan.moved=true;ui.cam.x=pan.cx+dx;ui.cam.y=pan.cy+dy;applyCam()}});
 /* rubber-band wire while a port is dragged. Port under the pointer, looking through overlays (prompt banner, ghost). */
@@ -45,8 +46,8 @@ function drawWire(e){const c=ui.connecting;if(!c)return;const u=unitBy(ui.fs,c.u
  if(hit){const[a,b]=hit.dataset.pt.split("|"),tu=unitBy(ui.fs,a),tp=tu&&portOf(tu,b);if(tp&&!(a===c.u&&b===c.n)){const why=whyNot(c,tu,tp);w={x:tp.x,y:tp.y};st=why?" bad":" good";$("pillT").textContent=why||"Release to connect"}}
  else pill();
  $("ghost").innerHTML=`<line class="wire ${c.k}${st}" x1="${p.x}" y1="${p.y}" x2="${w.x}" y2="${w.y}"/>`}
-/* Hold Ctrl in Build mode to show every port. */
-const setPorts=on=>{on=!!(on&&ui.fs&&building()&&$("sheet").classList.contains("on"));if(ui.ports!==on){ui.ports=on;ui.dirty=true}};
+/* Hold Ctrl while the sheet can be edited to show every port. */
+const setPorts=on=>{on=!!(on&&ui.fs&&editable()&&$("sheet").classList.contains("on"));if(ui.ports!==on){ui.ports=on;ui.dirty=true}};
 window.addEventListener("keydown",e=>{if(e.key==="Control"&&!e.repeat){const t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;setPorts(true)}else if(!e.ctrlKey)setPorts(false)});
 window.addEventListener("keyup",e=>{if(e.key==="Control")setPorts(false)});
 window.addEventListener("blur",()=>setPorts(false));

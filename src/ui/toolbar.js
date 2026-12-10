@@ -3,9 +3,12 @@
 /* Run state, speed and the project name field. (Buttons for these live in the ribbon; see cmds.js.) */
 import { ui, $ } from "./state.js";
 import { poke } from "./registry.js";
+import { opWhy } from "./access.js";
+import { toast } from "./sheets.js";
 
-export function toggleRun(){ui.running=!ui.running;poke()}
-export function setSpeed(n){ui.speed=n;poke()}
+/** auto: the app itself starts or stops the clock (end of a run, trip pause); a scenario may forbid the user to pause. */
+export function toggleRun(auto){if(auto!==true&&ui.running){const w=opWhy("pause");if(w){toast(w,"w");return}}ui.running=!ui.running;poke()}
+export function setSpeed(n){const w=n===ui.speed?"":opWhy("speed");if(w){toast(w,"w");return}ui.speed=n;poke()}
 /** Design checks changed (shown in the status bar and the Checks panel). */
 export function chip(){poke()}
 /** Places a popup under (or beside) a button, inside the window. */

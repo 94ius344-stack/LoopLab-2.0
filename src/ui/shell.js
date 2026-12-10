@@ -6,8 +6,8 @@
 import { TYPES, FAULTS, unitBy } from "../engine.js";
 import { comboOf, TYPING_SAFE } from "../app/commands.js";
 import { PANELS, DOCKS, LIMITS, createLayouts, toggle as lToggle, show as lShow, move as lMove, front as lFront, resize as lResize, isShown, dockOf } from "../app/layout.js";
-import { ui, $, settings, building } from "./state.js";
-import { C, ctx, onPoke, poke } from "./registry.js";
+import { ui, $, settings } from "./state.js";
+import { C, ctx, onPoke, poke, WHY } from "./registry.js";
 import { ico } from "./icons.js";
 import { SECTIONS } from "./library.js";
 import { esc } from "./symbols.js";
@@ -17,6 +17,7 @@ import { renderExplorer, renderMetrics, renderHistory, renderSimInfo } from "./p
 import { renderTags, renderDock, renderEvents, renderChecks } from "./dock.js";
 import { recents, openRecent, autosavedAt } from "./files.js";
 import { toast } from "./sheets.js";
+import { scn, editable } from "./access.js";
 
 /* ---------- ribbon definition ---------- */
 const g = (t, ...items) => ({ t, items });
@@ -33,7 +34,7 @@ const RIBBON = [
  { id: "help", t: "Help", groups: [g("Help", L("help.docs"), L("help.start"), "help.keys", "help.equipment", "help.control", "help.exams"), g("Settings", L("app.settings"), L("app.keys")), g("About", L("help.about"))] }
 ];
 const ITEM = g("Item", "u.props", "edit.rename", "edit.flip", "edit.duplicate", "edit.delete");
-const faultG = type => g("Faults", ...Object.entries(FAULTS).filter(([, f]) => f.on === type).map(([k]) => `fault.${k}`), "fault.repair");
+const faultG = type => scn() ? g("Field crew", L("learn.diagnose")) : g("Faults", ...Object.entries(FAULTS).filter(([, f]) => f.on === type).map(([k]) => `fault.${k}`), "fault.repair");
 /** Contextual tab for the current selection, or null. */
 function ctxTab(x) {
  if (x.msel.length) return { id: "ctx", t: `Arrange (${x.msel.length + 1})`, groups: [g("Align", "arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom"), g("Space", "arr.distH", "arr.distV"), g("Edit", "edit.copy", "edit.duplicate", "edit.flip", "edit.delete")] };
@@ -120,7 +121,7 @@ export function openAppMenu() {
  $("appB").classList.add("on"); popAt($("menu"), $("appB")); refresh(); const f = $("menu").querySelector(".mi"); if (f) f.focus()
 }
 $("appB").addEventListener("click", e => { e.stopPropagation(); if ($("menu").classList.contains("on")) closeMenus(); else openAppMenu() });
-$("menu").addEventListener("click", e => { const b = e.target.closest("[data-recm]"); if (b) { closeMenus(); runGuarded(() => openRecent(b.dataset.recm)) } });
+$("menu").addEventListener("click", e => { const b = e.target.closest("[data-recm]"); if (b) { closeMenus(); if (ui.exam) { toast(WHY.exam, "w"); return } runGuarded(() => openRecent(b.dataset.recm)) } });
 function runGuarded(f) { import("./files.js").then(m => m.guardUnsaved(f, "opening another project")) }
 export function closeMenus() { document.querySelectorAll(".pop").forEach(p => p.classList.remove("on")); $("appB").classList.remove("on") }
 document.addEventListener("pointerdown", e => { if (!e.target.closest(".pop") && !e.target.closest("#appB")) closeMenus() });
@@ -141,7 +142,8 @@ $("cv").addEventListener("contextmenu", e => {
   if (un) { ids = ["u.props", "edit.rename", "edit.copy", "edit.cut", "edit.duplicate", "edit.flip", "edit.delete"];
    if (u && u.type === "pid") ids = ["ctl.man", "ctl.auto", "ctl.cas", "ctl.sp", "ctl.tune", "|", ...ids];
    if (u && u.type === "tx") ids = ["u.trend", "|", ...ids];
-   if (u && FAULTS && Object.values(FAULTS).some(f => f.on === u.type) && x.sim) ids = [...ids, "|", ...Object.entries(FAULTS).filter(([, f]) => f.on === u.type).map(([k]) => `fault.${k}`), "fault.repair"];
+   if (u && scn()) ids = ["learn.diagnose", "|", ...ids];
+   else if (u && FAULTS && Object.values(FAULTS).some(f => f.on === u.type) && x.sim) ids = [...ids, "|", ...Object.entries(FAULTS).filter(([, f]) => f.on === u.type).map(([k]) => `fault.${k}`), "fault.repair"];
    if (x.msel.length) ids = ["arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom", "arr.distH", "arr.distV", "|", "edit.copy", "edit.duplicate", "edit.delete"] }
   else if (st || sg) ids = ["u.props", "edit.delete"];
   else ids = ["edit.paste", "edit.selectAll", "|", "view.fit", "view.zoomIn", "view.zoomOut", "|", "sim.disturb", "sim.fault", "|", "view.grid"];
@@ -209,7 +211,7 @@ export function renderPanels(force) {
  const on = p => { const el = panelEl(p); return el && el.classList.contains("on") && el.parentElement.id !== "pstore" };
  if (on("explorer")) renderExplorer(); if (on("metrics")) renderMetrics(); if (on("history")) renderHistory(); if (on("siminfo")) renderSimInfo();
  if (force) { renderTags(); renderDock(); renderEvents(); renderChecks() }
- const pal = panelEl("palette"); if (pal) pal.classList.toggle("ro", !building())
+ const pal = panelEl("palette"); if (pal) pal.classList.toggle("ro", !editable())
 }
 
 /* ---------- status bar ---------- */
@@ -219,7 +221,7 @@ function status() {
  const x = ctx(), f = ui.fs;
  if (!x.open) { ["sbProj", "sbSave", "sbMode", "sbSpeed", "sbAlm", "sbChk", "sbSel", "sbZoom", "sbEng"].forEach(i => setS(i, "")); $("clk").textContent = ""; $("clk").className = "si num"; setS("sbProj", "No project open"); }
  else {
-  const kind = ui.file ? { file: "File", library: "Library", example: "Example", task: "Lesson", exam: "Exam", download: "Downloaded", upload: "Opened copy" }[ui.file.kind] || "" : "Not saved yet";
+  const kind = ui.file ? { file: "File", library: "Library", example: "Example", task: ui.task && ui.task.run ? "Troubleshooting" : "Lesson", exam: "Exam", download: "Downloaded", upload: "Opened copy" }[ui.file.kind] || "" : "Not saved yet";
   setS("sbProj", `${f.name}`, "", `Project: ${f.name}${ui.file && ui.file.name ? " · " + ui.file.name : ""}`);
   setS("sbSave", ui.task || ui.exam ? kind : ui.mod ? "● Unsaved changes" : ui.file && ui.file.kind === "example" ? "Example · not saved" : ui.file ? `Saved · ${kind}` : "Not saved yet", ui.mod && !ui.task && !ui.exam ? "mod" : "", autosavedAt && ui.mod ? `Autosaved ${new Date(autosavedAt).toLocaleTimeString()}` : "");
   setS("sbMode", x.build ? "BUILD" : x.running ? "▶ RUNNING" : "❚❚ PAUSED", x.build ? "" : x.running ? "run" : "pause");
@@ -230,7 +232,7 @@ function status() {
   const e = (ui.issues || []).filter(i => i.l === "err").length, w = (ui.issues || []).filter(i => i.l === "warn").length;
   setS("sbChk", x.build ? (e ? `${e} error${e > 1 ? "s" : ""}` : w ? `${w} warning${w > 1 ? "s" : ""}` : "Checks OK") : "", e ? "e" : w ? "w" : "");
   const S = x.msel.length ? `${x.msel.length + 1} selected` : x.unit ? `${x.unit.tag}` : x.sel && x.sel.s ? "Pipe" : x.sel && x.sel.g ? "Signal" : "";
-  setS("sbSel", S || (x.build && !ui.connecting && !ui.pick ? "Hold Ctrl to show ports" : ""), S ? "" : "hint"); setS("sbZoom", `${Math.round(ui.cam.k * 100)}%`);
+  setS("sbSel", S || (editable() && !ui.connecting && !ui.pick ? "Hold Ctrl to show ports" : ""), S ? "" : "hint"); setS("sbZoom", `${Math.round(ui.cam.k * 100)}%`);
   setS("sbEng", ui.engErr ? "Engine stopped" : f.units.some(u => u.fault) && !ui.task && !ui.exam ? `Engine OK · ${f.units.filter(u => u.fault).length} fault(s) injected` : "Engine OK", ui.engErr ? "e" : "", ui.engErr || "Pressure–flow network solver, fixed 0.1 s step");
   const c = $("almCnt"); if (c) { c.hidden = !n; c.textContent = n }
  }

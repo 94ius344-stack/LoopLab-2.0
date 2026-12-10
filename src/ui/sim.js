@@ -15,6 +15,7 @@ import { createRewind } from "../core/snapshot.js";
 import { poke } from "./registry.js";
 import { taskStep, taskFrame } from "./tasks.js";
 import { examSteps, examFrame } from "./exams.js";
+import { scn, opWhy, sync } from "./access.js";
 
 export function preChecks(){const out=validate(ui.fs,ui.cmp).filter(i=>i.l!=="info");
  if(!ui.fs.units.length)out.push({l:"err",m:"Sheet is empty"});
@@ -28,8 +29,8 @@ export function trySim(){if(!ui.fs)return;if(!building())return;ui.cmp=compile(u
  if(E.length){modal(`<h3>Fix before simulating</h3>${E.map(row).join("")}${W.map(row).join("")}<div class="btns"><button data-mclose class="on">OK</button></div>`);return}
  if(W.length){modal(`<h3>Check</h3>${W.map(row).join("")}<div class="btns"><button data-mclose>Back</button><button data-runany class="on">Run anyway</button></div>`);return}
  setMode("sim")}
-export function setMode(m){ui.mode=m;document.body.className=m;ui.msel=[];ui.pick=null;ui.connecting=null;pill();
- if(m==="sim"){clearTimeout(ui.psT);if(ui.rw)ui.rw.clear();ui.snaps=[];ui.fs.units.forEach(u=>initState(u));if(!ui.running)toggleRun()}else{if(ui.running)toggleRun();ui.score=null;$("score").classList.remove("on")}
+export function setMode(m){if(m==="build"&&(ui.task||ui.exam)){toast("Lessons, scenarios and exams run in the live plant","w");return}ui.mode=m;document.body.className=m;ui.msel=[];ui.pick=null;ui.connecting=null;pill();
+ if(m==="sim"){clearTimeout(ui.psT);if(ui.rw)ui.rw.clear();ui.snaps=[];ui.fs.units.forEach(u=>initState(u));if(!ui.running)toggleRun(true)}else{if(ui.running)toggleRun(true);ui.score=null;$("score").classList.remove("on")}
  if(m==="sim"&&!ui.sel){const p=mainPid();if(p)ui.sel={u:p.id}}
  ui.issues=validate(ui.fs,ui.cmp);chip();renderInsp();ui.dirty=true;requestAnimationFrame(()=>{fit();drawTrend()})}
 
@@ -72,11 +73,11 @@ export function drawTrend(){const c=$("tr"),W=c.clientWidth,Hh=c.clientHeight;if
 export let last=performance.now(),acc=0,lastTr=0,lastPane=0,lastIss=0,lastAdv=performance.now();
 const tripsOn=()=>ui.fs.units.filter(u=>(u.type==="trip"&&u.s.tr)||(u.type==="esd"&&u.p.on)).map(u=>u.tag);
 export function stepSim(n){if(ui.exam)return examSteps(n);const before=settings.get("pauseOnTrip")?tripsOn():null;
- for(let i=0;i<n;i++){step(ui.fs,ui.cmp,0.1);taskStep();tickScore(0.1);if(ui.fs.t-ui.lastSample>=0.499){sample();ui.lastSample=ui.fs.t}
+ for(let i=0;i<n;i++){if(scn())sync();step(ui.fs,ui.cmp,0.1);taskStep();tickScore(0.1);if(ui.fs.t-ui.lastSample>=0.499){sample();ui.lastSample=ui.fs.t}
   if(!ui.task){if(!ui.rw)ui.rw=createRewind(30,10);ui.rw.tick(ui.fs)}}
- if(before&&ui.running){const now=tripsOn().filter(t=>!before.includes(t));if(now.length){toggleRun();toast(`Paused: ${now.join(", ")} activated`,"w")}}}
+ if(before&&ui.running){const now=tripsOn().filter(t=>!before.includes(t));if(now.length&&!opWhy("pause")){toggleRun(true);toast(`Paused: ${now.join(", ")} activated`,"w")}}}
 /** Stops the run and shows the error instead of failing silently. */
-export function engineError(e){console.error(e);ui.engErr=String(e&&e.message||e);if(ui.running)toggleRun();const b=$("ebar");b.innerHTML=`<b>Simulation stopped.</b><span>${esc(ui.engErr)}</span><button data-ebx>Dismiss</button>`;b.classList.add("on")}
+export function engineError(e){console.error(e);ui.engErr=String(e&&e.message||e);if(ui.running)toggleRun(true);const b=$("ebar");b.innerHTML=`<b>Simulation stopped.</b><span>${esc(ui.engErr)}</span><button data-ebx>Dismiss</button>`;b.classList.add("on")}
 $("ebar").addEventListener("click",e=>{if(e.target.closest("[data-ebx]")){$("ebar").classList.remove("on");ui.engErr=null;poke()}});
 /* Timing. Process time advances in fixed 0.1 s steps (so a run replays identically) on a wall-clock
    accumulator driven by a timer, not by animation frames: a hidden or minimised window keeps simulating at

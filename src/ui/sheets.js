@@ -18,18 +18,19 @@ import { taskActs, taskAct, openTask, taskById, renderTaskPanel } from "./tasks.
 import { renderStart } from "./start.js";
 import { poke } from "./registry.js";
 import { recents, guardUnsaved, sheetFrom } from "./files.js";
+import { examLeaving, leaveExam } from "./exams.js";
 
 export function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));poke()}
 export function actsBar(){const ta=taskActs();if(ta!==null){$("acts").innerHTML=ta;return}const s=scnOf();$("acts").innerHTML=s?s.lesson.exps.map((x,i)=>`<button data-x="${i}" title="Apply this disturbance">⚡ ${esc(x.l)}</button>`).join("")+`<button data-x="r" aria-label="Restart" title="Restart the example">↺</button>`:""}
 $("acts").onclick=e=>{const b=e.target.closest("[data-x]");if(!b)return;if(ui.task){taskAct(+b.dataset.x);return}const s=scnOf();if(!s)return;if(b.dataset.x==="r"){openScenario(ui.fs.scn);return}const x=s.lesson.exps[+b.dataset.x];x.f(ui.fs);mark(x.l);changed(true);startScore(x.l);if(!ui.running)toggleRun()};
 /** Shows a sheet. Callers that know where it came from set ui.file afterwards. */
-export function openSheet(f,m,task){rec.clear();ui.task=task||null;ui.exam=null;document.documentElement.classList.toggle("tasking",!!ui.task);ui.fs=f;ui.fs.trend=ui.fs.trend||[];ui.fs.signals=ui.fs.signals||[];ui.fs.n=ui.fs.n||999;ui.fs.units.forEach(u=>initState(u));ui.fs.streams.forEach(s=>{s.s=s.s||{F:0,T:20,c:0,x:0,P:PATM}});
+export function openSheet(f,m,task){examLeaving();rec.clear();ui.task=task||null;ui.exam=null;document.documentElement.classList.toggle("tasking",!!ui.task);ui.fs=f;ui.fs.trend=ui.fs.trend||[];ui.fs.signals=ui.fs.signals||[];ui.fs.n=ui.fs.n||999;ui.fs.units.forEach(u=>initState(u));ui.fs.streams.forEach(s=>{s.s=s.s||{F:0,T:20,c:0,x:0,P:PATM}});
  ui.openN=(ui.openN||0)+1;ui.cmp=compile(ui.fs);ui.hist=[];ui.undoS=[];ui.redoS=[];ui.msel=[];ui.snaps=[];ui.ref=null;ui.engErr=null;ui.rw=null;ui.mod=false;ui.file=null;updUndo();ui.sel=null;ui.pick=null;ui.connecting=null;ui.lastSample=ui.fs.t;ui.speed=settings.get("speed");ui.score=null;$("score").classList.remove("on");$("ebar").classList.remove("on");
  $("nmI").value=ui.fs.name;show("sheet");openInsp(false);actsBar();renderTaskPanel(true);pill();setMode(m||"build");requestAnimationFrame(()=>{fit();renderAll()})}
 export function openScenario(id){const s=SCN.find(x=>x.id===id);if(!s)return goHome();const f=s.build();settle(f,900);f.scn=id;f.ev=[];openSheet(f,"sim");ui.file={kind:"example",ref:id,name:s.title};recents.touch({kind:"example",ref:id,name:s.title});poke();if(location.hash!=="#"+id)history.replaceState(null,"","#"+id)}
 export function newBlank(){const f=newSheet("New project");f.model={...MODEL_NEW};openSheet(f,"build");if(location.hash!=="#blank")history.replaceState(null,"","#blank")}
 /** Back to the start screen (the project closes). */
-export function goHome(){ui.exam=null;ui.task=null;ui.running=false;document.documentElement.classList.remove("tasking");show("home");renderStart();if(location.hash&&location.hash!=="#home")history.replaceState(null,"","#home")}
+export function goHome(){examLeaving();ui.exam=null;ui.task=null;ui.running=false;document.documentElement.classList.remove("tasking");show("home");renderStart();if(location.hash&&location.hash!=="#home")history.replaceState(null,"","#home")}
 /** Close the project, asking about unsaved work first. */
 export function closeProject(){guardUnsaved(()=>{ui.mod=false;goHome()},"closing the project")}
 export const loadMine=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(a)?a.filter(x=>x&&typeof x.name==="string"&&typeof x.data==="string"):[]}catch(_){return[]}};
@@ -53,4 +54,5 @@ export function importM(){modal(`<h3>Paste project text</h3><p class="msg">Paste
 export function toast(m,w){const d=document.createElement("div");d.className="toast"+(w?" "+w:"");d.textContent=m;d.setAttribute("role",w?"alert":"status");const T=$("toasts");T.appendChild(d);while(T.children.length>3)T.firstChild.remove();setTimeout(()=>d.remove(),w?4200:2800)}
 
 window.addEventListener("resize",()=>{if(ui.fs&&$("sheet").classList.contains("on"))drawTrend()});
-export function route_(){const h=location.hash.slice(1);if(taskById(h)){if(!ui.task||ui.task.def.id!==h||!$("sheet").classList.contains("on"))openTask(h)}else if(SCN.some(s=>s.id===h)){if(!ui.fs||ui.fs.scn!==h||!$("sheet").classList.contains("on"))openScenario(h)}else if(h==="blank"){if(!ui.fs||ui.fs.scn||!$("sheet").classList.contains("on"))newBlank()}else if(h!=="exam")goHome()}
+export function route_(){const h=location.hash.slice(1);if(ui.exam){if(h!=="exam"){history.replaceState(null,"","#exam");leaveExam(goHome)}return}
+ if(taskById(h)){if(!ui.task||ui.task.def.id!==h||!$("sheet").classList.contains("on"))openTask(h)}else if(SCN.some(s=>s.id===h)){if(!ui.fs||ui.fs.scn!==h||!$("sheet").classList.contains("on"))openScenario(h)}else if(h==="blank"){if(!ui.fs||ui.fs.scn||!$("sheet").classList.contains("on"))newBlank()}else goHome()}

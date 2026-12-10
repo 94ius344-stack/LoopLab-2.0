@@ -10,6 +10,7 @@ import { ui, $, pd, building } from "./state.js";
 import { isFree, compatible, whyNot, midOf } from "./canvas.js";
 import { snap, feedRule, changed, select, openInsp, viewCenter, ensureVisible, streamAt, selectedUnits } from "./edit.js";
 import { toast } from "./sheets.js";
+import { scn, editable, editWhy, addWhy, linkWhy } from "./access.js";
 
 export function mk(it,x,y){const I=ITEMS[it];const p={...(I.p||{})};if(I.t==="tx"){p.v=p.v||KINDS[p.k].v[0]}if(I.t==="pid")p.cm=false;return addUnit(ui.fs,I.t,snapG(x),snapG(y),p)}
 export function findFree(type,x,y){const b=TYPES[type].box;const segs=[];for(const s of ui.fs.streams){const p=s._p||route(ui.fs,s.a,s.b);for(let i=0;i<p.length-1;i++)segs.push([p[i],p[i+1]])}
@@ -31,6 +32,7 @@ export const freeIn=(u,n)=>!ui.fs.signals.some(g=>g.b[0]===u.id&&g.b[1]===n);
 export function finalPorts(u,kind,self){if(self&&u.id===self.id)return[];return finals(u,kind).filter(n=>freeIn(u,n))}
 export function targetName(u){const s=ui.fs.streams.find(x=>x.id===u.p.tg);if(s){const a=unitBy(ui.fs,s.a[0]),b=unitBy(ui.fs,s.b[0]);return`${a?a.tag:"?"} → ${b?b.tag:"?"}`}const t=unitBy(ui.fs,u.p.tg);return t?t.tag:"—"}
 export function commission(p,cb){ui.cmp=compile(ui.fs);const pvSrc=srcOf(ui.cmp,p,"pv"),og=ui.fs.signals.find(g=>g.a[0]===p.id&&g.a[1]==="op");if(!pvSrc||!og)return;
+ if(scn()){const t=unitBy(ui.fs,og.b[0]);p.p.op=t&&t.type==="valve"?t.p.open:p.p.op;p.p.mode="MAN";p.s.I=p.p.op;p.p.cm=true;toast(`${p.tag} is in MAN. Set its tuning, then switch to AUTO`);return}
  const inf=info(ui.cmp,pvSrc),num=numOf(pvSrc.tag)[1]||String(loopNo(ui.fs));
  if(/^XIC-/.test(p.tag))p.tag=`${inf.l}IC-${num}`;
  const tgt=unitBy(ui.fs,og.b[0]);if(tgt&&tgt.type==="valve"&&/^HV-/.test(tgt.tag))tgt.tag=`${inf.l}V-${num}`;
@@ -59,13 +61,13 @@ export function done(u){if(!u)return;ui.dirty=true;changed();select({u:u.id});en
 /* Connections are manual: adding equipment only places it. Hold Ctrl to show every port, then drag from one
    port to another to link them; release a pipe on empty canvas to end it in a product (or start it from a feed).
    Transmitters attach to what they are dropped on or dragged next to. */
-export function smartAdd(it){if(!ui.fs||!building())return;const I=ITEMS[it];if(!I)return;const A=anchorU();
+export function smartAdd(it){if(!ui.fs)return;const I=ITEMS[it];if(!I)return;{const w=addWhy(it);if(w){toast(w,"w");return}}const A=anchorU();
  snap();const u=A?(z=>mk(it,z.x,z.y))(findFree(I.t,A.x+(TYPES[I.t].sig||I.t==="tx"?100:170),A.y+(TYPES[I.t].sig||I.t==="tx"?-90:0))):placeFree(it);
  if(I.t==="tx"){u.p.tg=null;toast(`${u.tag} placed · drag it onto the equipment or pipe it measures`)}
  done(u)}
 /** Ends a dragged pipe on empty canvas: an outlet gets a product there, an inlet gets a feed. */
-export function dropOpen(x,y){const c=ui.connecting;if(!c||c.k!=="p")return false;const from=unitBy(ui.fs,c.u);if(!from)return false;
- snap();const out=c.d==="out",z=findFree(out?"product":"feed",x+(out?30:-30),y),u=mk(out?"product":"feed",z.x,z.y);
+export function dropOpen(x,y){const c=ui.connecting;if(!c||c.k!=="p")return false;const from=unitBy(ui.fs,c.u);if(!from)return false;const out=c.d==="out";{const w=addWhy(out?"product":"feed");if(w){toast(w,"w");return false}}
+ snap();const z=findFree(out?"product":"feed",x+(out?30:-30),y),u=mk(out?"product":"feed",z.x,z.y);
  if(out)addStream(ui.fs,from,c.n,u,"in");else addStream(ui.fs,u,"out",from,c.n);
  ui.connecting=null;changed();pill();select({u:u.id});return true}
 export function sensorTargets(k){return targetsFor(ui.fs,k)}
@@ -98,7 +100,7 @@ export function addTrip(A){const go=sen=>pickFinal("ts",null,"Tap what the trip 
  if(A&&(A.type==="tank"||A.type==="drum")){snap();const k=A.type==="tank"?"tx:LT":"tx:PT",b=boxOf(A),z=findFree("tx",b[0]-44,b[1]+24),u=mk(k,z.x,z.y);u.p.tg=A.id;freshRange(u);u.p.h=null;u.p.l=null;changed();return go(u)}
  const c=ui.fs.units.filter(u=>u.type==="tx"&&!u.p.ind);if(!c.length){toast("Add a sensor first","w");return}if(c.length===1)return go(c[0]);
  startPick("Tap the sensor",o=>!!o.u&&o.u.type==="tx"&&!o.u.p.ind,o=>go(o.u))}
-export function placeAt(it,x,y){if(!building())return;const I=ITEMS[it],T=TYPES[I.t];snap();let u=null;
+export function placeAt(it,x,y){{const w=addWhy(it);if(w){toast(w,"w");return}}const I=ITEMS[it],T=TYPES[I.t];snap();let u=null;
  if(I.t==="tx"){u=mk(it,x,y);if(attachNearest(ui.fs,u,x,y,280))freshRange(u);else toast(`${u.tag} is not attached · drag it onto what it measures`,"w")}
  else u=mk(it,x,y);
  done(u)}
@@ -106,11 +108,11 @@ export function handlePort(uid,pn){const u=unitBy(ui.fs,uid),p=portOf(u,pn);if(!
  if(!ui.connecting){ui.connecting={u:uid,n:pn,k:p.k,d:p.d};pill();ui.dirty=true;return}
  if(ui.connecting.u===uid&&ui.connecting.n===pn){ui.connecting=null;ui.dirty=true;pill();return}
  {const why=whyNot(ui.connecting,u,p);if(why){toast(why,"w");return}}
- snap();const c=ui.connecting,A=c.d==="out"?{u:c.u,n:c.n}:{u:uid,n:pn},B=c.d==="out"?{u:uid,n:pn}:{u:c.u,n:c.n};const ua=unitBy(ui.fs,A.u),ub=unitBy(ui.fs,B.u);
+ const c=ui.connecting,A=c.d==="out"?{u:c.u,n:c.n}:{u:uid,n:pn},B=c.d==="out"?{u:uid,n:pn}:{u:c.u,n:c.n};{const w=linkWhy(p.k,[A.u,A.n],[B.u,B.n]);if(w){toast(w,"w");return}}snap();const ua=unitBy(ui.fs,A.u),ub=unitBy(ui.fs,B.u);
  if(p.k==="p")addStream(ui.fs,ua,A.n,ub,B.n);
  else{addSignal(ui.fs,ua,A.n,ub,B.n);for(const q of[ua,ub])if(q.type==="pid"&&q.p.cm===false){ui.cmp=compile(ui.fs);if(srcOf(ui.cmp,q,"pv")&&ui.fs.signals.some(g=>g.a[0]===q.id&&g.a[1]==="op"))commission(q)}}
  ui.connecting=null;changed();pill()}
-export function del(){if(!building())return;const us=selectedUnits();if(!ui.sel&&!us.length)return;snap();
+export function del(){if(!editable())return;const us=selectedUnits();if(!ui.sel&&!us.length)return;{const no=[...us,...(ui.sel&&(ui.sel.s||ui.sel.g)?[{id:ui.sel.s||ui.sel.g}]:[])].map(editWhy).find(w=>w);if(no){toast(no,"w");return}}snap();
  for(const u of us){
   if(TYPES[u.type].inline){const si=ui.fs.streams.find(s=>s.b[0]===u.id&&s.b[1]==="in"),so=ui.fs.streams.find(s=>s.a[0]===u.id&&s.a[1]==="out");if(si&&so){si.b=so.b.slice();ui.fs.units.forEach(t=>{if(t.type==="tx"&&t.p.tg===so.id)t.p.tg=si.id});ui.fs.streams=ui.fs.streams.filter(s=>s!==so)}}
   ui.fs.streams=ui.fs.streams.filter(s=>s.a[0]!==u.id&&s.b[0]!==u.id);ui.fs.signals=ui.fs.signals.filter(g=>g.a[0]!==u.id&&g.b[0]!==u.id);ui.fs.units=ui.fs.units.filter(x=>x!==u)}

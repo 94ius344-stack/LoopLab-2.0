@@ -1,0 +1,109 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* Performance report after troubleshooting or an exam, and the instructor's review of it (same page).
+   It only shows what assessment/report.js computed from the run; a figure that was not measured is left out. */
+import { $ } from "./state.js";
+import { ico } from "./icons.js";
+import { esc } from "./symbols.js";
+import { poke } from "./registry.js";
+import { EFFECT, costCurve } from "../assessment/report.js";
+
+const T = s => s === null || s === undefined ? "—" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const P = x => x === null || x === undefined ? "—" : `${Math.round(x * 100)} %`;
+const N = (v, d = 3) => v === null || v === undefined || !isFinite(v) ? "—" : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en") : String(+(+v).toPrecision(d));
+const STATUS = { recovered: "Plant recovered", "gave up": "Stopped before recovery", completed: "Completed", submitted: "Handed in early", expired: "Time ran out", stopped: "Stopped early" };
+const tbl = (head, rows, cls = "") => rows.length ? `<table class="rp-t ${cls}">${head ? `<thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead>` : ""}<tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>` : "";
+
+/* ---------- charts ---------- */
+const CH = new Map(); let chN = 0;
+const W = 780, L = 46, RR = 10, TP = 8, B = 20;
+const ticks = (lo, hi, n) => { const raw = (hi - lo) / n, m = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].map(k => k * m).find(k => k >= raw), out = []; for (let v = Math.ceil(lo / s - 1e-9) * s; v <= hi + 1e-9; v += s) out.push(+v.toPrecision(10)); return out };
+/** c: { title, unit, s: [{l, cls, f(record)}], rows: records with t, band?, lo?, hi?, marks: [{t, l}], h? } */
+function chart(c) {
+ const H = c.h || 150, all = c.rows.flatMap(r => c.s.map(s => s.f(r))).filter(v => Number.isFinite(v)); if (!all.length) return "";
+ if (c.band) all.push(c.band.lo, c.band.hi);
+ let lo = c.lo ?? Math.min(...all), hi = c.hi ?? Math.max(...all); if (hi - lo < 1e-9) { hi += 1; lo -= 1 } if (c.lo === undefined) { const p = (hi - lo) * 0.06; lo -= p; hi += p }
+ const t1 = Math.max(1, c.rows[c.rows.length - 1].t), X = t => L + t / t1 * (W - L - RR), Y = v => TP + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (H - TP - B), id = "c" + chN++;
+ const path = s => { let d = "", on = false; for (const r of c.rows) { const v = s.f(r); if (!Number.isFinite(v)) { on = false; continue } d += `${on ? "L" : "M"}${X(r.t).toFixed(1)} ${Y(v).toFixed(1)}`; on = true } return d };
+ const st = [60, 120, 300, 600, 900, 1800].find(s => t1 / s <= 9) || 3600, xt = []; for (let t = 0; t <= t1 + 1; t += st) xt.push(t);
+ let last = -99; const mk = (c.marks || []).filter(m => m.t <= t1).map(m => { const x = X(m.t), show = x - last > 12; if (show) last = x; return `<line class="mk" x1="${x}" x2="${x}" y1="${TP}" y2="${H - B}"/>${show ? `<text class="mn" x="${x + 3}" y="${TP + 8}">${m.n}</text>` : ""}` }).join("");
+ CH.set(id, { ...c, t1, X, Y, H });
+ return `<figure class="rp-c"><figcaption><b>${esc(c.title)}</b><span>${esc(c.unit || "")}</span>${c.s.length > 1 || c.band ? `<span class="lg">${c.s.map(s => `<i class="${s.cls}"></i>${esc(s.l)}`).join(" ")}${c.band ? `<i class="bd"></i>limits ${N(c.band.lo)}–${N(c.band.hi)}` : ""}</span>` : ""}</figcaption>
+<svg viewBox="0 0 ${W} ${H}" data-ch="${id}" role="img" aria-label="${esc(c.title)} against time">${c.band ? `<rect class="bd" x="${X(Math.min(t1, c.band.from || 0))}" width="${X(t1) - X(Math.min(t1, c.band.from || 0))}" y="${Y(c.band.hi)}" height="${Math.max(1, Y(c.band.lo) - Y(c.band.hi))}"/>` : ""}
+${ticks(lo, hi, 3).map(v => `<line class="gr" x1="${L}" x2="${W - RR}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 6}" y="${Y(v) + 3.5}" text-anchor="end">${N(v, 4)}</text>`).join("")}${xt.map(t => `<text class="ax" x="${X(t)}" y="${H - 5}" text-anchor="middle">${T(t)}</text>`).join("")}${mk}${c.s.map(s => `<path class="ln ${s.cls}" d="${path(s)}"/>`).join("")}<g class="hv"></g></svg><div class="rp-tip"></div></figure>`
+}
+document.addEventListener("pointermove", e => {
+ const v = e.target.closest && e.target.closest("svg[data-ch]"); document.querySelectorAll(".rp-tip.on").forEach(x => { if (!v || x.previousElementSibling !== v) { x.classList.remove("on"); const h = x.previousElementSibling.querySelector(".hv"); if (h) h.innerHTML = "" } }); if (!v) return;
+ const c = CH.get(v.dataset.ch); if (!c) return; const b = v.getBoundingClientRect(), t = ((e.clientX - b.left) / b.width * W - L) / (W - L - RR) * c.t1;
+ const r = c.rows.reduce((p, q) => Math.abs(q.t - t) < Math.abs(p.t - t) ? q : p), x = c.X(r.t);
+ v.querySelector(".hv").innerHTML = `<line x1="${x}" x2="${x}" y1="${TP}" y2="${c.H - B}"/>` + c.s.map(s => Number.isFinite(s.f(r)) ? `<circle class="${s.cls}" cx="${x}" cy="${c.Y(s.f(r))}" r="4"/>` : "").join("");
+ const tip = v.nextElementSibling; tip.innerHTML = `<b>${T(r.t)}</b>${c.s.map(s => `<span><i class="${s.cls}"></i>${esc(s.l)}: ${N(s.f(r), 4)}</span>`).join("")}`; tip.classList.add("on");
+ tip.style.left = `${Math.min(b.width - tip.offsetWidth - 4, Math.max(0, x / W * b.width + 10))}px`
+});
+const meter = f => `<span class="rp-m"><i style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%"></i></span>`;
+
+/* ---------- sections ---------- */
+function marks(R) { const M = [...R.faults.map(f => ({ t: f.t, l: `${f.tag}: ${f.l.toLowerCase()} began` })), ...R.faults.filter(f => f.repaired !== null).map(f => ({ t: f.repaired, l: `${f.tag} repaired` })), ...R.line.filter(x => x.k === "plant" && /^Dist/.test(x.l)).map(x => ({ t: x.t, l: x.l }))].sort((a, b) => a.t - b.t); M.forEach((m, i) => { m.n = i + 1 }); return M }
+function overview(R, o) {
+ const nF = R.faults.length, fixed = R.faults.filter(f => f.repaired !== null).length, k = [["Process time", T(R.t), R.limit && !/recovered|gave/.test(R.status) ? `of ${T(R.limit)}` : ""]];
+ if (R.session && Number.isFinite(R.session.used)) k.push(["Real time", T(R.session.used), R.session.allowed ? `of ${T(R.session.allowed)}` : ""]);
+ if (R.quality !== null) k.push(["Product quality", P(R.quality), "of the time on specification"]);
+ if (R.steady !== null) k.push(["Inside all limits", P(R.steady), "of the time run"]);
+ if (nF) k.push(["Faults repaired", `${fixed} / ${nF}`, ""]);
+ k.push(["Safety events", String(R.safety.length), R.safety.length ? R.safety.map(s => s.tag).join(", ") : "none"]);
+ if (R.econ) k.push(["Operating cost", `${N(R.econ.total, 4)} ${esc(R.econ.cur)}`, R.econ.on > 0 ? `${N(R.econ.total / R.econ.on)} per m³ of good product` : "no product on specification"]);
+ return `<section id="rp-over"><div class="rp-top"><div class="rp-g"><span>${o.review ? "Measured score" : "Grade"}</span><b>${R.score}</b><em>/ 100</em><small>${esc(STATUS[(R.session && R.session.status) || R.status] || R.status)}</small></div>
+<div class="rp-cat">${R.cats.map(c => `<div><span>${esc(c.cat)}</span>${meter(c.f)}<b>${N(c.f * 100)} %</b><em>weight ${N(c.w)}</em></div>`).join("")}</div></div>
+<dl class="rp-k">${k.map(([l, v, s]) => `<div><dt>${l}</dt><dd>${v}</dd><small>${esc(s)}</small></div>`).join("")}</dl>
+${R.good.length || R.weak.length ? `<div class="rp-2"><div><h3>Went well</h3><ul>${R.good.map(x => `<li>${esc(x)}</li>`).join("") || "<li>Nothing recorded</li>"}</ul></div><div><h3>To improve</h3><ul>${R.weak.map(x => `<li>${esc(x)}</li>`).join("") || "<li>Nothing recorded</li>"}</ul></div></div>` : ""}
+<h3>How the score is made up</h3>${tbl(["Objective", "Result", "Points"], R.lines.map(l => [esc(l.l), esc(l.why), `${N(l.v)} / ${N(l.w)}`]), "n3")}</section>`
+}
+function operation(R, M) {
+ const C = R.bands.map(b => chart({ title: b.tag + (b.type === "quality" ? " (product quality)" : ""), unit: b.u, band: b, rows: R.ser, marks: M, s: [{ l: "process", cls: "p1", f: r => r.x[b.tag] && r.x[b.tag][0] }, ...(R.ser.some(r => r.x[b.tag] && r.x[b.tag][1] !== null && Math.abs(r.x[b.tag][1] - r.x[b.tag][0]) > (b.hi - b.lo) * 0.1) ? [{ l: "instrument showed", cls: "p4", f: r => r.x[b.tag] ? r.x[b.tag][1] : null }] : [])] })).join("");
+ const loops = Object.keys((R.ser[0] || { c: {} }).c);
+ const L2 = loops.map(tag => chart({ title: tag, unit: "% of range", lo: 0, hi: 100, h: 120, rows: R.ser, marks: M, s: [{ l: "PV", cls: "p1", f: r => r.c[tag] && r.c[tag][0] }, { l: "set point", cls: "sp", f: r => r.c[tag] && r.c[tag][1] }, { l: "output", cls: "p3", f: r => r.c[tag] && r.c[tag][2] }] })).join("");
+ if (!C && !L2) return "";
+ return `<section id="rp-op"><h2>Operation</h2>${C}${M.length ? `<ol class="rp-mk">${M.map(m => `<li>${T(m.t)} ${esc(m.l)}</li>`).join("")}</ol>` : ""}
+${tbl(["Measurement", "Limits", "Lowest", "Highest", "Time outside", "Counted inside"], R.bands.map(b => [esc(b.tag), `${N(b.lo)} – ${N(b.hi)} ${esc(b.u)}`, N(b.min), N(b.max), T(b.out) + (b.excused > 1 ? ` (${T(b.excused)} excused)` : ""), P(b.f)]))}
+${R.bands.some(b => b.excused > 1) ? `<p class="note">Time outside the limits during the first 2 min after an upset or a repair is excused: nobody can prevent it.</p>` : ""}
+${R.eps.length ? `<h3>Excursions and recoveries</h3>${tbl(["Measurement", "Left limits", "Back inside", "Furthest value"], R.eps.map(e => [esc(e.tag), T(e.t0), e.t1 === null ? "not recovered" : `${T(e.t1)} (after ${T(e.t1 - e.t0)})`, `${N(e.peak)} ${esc(e.u)}`]))}` : ""}
+${L2 ? `<details class="rp-d"><summary>Controllers (${loops.length})</summary>${L2}</details>` : ""}</section>`
+}
+function faults(R) {
+ const s = R.stats, eff = R.acts.filter(a => a.effect);
+ return `<section id="rp-act"><h2>Faults and actions</h2>
+${R.faults.length ? tbl(["Fault", "Began", "Checked in field", "Repair ordered", "Repaired", "Limits held meanwhile"], R.faults.map(f => [`${esc(f.tag)}: ${esc(f.l.toLowerCase())}`, T(f.t), T(f.checked), T(f.ordered), f.repaired === null ? "not repaired" : T(f.repaired), P(f.held)])) : `<p>No fault occurred in this run.</p>`}
+${R.jobs.length ? `<h3>Field repairs</h3>${tbl(["Job", "Ordered", "Result"], R.jobs.map(j => [`${esc(j.tag)}: ${esc(j.l.toLowerCase())}`, T(j.t0), j.fixed ? "Fixed the fault" : j.needed ? "Useful" : "Not needed"]))}` : ""}
+${eff.length ? `<h3>Operating changes and what followed</h3>${tbl(["Time", "Change", "What followed"], eff.map(a => [T(a.t), esc(a.l), `<span class="ef ${a.effect}">${EFFECT[a.effect]}</span>`]))}<p class="note">“What followed” compares the average distance from the limits before and after a change. It shows sequence, not proof of cause, and it does not change the score.</p>` : ""}
+<h3>Statistics</h3>${tbl(null, [["Set point changes", s.spChanges], ["Mode changes", s.modeChanges], ["Manual output, valve and speed moves", s.opMoves], ["Items added", s.added], ["Field checks", s.checks], ["Time with an alarm active", `${T(s.alarmTime)} (most at once: ${s.alarmMax})`], ...(s.refused ? [["Actions refused by the scenario", s.refused]] : [])], "n2")}
+${R.safety.length ? `<h3>Safety events</h3>${tbl(["Event", "Start", "End"], R.safety.map(x => [`${esc(x.l)}: ${esc(x.tag)}`, T(x.t0), x.t1 === null ? "still active" : T(x.t1)]))}` : ""}</section>`
+}
+function cost(R) {
+ const E = R.econ, used = R.use.filter(u => u.qty > 0);
+ if (!E) return used.length ? `<section id="rp-eco"><h2>Consumption</h2>${tbl(["Resource", "Used"], used.map(u => [esc(u.l), `${N(u.qty)} ${u.unit}`]), "n2")}<p class="note">Metered by the simulation. Cost was not part of this score.</p></section>` : "";
+ const S = E.score, mx = Math.max(...E.lines.map(l => l.cost), 1e-9), c = costCurve(R), cur = esc(E.cur);
+ return `<section id="rp-eco"><h2>Economics</h2>
+<table class="rp-t rp-bar"><thead><tr><th>Category</th><th>Used</th><th>Price</th><th></th><th>Cost (${cur || "units"})</th></tr></thead><tbody>${E.lines.slice().sort((a, b) => b.cost - a.cost).map(l => `<tr title="${esc(l.l)}: ${N(l.cost, 4)} ${cur}"><td>${esc(l.l)}</td><td>${N(l.qty)} ${l.unit}</td><td>${N(l.price)}</td><td>${meter(l.cost / mx)}</td><td>${N(l.cost, 4)}</td></tr>`).join("")}<tr class="sum"><td>Total</td><td></td><td></td><td></td><td>${N(E.total, 4)}</td></tr></tbody></table>
+${c && c.length > 1 ? chart({ title: "Cumulative operating cost", unit: E.cur, rows: c.map(([t, v]) => ({ t, v })), lo: 0, h: 130, hi: Math.max(...c.map(x => x[1])) * 1.05 || 1, s: [{ l: "cost", cls: "p1", f: r => r.v }] }) : ""}
+<h3>Economic score: ${P(S.f)}</h3>${tbl(["", "This run", S.kind === "reference" ? "Reference solution" : "Undisturbed plant, no operator"], [["Cost per m³ of product on specification", N(S.c), N(S.cr)], ["Product on specification, m³", N(E.on), S.on ? N(S.on) : "—"]])}
+<p>${S.c === null || S.c === undefined ? "" : `Cost ratio ${N(S.ratio)}. Full marks at ${N(S.full)} or less, none at ${N(S.zero)} or more: price part ${P(S.price)}. `}${S.f > 0 ? `Score = price part ${P(S.price)} × quality ${P(S.quality)} × production ${P(S.prodF)} = ${P(S.f)}.` : esc(S.why) + "."}</p>
+<p class="note">${S.kind === "baseline" ? "The comparison is the same plant with its disturbances but without faults or operator. It is a yardstick, not the cheapest possible operation. " : ""}Cost counts only when the product was on specification at least ${P(S.gate)} of the time and nothing was released, so shutting down or making poor product never pays.</p></section>`
+}
+const LK = { plant: "Plant", act: "Student", crew: "Crew", report: "Report", safety: "Safety", alarm: "Alarm", ok: "Recovered", note: "" };
+const timeline = R => `<section id="rp-line"><h2>Timeline</h2><table class="rp-t rp-l"><tbody>${R.line.map(x => `<tr class="k-${x.k}"><td>${T(x.t)}</td><td>${LK[x.k] ?? ""}</td><td>${esc(x.l)}${x.effect && x.effect !== "none" ? ` <span class="ef ${x.effect}">${EFFECT[x.effect]}</span>` : ""}</td></tr>`).join("")}</tbody></table></section>`;
+
+/** Opens the report. o: { title, sub, review, head (HTML before), tail (HTML after the overview), buttons: [{l, f, on}], onClose } */
+let cur = null;
+export function openReport(R, o) {
+ CH.clear(); cur = o; const M = marks(R), S = [["rp-over", "Result", overview(R, o)], ["rp-op", "Operation", operation(R, M)], ["rp-act", "Faults and actions", faults(R)], ["rp-eco", R.econ ? "Economics" : "Consumption", cost(R)], ["rp-sol", o.tailName || "", o.tail ? `<section id="rp-sol">${o.tail}</section>` : ""], ["rp-line", "Timeline", timeline(R)]].filter(s => s[2]);
+ const p = $("page"); p.dataset.kind = "report"; p.innerHTML = `<nav aria-label="Report sections"><button class="back" data-rpclose>${ico("x")} ${esc(o.close || "Close report")}</button><h2>Report</h2>${S.map(([id, l]) => `<button data-rpgo="${id}">${esc(l)}</button>`).join("")}<div class="rp-b">${(o.buttons || []).map((b, i) => `<button data-rpb="${i}" class="${b.on ? "on" : ""}">${esc(b.l)}</button>`).join("")}</div></nav>
+<div class="pc rp"><div><h1>${esc(o.title)}</h1><p class="lead">${esc(o.sub || "")}</p>${o.head || ""}${S.map(s => s[2]).join("")}</div></div>`;
+ p.classList.add("on"); p.querySelector(".pc").scrollTop = 0; poke()
+}
+export function closeReport() { $("page").classList.remove("on"); const o = cur; cur = null; poke(); if (o && o.onClose) o.onClose() }
+$("page").addEventListener("click", e => {
+ if ($("page").dataset.kind !== "report") return;
+ if (e.target.closest("[data-rpclose]")) return closeReport();
+ const g = e.target.closest("[data-rpgo]"); if (g) { const s = $(g.dataset.rpgo); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); return }
+ const b = e.target.closest("[data-rpb]"); if (b && cur) cur.buttons[+b.dataset.rpb].f()
+});
