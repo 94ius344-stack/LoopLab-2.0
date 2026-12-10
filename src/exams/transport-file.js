@@ -13,7 +13,7 @@ const b64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s +=
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
 export function encodeExam(pkg) {
- return JSON.stringify({ format: "looplab-exam-file", v: VERSION, app: "LoopLab", copyright: COPY, id: pkg.id, code: pkg.code, title: pkg.title, data: b64(xor(enc.encode(JSON.stringify(pkg)), pkg.id)) }, null, 1)
+ return JSON.stringify({ format: "looplab-exam-file", v: pkg.v || VERSION, app: "LoopLab", copyright: COPY, id: pkg.id, code: pkg.code, title: pkg.title, data: b64(xor(enc.encode(JSON.stringify(pkg)), pkg.id)) }, null, 1)
 }
 /** Returns {pkg} or {error}. */
 export function decodeExam(text) {
@@ -49,8 +49,9 @@ export function joinExam(text, code) {
  return { pkg: r.pkg }
 }
 
-export function makeResult(pkg, ex, student, claimed, at) {
- return { format: "looplab-result", v: VERSION, app: "LoopLab", copyright: COPY, examId: pkg.id, code: pkg.code, title: pkg.title, student, at, endN: ex.n, finished: ex.done, claimed, log: ex.log, resumes: ex.resumes || [] }
+/** session (format 2): real-time record of the attempt, as this computer saw it. */
+export function makeResult(pkg, ex, student, claimed, at, session) {
+ return { format: "looplab-result", v: pkg.v || VERSION, app: "LoopLab", copyright: COPY, examId: pkg.id, code: pkg.code, title: pkg.title, student, at, endN: ex.n, finished: ex.done, claimed, log: ex.log, resumes: ex.resumes || [], ...(session ? { session } : {}) }
 }
 export function encodeResult(r) { return JSON.stringify(r) }
 export function decodeResult(text) {

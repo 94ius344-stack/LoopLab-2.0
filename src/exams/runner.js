@@ -4,24 +4,40 @@
    from {exam, action log} reproduces the run step for step.
    The live app calls  recordUI(fs, ex)  before each batch of steps (it logs whatever the student changed
    since the last step, with the step number) and  advance(fs, cmp, ex)  for every 0.1 s step.
-   Replay applies the same log entries at the same step numbers. */
+   Replay applies the same log entries at the same step numbers.
+   Format 2 exams use the scenario run (scenarios/run.js): permissions, field crew, statistics, cost. Format 1 exams keep
+   their original bookkeeping and marking; a gate (also a scenario run) only enforces what a student could do then. */
 import { step, byTag, setFault, repair, initState, alarms, FAULTS } from "../engine.js";
 import { buildBase } from "../scenarios/bases.js";
+import { V2, startOf } from "./package.js";
+import { createRun, commit, act, tick, seal, faultStarted, disturbed, sendJob, sendCheck, crewWhy, note as runNote } from "../scenarios/run.js";
+import { EXAM_V1 } from "../scenarios/policy.js";
+import { ACTIONS, WORK_TIME, jobsFor, fieldReport } from "../scenarios/maintenance.js";
+import { costOf } from "../economics/meter.js";
 
 export const DT = 0.1, REPAIR_DELAY = 60;
 const S_FIELDS = ["I", "shed", "tr"];                     // runtime state an operator can change (bumpless OP, shed flag, trip reset)
 const SAFETY = { over: "Tank overflow", trip: "Safety trip", relief: "Relief device opened", rupture: "Vessel rupture" };
 const prim = v => v === null || ["number", "string", "boolean"].includes(typeof v);
 
+export const isV2 = ex => ex.pkg.v === V2;
 export function startExam(pkg) {
+ if (pkg.v === V2) return startV2(pkg);
  const fs = buildBase(pkg.base); fs.name = pkg.title; fs.seed = pkg.seed; delete fs.rng; fs.ev = [];
  fs.units.forEach(u => initState(u));
  const ex = {
   pkg, n: 0, log: [], fired: {}, faults: [], diags: [], safety: {}, events: [], done: false,
   hold: pkg.objectives.map(() => ({ n: 0, ok: 0, iae: 0 })), alarmSec: 0, alarmMax: 0, traj: [], _base: null
  };
- ex._base = opState(fs); return { fs, ex }
+ ex._base = opState(fs); ex.gate = createRun(fs, { policy: EXAM_V1, grace: 0 }); return { fs, ex }
 }
+function startV2(pkg) {
+ const fs = startOf(pkg); fs.name = pkg.title; fs.seed = pkg.seed; delete fs.rng; fs.ev = []; fs.units.forEach(u => initState(u));
+ const ex = Object.assign(createRun(fs, { policy: pkg.allow, objectives: pkg.objectives, limit: pkg.limit, econ: pkg.objectives.some(o => o.type === "cost") ? pkg.econ : null }), { pkg, fired: {}, diags: [], done: false });
+ return { fs, ex }
+}
+/** Permissions and crew of an exam, whatever its format. */
+export const runOf = ex => ex.gate || ex;
 
 /** Operator-changeable values of the whole sheet: every primitive parameter plus a few state fields. */
 export function opState(fs) {
@@ -32,17 +48,43 @@ export function opState(fs) {
  }
  return m
 }
-/** Log everything changed since the last step. Call before stepping. */
+/** Log everything changed since the last step. Call before stepping. Changes the exam does not allow are put back.
+    Returns { changed (recompile), rejected: [reasons] }. */
 export function recordUI(fs, ex) {
+ if (isV2(ex)) return commit(fs, ex);
+ ex.gate.n = ex.n; ex.gate._base = ex._base; const r = commit(fs, ex.gate);
  const now = opState(fs);
  for (const [k, v] of now) if (ex._base.get(k) !== v) { const [tag, w, f] = k.split("|"); ex.log.push({ n: ex.n, tag, w, f, v }) }
- ex._base = now
+ ex._base = now; return r
 }
 function applyEntry(fs, e) { const u = byTag(fs, e.tag); if (!u) return; (e.w === "s" ? u.s : u.p)[e.f] = e.v }
 
 /** One 0.1 s step plus exam bookkeeping. */
 export function advance(fs, cmp, ex, log) {
- step(fs, cmp, DT); ex.n++; tickExam(fs, ex, log); ex._base = opState(fs)
+ step(fs, cmp, DT); ex.n++;
+ if (isV2(ex)) { events2(fs, ex, log); tick(fs, cmp, ex, log); seal(fs, ex); if (ex.n * DT >= ex.pkg.limit - 1e-9 && !ex.done) { ex.done = true; runNote(ex, "Process run complete", log) } return }
+ tickExam(fs, ex, log); seal(fs, ex.gate); ex._base = ex.gate._base; const c = ex.gate.crew; ex.gate.n = ex.n;
+ if (c && ex.n * DT >= c.until) { const u = byTag(fs, c.tag), text = c.kind === "check" ? fieldReport(fs, cmp, u) : ACTIONS[c.a].done + (c.ok ? "" : "; nothing was found wrong with that"); ex.gate.crew = null; ex.gate.reports.push({ t: ex.n * DT, tag: c.tag, text, kind: c.kind, needed: c.ok }); if (log) log(`${c.tag}: ${text}`) }
+}
+const due = (fs, ex, e, i) => { if (ex.fired[i] || ex.n * DT < e.t) return false; if (!e.when) return true; const w = byTag(fs, e.when.tag), v = w && w.s.tv; return e.when.op === ">" ? v > e.when.v : v < e.when.v };
+function events2(fs, ex, log) {
+ ex.pkg.events.forEach((e, i) => {
+  if (!due(fs, ex, e, i)) return; ex.fired[i] = true; const u = byTag(fs, e.tag);
+  if (e.kind === "fault") { setFault(u, e.k, fs.t, e.p); faultStarted(ex, e.tag, e.k, i) } else { u.p[e.field] = e.value; disturbed(ex, `${e.tag} ${e.field} ${e.value}`) }
+ })
+}
+/** Sends the field crew from an exam: a check, or job a. Returns "" or the reason it was refused. */
+export function sendCrew(fs, ex, tag, a, log) {
+ if (isV2(ex)) return a ? sendJob(fs, ex, tag, a, log) : sendCheck(fs, ex, tag, log);
+ const g = ex.gate; g.n = ex.n; if (!a) return sendCheck(fs, g, tag, log);
+ const u = byTag(fs, tag); if (!u || !ACTIONS[a].fixes.length || !jobsFor(u).some(j => j.k === a)) return "That job does not apply there"; const why = crewWhy(g, u); if (why) return why;
+ const f = ex.faults.find(x => x.tag === tag && x.diagT === null && ACTIONS[a].fixes.includes(x.k)), r = diagnoseExam(fs, ex, { tag, k: f ? f.k : ACTIONS[a].fixes[0] });
+ g.crew = { tag, kind: "work", a, t0: ex.n * DT, until: ex.n * DT + WORK_TIME, ok: r.correct }; return ""
+}
+/** The same exam with its disturbances but without faults or operator: what the plant costs when left alone. */
+export function baseline(pkg, compile) {
+ const { fs, ex } = startV2({ ...pkg, events: pkg.events.filter(e => e.kind !== "fault") }), cmp = compile(fs); while (!ex.done) advance(fs, cmp, ex);
+ return { cost: costOf(pkg.econ, ex.meter.q).total, on: ex.prod.on, prod: ex.prod.all, t: pkg.limit }
 }
 const el = (fs, ex) => ex.n * DT;
 function note(ex, fs, l, log) { ex.events.push({ t: el(fs, ex), l }); if (log) log(l) }
@@ -95,12 +137,13 @@ function applyDiag(fs, ex, d, log) {
 
 /** Rebuild a run from the exam and its action log, to step endN. */
 export function replay(pkg, log, endN, compile) {
- const { fs, ex } = startExam(pkg), cmp = compile(fs), byN = new Map();
+ const { fs, ex } = startExam(pkg), byN = new Map();
  for (const e of log) { if (!byN.has(e.n)) byN.set(e.n, []); byN.get(e.n).push(e) }
- const end = Math.min(endN, Math.round(pkg.limit / DT));
+ let cmp = compile(fs); const end = Math.min(endN, Math.round(pkg.limit / DT));
  while (ex.n < end) {
   const L = byN.get(ex.n);
-  if (L) for (const e of L) { if (e.diag) { ex.log.push(e); applyDiag(fs, ex, e.diag) } else { applyEntry(fs, e); ex.log.push(e) } }
+  if (L && isV2(ex)) { let ch = false; for (const e of L) ch = act(fs, cmp, ex, e) || ch; if (ch) cmp = compile(fs) }
+  else if (L) for (const e of L) { if (e.diag) { ex.log.push(e); applyDiag(fs, ex, e.diag) } else { applyEntry(fs, e); ex.log.push(e) } }
   advance(fs, cmp, ex)
  }
  return { fs, ex }
@@ -111,6 +154,7 @@ export function replay(pkg, log, endN, compile) {
     continues exactly as if it had never stopped, so replay grading is unaffected. */
 export function resumeExam(pkg, log, n, compile) {
  const r = replay(pkg, log, n, compile);
+ if (isV2(r.ex)) { for (const e of log) if (e.n >= r.ex.n) act(r.fs, null, r.ex, e); seal(r.fs, r.ex); return r }
  for (const e of log) { if (e.n < r.ex.n) continue; if (e.diag) { r.ex.log.push(e); applyDiag(r.fs, r.ex, e.diag) } else { applyEntry(r.fs, e); r.ex.log.push(e) } }
  r.ex._base = opState(r.fs); return r
 }

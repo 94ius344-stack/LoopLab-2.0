@@ -7,23 +7,20 @@
    check() is evaluated every step on the TRUE process state; ctx.hold(cond, secs) is true once cond has
    held continuously for secs. Steps complete in order. For a fault task the first step is always
    "find the fault and report it", done by a correct diagnosis; a technician then repairs it 60 s later.
+   In the app a fault task also has a scenario run (scenarios/run.js, opts.live): the student sends the field crew from the
+   plant instead of filling in a diagnosis, and result() marks what was done. diagnose() is the older route, kept for
+   scripted use.
    Every criterion comes from the run as it happened (no end-state-only scoring). */
 import { byTag, setFault, repair, FAULTS, alarms } from "../engine.js";
 import { buildBase } from "../scenarios/bases.js";
+import { ACTIONS, WORK_TIME } from "../scenarios/maintenance.js";
+import { TROUBLE } from "../scenarios/policy.js";
+import { createRun, tick, seal, faultStarted, disturbed } from "../scenarios/run.js";
+import { share, total, unneeded, jobFactor } from "./score.js";
+import { reportOf } from "./report.js";
+export { ACTIONS };
 
-/** Corrective actions offered in the diagnosis form, and which fault classes each one fixes. */
-export const ACTIONS = {
- inst: { l: "Repair or replace the transmitter", fixes: ["frozen", "loss", "oor", "noise", "drift"] },
- cal: { l: "Recalibrate the transmitter", fixes: ["cal", "drift"] },
- range: { l: "Correct the transmitter range", fixes: ["range"] },
- valve: { l: "Repair the valve", fixes: ["stuck", "leak", "stiction"] },
- pump: { l: "Find the trip cause and restart the pump", fixes: ["ptrip"] },
- suction: { l: "Restore pump suction conditions", fixes: ["cav"] },
- strainer: { l: "Clean the strainer", fixes: ["block"] },
- cw: { l: "Restore the cooling water supply", fixes: ["cwfail"] },
- clean: { l: "Clean the exchanger", fixes: ["foul"] }
-};
-export const REPAIR_DELAY = 60;
+export const REPAIR_DELAY = WORK_TIME;
 const SAFETY = { over: "Tank overflow", trip: "Safety trip", relief: "Relief device opened", rupture: "Vessel rupture" };
 
 /** Open a task: builds its base process, arms its fault. Returns {fs, task}. */
@@ -32,13 +29,22 @@ export function startTask(def, opts = {}) {
  if (def.setup) def.setup(fs);
  fs.seed = opts.seed ?? def.seed ?? 1; delete fs.rng;
  if (def.fault) { const u = byTag(fs, def.fault.tag); setFault(u, def.fault.k, def.fault.at, def.fault.p) }
- const steps = (def.kind === "fault" ? [{ text: "Find the fault and report it (Diagnose)", check: (f, c) => c.task.diagOk }] : []).concat(def.steps);
+ const steps = (def.kind === "fault" ? [{ text: "Find what is wrong and have it repaired", check: (f, c) => c.task.diagOk }] : []).concat(def.steps);
  const task = {
   def, t0: fs.t, cur: 0, steps: steps.map(s => ({ text: s.text, done: false, t: null })), _checks: steps.map(s => s.check), _h: {},
   diagOk: false, diags: [], repairAt: null, repaired: null, symptoms: {}, _sst: {}, safety: {}, done: false, gaveUp: false, events: [], fired: {}, mem: {},
   base: snapshotBase(fs)
  };
+ if (opts.live && def.kind === "fault") task.run = createRun(fs, { policy: TROUBLE, objectives: def.bands.map(b => ({ type: "hold", w: 1, ...b })), limit: def.limit || 1800 });
  return { fs, task }
+}
+/** Live fault task: one step of bookkeeping after the engine step. */
+export function tickLive(fs, cmp, task, log) {
+ const run = task.run, d = task.def; run.n++;
+ if (!run.faults.length && fs.t - task.t0 >= d.fault.at) faultStarted(run, d.fault.tag, d.fault.k, 0);
+ const n = Object.keys(task.fired).length; tickTask(fs, task, 0.1, null); if (Object.keys(task.fired).length > n) disturbed(run, d.events[n].l);
+ tick(fs, cmp, run, log); seal(fs, run);
+ const f = run.faults[0]; if (f && f.repaired !== null && !task.repaired) { task.diagOk = true; task.repaired = fs.t }
 }
 function snapshotBase(fs) { const b = {}; for (const u of fs.units) if (u.type === "pid") b[u.tag] = { op: u.p.op, sp: u.p.sp }; else if (u.type === "tx") b[u.tag] = { v: u.s.v }; return b }
 
@@ -74,6 +80,7 @@ export function diagnose(fs, task, d) {
 export function result(fs, task) {
  const d = task.def, out = { done: task.done, steps: task.steps, events: task.events, symptoms: (d.symptoms || []).map(s => ({ text: s.text, t: task.symptoms[s.id] ?? null })), safety: Object.entries(task.safety).map(([k, t]) => ({ l: SAFETY[k], t })) };
  if (d.kind !== "fault") return out;
+ if (task.run) return { ...out, ...liveResult(task) };
  const first = task.diags.findIndex(x => x.correct), wrong = first < 0 ? task.diags.length : first, ok = first >= 0 ? task.diags[first] : null;
  const key = d.evidence || [], ev = ok ? key.filter(t => (ok.evidence || []).includes(t)).length : 0;
  const lines = [
@@ -84,6 +91,20 @@ export function result(fs, task) {
   { l: "Recovery", max: 10, v: task.done && (task.doneAt - task.t0) <= (d.limit || 1800) ? 10 : 0, why: task.done ? `process recovered at ${mmss(task.doneAt - task.t0)}` : "process not recovered" }
  ];
  return { ...out, lines, score: lines.reduce((a, x) => a + x.v, 0), fault: { tag: d.fault.tag, l: FAULTS[d.fault.k].l, at: d.fault.at } }
+}
+/** Marks for a live fault task (100). Interacting with the plant costs nothing; only its consequences count. */
+export function liveResult(task) {
+ const run = task.run, d = task.def, f = run.faults[0], fixed = !!f && f.repaired !== null, u = unneeded(run), nS = Object.keys(run.safety).length;
+ // a recovered plant is marked on the time it took; one that was abandoned, on the whole time allowed
+ const save = run.limit; if (task.done) run.limit = 0; const D = task.done ? 1 : Math.min(1, run.n * 0.1 / save);
+ const op = run.objectives.reduce((a, _, i) => a + share(run, i), 0) / run.objectives.length; run.limit = save;
+ const lines = [
+  { l: "Fault repaired", cat: "Faults", w: 40, f: fixed ? jobFactor(u) : 0, why: (fixed ? `${f.tag} repaired at ${mmss(f.repaired)}` : "not repaired") + (u ? `; ${u} unnecessary job${u > 1 ? "s" : ""}` : "") },
+  { l: "Plant inside its limits", cat: "Operation", w: 20, f: op, why: `${Math.round(op * 100)} % of the time, without the first ${run.grace} s after each upset` },
+  { l: "Normal operation restored", cat: "Stability", w: 20, f: task.done ? 1 : 0, why: task.done ? `at ${mmss(task.doneAt - task.t0)}` : "not reached" },
+  { l: "Safety", cat: "Safety", w: 20, f: Math.max(0, 1 - 0.5 * nS) * D, why: nS ? `${nS} safety event${nS > 1 ? "s" : ""} (−50 % each)` : "no safety events" }
+ ].map(x => ({ ...x, v: x.w * x.f, max: x.w }));
+ const score = total(lines); return { lines, score, fault: { tag: d.fault.tag, l: FAULTS[d.fault.k].l, at: d.fault.at }, report: reportOf(run, { lines, score }, { status: task.done ? "recovered" : "gave up" }) }
 }
 export const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 export { alarms };

@@ -1,0 +1,49 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* Marks for a scenario run. Every line is computed from the whole run and carries its reason.
+   Process time that was never run counts as not achieved, so pausing to the deadline or finishing early earns nothing. */
+import { econScore, costOf } from "../economics/meter.js";
+import { DT, CALM } from "../scenarios/run.js";
+import { OBJ2 } from "../exams/package.js";
+
+const pct = x => Math.round(x * 100), clamp01 = x => Math.max(0, Math.min(1, x)), s = n => n === 1 ? "" : "s";
+/** Share of the required time (after `from`, without excused time) that the condition was met. */
+export function share(run, i) { const o = run.objectives[i], h = run.hold[i], need = Math.max(run.n, Math.round(run.limit / DT)) - Math.round((o.from || 0) / DT) - h.ex; return need > 0 ? clamp01(h.ok / need) : 0 }
+export const unneeded = run => run.jobs.filter(j => !j.needed).length;
+/** Marks kept after unnecessary repairs: −5 % each, at most −25 %. */
+export const jobFactor = n => Math.max(0.75, 1 - 0.05 * n);
+const done = run => run.limit ? clamp01(run.n * DT / run.limit) : 1;
+export const quality = run => { const Q = run.objectives.map((o, i) => o.type === "quality" ? share(run, i) : null).filter(x => x !== null); return Q.length ? Q.reduce((a, b) => a + b, 0) / Q.length : null };
+const loss = run => Object.keys(run.safety).some(k => !k.startsWith("trip"));
+/** Economic result of the run, or null when cost is not evaluated. */
+export function economics(run) {
+ if (!run.econ) return null; const c = costOf(run.econ, run.meter.q), t = run.n * DT;
+ return { ...c, cur: run.econ.cur || "", prod: run.prod.all, on: run.prod.on, score: econScore(run.econ, { cost: c.total, on: run.prod.on, prod: run.prod.all, t: Math.max(t, run.limit), quality: quality(run) ?? 0, unsafe: loss(run) }) }
+}
+/** missed: scheduled faults that never started because the run stopped first. Returns [{o, cat, w, f, v, why}]. */
+export function scoreLines(run, missed = 0) {
+ const D = done(run), short = D < 0.999 ? `; only ${pct(D)} % of the run was completed` : "";
+ return run.objectives.map((o, i) => {
+  const h = run.hold[i]; let f = 0, why = "";
+  if (o.type === "hold" || o.type === "quality" || o.type === "auto") { f = share(run, i); why = `${pct(f)} % of the time${h.ex ? `; ${Math.round(h.ex * DT)} s of upset not counted` : ""}${short}` }
+  else if (o.type === "iae") { f = (h.iae <= o.ref ? 1 : o.ref / h.iae) * D; why = `IAE ${h.iae.toFixed(0)} (limit ${o.ref})${short}` }
+  else if (o.type === "diag") { const n = run.faults.length + missed, ok = run.faults.filter(x => x.repaired !== null).length, u = unneeded(run); f = n ? ok / n * jobFactor(u) : D; why = n ? `${ok} of ${n} repaired${u ? `; ${u} unnecessary job${s(u)} (−${pct(1 - jobFactor(u))} %)` : ""}` : "no fault occurred" }
+  else if (o.type === "safety") { const n = Object.keys(run.safety).length; f = Math.max(0, 1 - 0.5 * n) * D; why = (n ? `${n} safety event${s(n)} (−50 % each)` : "none") + short }
+  else if (o.type === "normal") { f = clamp01(run.calm / CALM) * D; why = (run.calm >= CALM ? "reached and held to the end" : run.calm > 0 ? `held only for the last ${Math.round(run.calm)} s (${CALM} s needed)` : "not reached") + short }
+  else if (o.type === "cost") { const e = economics(run).score; f = e.f; why = e.why }
+  return { o, cat: OBJ2[o.type].cat, w: o.w, f, v: o.w * f, why }
+ })
+}
+export function total(lines) { const W = lines.reduce((a, x) => a + x.w, 0); return W ? Math.round(100 * lines.reduce((a, x) => a + x.v, 0) / W) : 0 }
+/** Marks by category: [{cat, w, v, f}], in the order of first use. */
+export function categories(lines) { const m = new Map(); for (const x of lines) { const c = m.get(x.cat) || { cat: x.cat, w: 0, v: 0 }; c.w += x.w; c.v += x.v; m.set(x.cat, c) } return [...m.values()].map(c => ({ ...c, f: c.w ? c.v / c.w : 0 })) }
+
+/** Counts of what the student did (not scored). A slider or held key logs many values, so moves within 3 s count once. */
+export function actionStats(run) {
+ const last = {}, n = { sp: 0, mode: 0, op: 0, other: 0 };
+ for (const e of run.log) {
+  if (e.tag === undefined || e.w === "s") continue; const g = e.f === "sp" || e.f === "R" ? "sp" : e.f === "mode" ? "mode" : e.f === "op" || e.f === "open" || e.f === "q" || e.f === "spd" ? "op" : "other", k = e.tag + e.f;
+  if (last[k] === undefined || e.n - last[k] > 30 || g === "mode") n[g]++; last[k] = e.n
+ }
+ return { spChanges: n.sp, modeChanges: n.mode, opMoves: n.op, otherChanges: n.other, added: run.log.filter(e => e.add).length, checks: run.log.filter(e => e.check).length, jobs: run.jobs.length, unneeded: unneeded(run), actions: n.sp + n.mode + n.op + n.other, alarmTime: run.alarmSec, alarmMax: run.alarmMax, refused: run.rejected.length }
+}
