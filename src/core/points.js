@@ -38,7 +38,7 @@ export function valueOf(cmp, u, k) {
   case "drum": case "mixer": case "splitter": return k === "P" ? num(s.P - PATM) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : num(s.x * 100);
   case "pump": case "comp": return k === "run" ? bit((s.out && s.out.rs) > 50) : num(k === "spd" ? s.spd : s.F || 0);
   case "heater": case "furnace": case "cooler": if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(s.Q);
-  case "pid": { if (k === "auto") return bit(u.p.mode !== "MAN"); if (k === "op" || k === "sp") return num(u.p[k]); if (s.pv === undefined) return undefined; return k === "err" ? Math.abs(s.pv - s.spP) : num(fromPct(info(cmp, srcOf(cmp, u, "pv")), s.pv)) }
+  case "pid": { if (k === "auto") return bit(u.p.mode !== "MAN"); if (u.p.nosp && (k === "sp" || k === "err")) return undefined; if (k === "op" || k === "sp") return num(u.p[k]); if (s.pv === undefined) return undefined; return k === "err" ? Math.abs(s.pv - s.spP) : num(fromPct(info(cmp, srcOf(cmp, u, "pv")), s.pv)) }
   case "trip": return bit(s.tr && !u.p.byp);
   case "esd": return bit(u.p.on);
   case "logic": return bit((s.out && s.out.out) > 50);

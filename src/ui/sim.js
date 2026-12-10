@@ -59,7 +59,7 @@ export function series(){const out=[];let ci=0;const f=featured();
  for(const u of pids){const c=ui.COL[ci++%ui.COL.length];out.push({k:u.id+":pv",u,c,w:1.8},{k:u.id+":sp",u,c,w:1,dash:[5,4],alpha:.8},{k:u.id+":op",u,c:cssv("--pen-3"),w:1.2,alpha:.9})}
  const pins=f&&f.type==="tx"?[f.id]:(ui.fs.trend||[]).slice();if(!out.length&&!pins.length)ui.fs.units.forEach(u=>{if(u.type==="tx"&&!u.p.ind&&pins.length<3)pins.push(u.id)});
  for(const id of pins){const u=unitBy(ui.fs,id);if(u&&u.type==="tx")out.push({k:u.id+":tx",u,c:ui.COL[ci++%ui.COL.length],w:1.6})}return out}
-export function sample(){const v={};for(const u of ui.fs.units){if(u.type==="pid"){v[u.id+":pv"]=u.s.pv;v[u.id+":sp"]=u.s.spP;v[u.id+":op"]=u.p.op}else if(u.type==="tx")v[u.id+":tx"]=u.s.out&&u.s.out.out}ui.hist.push({t:ui.fs.t,v});if(ui.hist.length>3700)ui.hist.shift()}
+export function sample(){const v={};for(const u of ui.fs.units){if(u.type==="pid"){v[u.id+":pv"]=u.s.pv;v[u.id+":sp"]=u.p.nosp?undefined:u.s.spP;v[u.id+":op"]=u.p.op}else if(u.type==="tx")v[u.id+":tx"]=u.s.out&&u.s.out.out}ui.hist.push({t:ui.fs.t,v});if(ui.hist.length>3700)ui.hist.shift()}
 export function drawTrend(){const c=$("tr"),W=c.clientWidth,Hh=c.clientHeight;if(!W||!Hh||!ui.fs)return;const dpr=window.devicePixelRatio||1;
  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(Hh*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(Hh*dpr)}
  ui.COL=["--pen-1","--pen-4","--ovr","--warn","--acc","--tx-2"].map(cssv);const cG=cssv("--line"),cT=cssv("--tx-3"),cE=cssv("--tx-2");const x=c.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,Hh);const S=series(),L=34,R=4,T=4,B=13,pw=W-L-R,ph=Hh-T-B;
@@ -77,7 +77,7 @@ export function drawTrend(){const c=$("tr"),W=c.clientWidth,Hh=c.clientHeight;if
   for(const p of ui.hist){if(p.t<t0)continue;const v=p.v[s.k];if(v===undefined||v===null||isNaN(v)){on=false;continue}const px=X(p.t),py=Y(v);on?x.lineTo(px,py):x.moveTo(px,py);on=true}x.stroke()}
  x.globalAlpha=1;x.setLineDash([]);
  $("lg").innerHTML=S.filter(s=>!s.k.endsWith(":sp")&&!s.k.endsWith(":op")).map(s=>{const u=s.u;
-  if(u.type==="pid"){const i2=info(ui.cmp,srcOf(ui.cmp,u,"pv"));return`<span><i style="background:${s.c}"></i>${esc(u.tag)} <b>${fmt(u.s.pv===undefined?undefined:fromPct(i2,u.s.pv),i2.d)}</b> / ${fmt(u.p.sp,i2.d)} ${esc(i2.u)} · OP ${fmt(u.p.op,0)}%</span>`}
+  if(u.type==="pid"){const i2=info(ui.cmp,srcOf(ui.cmp,u,"pv"));return`<span><i style="background:${s.c}"></i>${esc(u.tag)} <b>${fmt(u.s.pv===undefined?undefined:fromPct(i2,u.s.pv),i2.d)}</b> / ${fmt(u.p.nosp?undefined:u.p.sp,i2.d)} ${esc(i2.u)} · OP ${fmt(u.p.op,0)}%</span>`}
   const V=VARS[u.p.v];return`<span><i style="background:${s.c}"></i>${esc(u.tag)} <b>${fmt(u.s.v,V.d)}</b> ${V.u}</span>`}).join("")+(S.some(s=>s.u.type==="pid")?`<span>━ PV  ┅ SP  ━ OP</span>`:"")+(ui.ref&&ui.ref.hist?`<span>┈ reference run</span>`:"")}
 
 /* ---------- loop ---------- */

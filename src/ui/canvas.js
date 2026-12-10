@@ -74,7 +74,7 @@ export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=board();if(ui.fs.v
   case"cooler":{const o=outS(u);t=o?`${fmt(o.s.T,0)}°C`:"";break}
   case"filter":t=`ΔP ${fmt(z.dP,2)}`;break;
   case"tx":{const V=VARS[u.p.v];t=z.bad||z.v===undefined?"BAD":`${fmt(z.v,V.d)} ${V.u}`;break}
-  case"pid":{const inf=info(ui.cmp,srcOf(ui.cmp,u,"pv"));t=z.pv===undefined?"—":`${fmt(fromPct(inf,z.pv),inf.d)} → ${fmt(u.p.sp,inf.d)}`;const m=z.iman?"IMAN":u.p.mode;setT("vm-"+u.id,`${m} ${fmt(u.p.op,0)}%`,m==="AUTO"||m==="CAS"?"var(--tx-3)":"var(--warn)");break}
+  case"pid":{const inf=info(ui.cmp,srcOf(ui.cmp,u,"pv"));t=z.pv===undefined?"—":`${fmt(fromPct(inf,z.pv),inf.d)} → ${fmt(u.p.nosp?undefined:u.p.sp,inf.d)}`;const m=z.iman?"IMAN":u.p.mode;setT("vm-"+u.id,`${m} ${fmt(u.p.op,0)}%`,m==="AUTO"||m==="CAS"?"var(--tx-3)":"var(--warn)");break}
   case"hic":setT("vm-"+u.id,`OP ${fmt(u.p.op,0)}%`,"var(--tx-3)");break;
   case"logic":t=z.q?"ON":"off";break;
   case"trip":if(u.p.role==="ilk"){setF("vb-"+u.id,z.tr&&!u.p.byp);t=u.p.byp?"BYPASS":z.tr?"ON":`${u.p.dir} ${fmt(u.p.lim,1)}`;break}t=z.tr?(u.p.byp?"BYP·TRIP":"TRIP"):u.p.byp?"BYPASS":`${u.p.dir} ${fmt(u.p.lim,1)}`;break;

@@ -4,6 +4,7 @@
    the same fault models as events and exams (core/faults.js). Not offered in lessons or exams. */
 import { holdDesign } from "../core/materials.js";
 import { FAULTS, faultsFor, setFault, repair, unitBy, setUtil, utilOff, UTILS } from "../engine.js";
+import { modeWhy } from "../control/pid.js";
 import { triggerRule } from "../core/rules.js";
 import { openRules } from "./rules-ui.js";
 import { OPERATING } from "../core/types.js";
@@ -40,7 +41,7 @@ export function disturbM(preTag) {
 <div class="btns"><button data-mclose>Cancel</button><button class="on" data-dsgo>Apply</button></div>`); fillK()
 }
 function fillK() { const u = unitBy(ui.fs, $("dsU").value), K = OPERATING[u.type] || []; $("dsK").innerHTML = K.map(k => `<option value="${k}">${esc(FL[k] || k)}</option>`).join(""); fillV() }
-function fillV() { const u = unitBy(ui.fs, $("dsU").value), k = $("dsK").value, v = u.p[k];
+function fillV() { const u = unitBy(ui.fs, $("dsU").value), k = $("dsK").value, v = k === "sp" && u.p.nosp ? null : u.p[k];
  $("dsV").innerHTML = BOOL.includes(k) ? `<select id="dsX"><option value="true"${v ? " selected" : ""}>On</option><option value="false"${v ? "" : " selected"}>Off</option></select>` : k === "mode" ? `<select id="dsX">${["MAN", "AUTO", "CAS"].map(m => `<option${m === v ? " selected" : ""}>${m}</option>`).join("")}</select>` : `<input id="dsX" class="num" type="number" step="any" value="${v ?? ""}">`;
  $("dsNow").textContent = `Now: ${BOOL.includes(k) ? (v ? "on" : "off") : v ?? "—"}` }
 $("mbx").addEventListener("change", e => { if (e.target.id === "dsU") fillK(); else if (e.target.id === "dsK") fillV() });
@@ -49,7 +50,8 @@ $("mbx").addEventListener("click", e => {
  let v = BOOL.includes(k) ? raw === "true" : k === "mode" ? raw : parseFloat(raw);
  if (NUMBER(k)) { if (!isFinite(v)) { toast("Enter a number", "w"); return } v = limit(u, k, v) }
  if (k === "mode" && v === "CAS" && !ui.fs.signals.some(g => g.b[0] === u.id && g.b[1] === "sp")) { toast(`${u.tag} has no cascade set point input`, "w"); return }
- const keep = holdDesign(ui.fs); u.p[k] = v; keep(); if (k === "mode") u.s.shed = false; mark(`Disturbance: ${u.tag} ${FL[k] ? FL[k].replace(/ \(.*\)/, "").toLowerCase() : k} → ${BOOL.includes(k) ? (v ? "on" : "off") : v}`); changed(true);
+ if (k === "mode") { const w = modeWhy(u, v, v === "CAS"); if (w) { toast(w, "w"); return } }
+ const keep = holdDesign(ui.fs); u.p[k] = v; keep(); if (k === "sp" && u.p.nosp) u.p.nosp = false; if (k === "mode") u.s.shed = false; mark(`Disturbance: ${u.tag} ${FL[k] ? FL[k].replace(/ \(.*\)/, "").toLowerCase() : k} → ${BOOL.includes(k) ? (v ? "on" : "off") : v}`); changed(true);
  $("modal").classList.remove("on"); poke(); toast(`${u.tag}: ${FL[k] || k} set to ${BOOL.includes(k) ? (v ? "on" : "off") : v}`)
 });
 

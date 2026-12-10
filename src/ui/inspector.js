@@ -5,6 +5,7 @@ import { TYPES, MANV, VARS, KINDS, PATM, clamp, pHOf, niceCeil, unitBy, vmax, in
 import { esc } from "./symbols.js";
 import { ITEMS } from "./library.js";
 import { limit } from "../storage/import-export.js";
+import { modeWhy } from "../control/pid.js";
 import { tuneAsync } from "../control/tune-client.js";
 import { ui, $, fmt, pd, rec, building } from "./state.js";
 import { midOf, sumF, outS } from "./canvas.js";
@@ -21,7 +22,7 @@ import { scn, board, renameWhy, mine, setWhy, opWhy, editWhy, addWhy, crewHTML, 
 import { opOf } from "../scenarios/policy.js";
 const szL=()=>ui.fs&&modelOf(ui.fs).hyd==="sqrt"?"Size L/s at 1 bar":"Size L/s per bar";
 /* Build mode changes the design; while the plant runs only the operating value moves and the design is remembered. */
-function put(u,k,v){if(!isStream(u)||scn()){u.p[k]=v;return}if(building()){if(["F","P","T"].includes(k))setDesign(u,k,v);else u.p[k]=v;return}const keep=holdDesign(ui.fs);u.p[k]=v;keep()}
+function put(u,k,v){if(k==="sp"&&u.p.nosp)u.p.nosp=false;if(!isStream(u)||scn()){u.p[k]=v;return}if(building()){if(["F","P","T"].includes(k))setDesign(u,k,v);else u.p[k]=v;return}const keep=holdDesign(ui.fs);u.p[k]=v;keep()}
 /* dynamic equipment: value shown and stepped from when the unit has none of its own */
 const dynV=(u,k)=>k==="vol"?DYN[u.type]:DYN[k],isDyn=()=>!!modelOf(ui.fs).dyn;
 const DNUM=(l,k,u,st)=>isDyn()?NUM(l,k,{...u,p:{...u.p,[k]:u.p[k]??dynV(u,k)}},st):"";
@@ -65,7 +66,7 @@ export function heroHTML(){if(!ui.sel||!ui.fs)return"";
  case"filter":h=H("ΔP",fmt(z.dP,2),"bar")+H("CLEAN",fmt((z.k??1)*100,0),"%");break;
  case"tx":{const V=VARS[u.p.v],pc=z.out&&z.out.out;return`<div class="hero">${H(V.n.toUpperCase(),z.bad?"BAD":fmt(z.v,V.d),V.u,"pv")+H("ALARM",z.alm||"—")}</div>${bar(pc,"pv")}`}
  case"pid":{const inf=info(ui.cmp,srcOf(ui.cmp,u,"pv"));const pv=z.pv===undefined?undefined:fromPct(inf,z.pv);
-  return`<div class="hero">${H("PV",fmt(pv,inf.d),esc(inf.u),"pv")+H("SP",fmt(u.p.sp,inf.d),esc(inf.u))+H("OP",fmt(u.p.op,0),"%","op")}</div>${bar(z.pv,"pv",z.spP)}${bar(u.p.op)}`}
+  return`<div class="hero">${H("PV",fmt(pv,inf.d),esc(inf.u),"pv")+H("SP",fmt(u.p.nosp?undefined:u.p.sp,inf.d),esc(inf.u))+H("OP",fmt(u.p.op,0),"%","op")}</div>${bar(z.pv,"pv",u.p.nosp?undefined:z.spP)}${bar(u.p.op)}`}
  case"hic":h=H("OP",fmt(u.p.op,0),"%","op");break;
  case"logic":return`<div class="st0">${z.q?"ON":"OFF"}</div>`;
  case"trip":if(u.p.role==="ilk")return`<div class="st0">${z.tr?"ON":"OFF"}${u.p.byp?" · BYPASSED":""}</div>`;return`<div class="st0${z.tr?" t":""}">${z.tr?"TRIPPED":"NORMAL"}${u.p.byp?" · BYPASSED":""}</div>`;
@@ -103,7 +104,7 @@ export function opHTML(u){/* operating controls: both modes */
  case"tx":return`<div class="btns">${BT("trend",(ui.fs.trend||[]).includes(u.id)?"Un-trend":"Trend")}</div>`;
  case"pid":{const inf=info(ui.cmp,srcOf(ui.cmp,u,"pv"));const st=+niceCeil((inf.hi-inf.lo)/50).toPrecision(2),r=u.s.tune;
   return`<div class="segw">${["MAN","AUTO","CAS"].map(m=>`<button data-act="mode" data-m="${m}" class="${u.p.mode===m?"on":""}"${lk(u,"mode")}>${m}</button>`).join("")}</div>`+
-  NUM(`SP ${esc(inf.u)}`,"sp",u,st,u.p.mode==="CAS")+(u.p.mode==="MAN"?SL("OP %","op",u):"")+
+  (u.p.nosp&&u.p.mode!=="CAS"?NUM(`SP ${esc(inf.u)}`,"sp",{...u,p:{...u.p,sp:null}},st).replaceAll('data-st="sp"','disabled').replace('data-k="sp"','data-k="sp" placeholder="enter"'):NUM(`SP ${esc(inf.u)}`,"sp",u,st,u.p.mode==="CAS"))+(u.p.mode==="MAN"?SL("OP %","op",u):"")+
   `<div class="btns">${BT("tune","⚡ Auto-tune","go",!!tuneWhy(u))}</div><div class="tune" id="tuneR">${u.p.action} · Kc ${u.p.kc} · Ti ${u.p.ti}s${r&&r.K!==undefined?`<br>K ${fmt(r.K,2)} · τ ${fmt(r.tau,0)}s · θ ${fmt(r.th,1)}s · OS ${fmt((r.os||0)*100,0)}%`:""}</div>`}
  case"hic":return SL("OP %","op",u);
  case"trip":return`<div class="btns">${BT("reset","RESET","",!u.s.tr||u.s.hit)}</div>`+SW("Bypass","byp",u);
@@ -125,7 +126,7 @@ export function designHTML(u){/* build-only settings */
  case"tx":{const V=VARS[u.p.v];return`<div class="row"><label>On</label><b class="tune">${esc(targetName(u))}</b></div><div class="btns">${BT("reatt","Re-attach")}</div>`+
   `<div class="sub">ALARMS ${esc(V.u)}</div>`+OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)+
   MORE(NUM("Range low","lo",u,stepOf(u.p.hi))+NUM("Range high","hi",u,stepOf(u.p.hi))+(KINDS[u.p.k].v.length>1?SEL("Measures","v",u,KINDS[u.p.k].v.map(v=>[v,VARS[v].n])):"")+`<div class="btns">${BT("arange","Auto range")}</div>`)}
- case"pid":return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",u));
+ case"pid":return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",{...u,p:{...u.p,trk:u.p.trk!==false}}));
  case"logic":return SEL("Function","fn",u,[["AND","AND, both on"],["OR","OR, either on"],["NOT","NOT, opposite of A"],["LATCH","Latch, A sets, B resets"],["DLY","Delay of A"]])+NUM("On delay s","ton",u,1)+NUM("Off delay s","toff",u,1);
  case"note":return`<div class="sub">TEXT</div><textarea data-k="txt" class="tx" rows="4" maxlength="600">${esc(u.p.txt)}</textarea>`+NUM("Size","size",u,1);
  case"gen":return`<label class="mf"><span>Name in the symbol</span><input data-k="txt" maxlength="40" value="${esc(u.p.txt)}"></label><p class="note mu">Drawing only. Nothing flows through it.</p>`;
@@ -139,7 +140,7 @@ export function designHTML(u){/* build-only settings */
  case"ll":return NUM("Gain","k",u,0.1)+NUM("Lead s","lead",u,1)+NUM("Lag s","lag",u,1)}
  return""}
 /** Settings an operator or engineer also changes while the plant runs: tuning and alarm limits. */
-export function runHTML(u){if(u.type==="pid")return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",u)).replace("More","Tuning");
+export function runHTML(u){if(u.type==="pid")return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",{...u,p:{...u.p,trk:u.p.trk!==false}})).replace("More","Tuning");
  if(u.type==="tx")return MORE(OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)).replace("More",`Alarm limits ${esc(VARS[u.p.v].u)}`);return""}
 export function typeName(u){if(u.type==="logic")return"Logic";if(u.type==="trip")return u.p.role==="ilk"?"Interlock":"Trip";const it=Object.values(ITEMS).find(I=>I.t===u.type&&(I.p&&I.p.st?I.p.st===u.p.st:!u.p.st)&&(I.p&&I.p.style?I.p.style===u.p.style:!u.p.style));if(u.type==="tx")return u.p.sw?"Switch":u.p.ind?"Gauge":KINDS[u.p.k].n.replace(" transmitter","");return it?it.l:TYPES[u.type].n}
 export function renderInsp(){const el=$("insp");if(!ui.fs||!ui.sel){el.innerHTML="";return}const B=building();
@@ -169,7 +170,7 @@ ins.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!ui.f
  if(b.dataset.crew!==undefined&&u){const w=crewTo(u,b.dataset.crew||null,l=>mark(l));if(w)toast(w,"w");renderInsp();return}
  {const f=b.dataset.st||b.dataset.sw;if(f&&u){const w=setWhy(u,f);if(w){toast(w,"w");return}}}
  if(b.dataset.st&&u){if(building())snap();const k=b.dataset.st;let v=limit(u,k,+((+(u.p[k]??dynV(u,k))||0)+(+b.dataset.d)).toFixed(4));put(u,k,v);if(!building())mark(`${u.tag} ${k} ${fmt(v,2)}`);changed(true);return}
- if(b.dataset.sw&&u){if(building())snap();const k=b.dataset.sw;u.p[k]=!u.p[k];if(u.type==="tank"&&k==="heater"&&!u.p.heater&&!scn())ui.fs.signals=ui.fs.signals.filter(g=>!(g.b[0]===u.id&&g.b[1]==="q"));if(!building())mark(`${u.tag} ${k} ${u.p[k]?"on":"off"}`);changed(true);return}
+ if(b.dataset.sw&&u){if(building())snap();const k=b.dataset.sw;u.p[k]=k==="trk"?u.p.trk===false:!u.p[k];if(u.type==="tank"&&k==="heater"&&!u.p.heater&&!scn())ui.fs.signals=ui.fs.signals.filter(g=>!(g.b[0]===u.id&&g.b[1]==="q"));if(!building())mark(`${u.tag} ${k} ${u.p[k]?"on":"off"}`);changed(true);return}
  const a=b.dataset.act;if(!a)return;inspAct(a,u,b.dataset)});
 /** Actions on the selected item. Used by the Properties panel buttons and by ribbon commands (one implementation). */
 /* What each action changes, so that ribbon, menu, shortcut and panel all meet the same rule in a scenario. */
@@ -183,8 +184,8 @@ export function inspAct(a,u,d={}){
  else if(a==="noz0"&&u){snap();delete u.np;changed(true)}
  else if(a==="flip"&&u){snap();u.flip=!u.flip;changed(true)}
  else if(a==="trend"&&u){ui.fs.trend=ui.fs.trend||[];const i=ui.fs.trend.indexOf(u.id);i>=0?ui.fs.trend.splice(i,1):ui.fs.trend.push(u.id);ui.mod=true;renderInsp()}
- else if(a==="mode"&&u){u.p.mode=d.m;u.s.shed=false;mark(`${u.tag} ${u.p.mode}`);changed(true)}
- else if(a==="tune"&&u){const t0=$("tuneR");if(t0)t0.textContent="tuning…";toast(`${u.tag} · tuning…`);setTimeout(async()=>{const f0=ui.fs;const r=await tuneAsync(ui.fs,u.id);if(ui.fs!==f0)return;if(r.err){const te=$("tuneR");if(te)te.textContent=r.err;toast(`${u.tag}: ${r.err}`,"w");return}Object.assign(u.p,{action:r.action,kc:+r.kc.toFixed(2),ti:+r.ti.toFixed(1),td:0});if(u.p.mode==="MAN")u.p.mode="AUTO";u.p.cm=true;u.s.tune=r;changed(true);toast(`${u.tag} ✓ Kc ${u.p.kc} · Ti ${u.p.ti}s`)},30)}
+ else if(a==="mode"&&u){const w=modeWhy(u,d.m,ui.fs.signals.some(g=>g.b[0]===u.id&&g.b[1]==="sp"));if(w){toast(w,"w");const i=$("insp").querySelector('input[data-k="sp"]');if(i)i.focus();return}u.p.mode=d.m;u.s.shed=false;mark(`${u.tag} ${u.p.mode}`);changed(true)}
+ else if(a==="tune"&&u){const t0=$("tuneR");if(t0)t0.textContent="tuning…";toast(`${u.tag} · tuning…`);setTimeout(async()=>{const f0=ui.fs;const r=await tuneAsync(ui.fs,u.id);if(ui.fs!==f0)return;if(r.err){const te=$("tuneR");if(te)te.textContent=r.err;toast(`${u.tag}: ${r.err}`,"w");return}Object.assign(u.p,{action:r.action,kc:+r.kc.toFixed(2),ti:+r.ti.toFixed(1),td:0});if(u.p.mode==="MAN"&&!u.p.nosp)u.p.mode="AUTO";u.p.cm=true;u.s.tune=r;changed(true);toast(`${u.tag} ✓ Kc ${u.p.kc} · Ti ${u.p.ti}s${u.p.nosp?". Now enter SP and switch to AUTO":""}`)},30)}
  else if(a==="set"&&u){if(building())snap();u.p[d.k]=d.v;if(!building())mark(`${u.tag} ${d.k} ${d.v}`);changed(true)}
  else if(a==="arange"&&u){snap();freshRange(u);changed(true)}
  else if(a==="reatt"&&u){const c=targetsFor(ui.fs,u.p.k);startPick("Tap what it measures",o=>o.u?c.some(x=>x.kind==="unit"&&x.u.id===o.u.id):o.s?c.some(x=>x.kind==="stream"&&x.s.id===o.s.id):false,o=>{snap();u.p.tg=o.u?o.u.id:o.s.id;freshRange(u);changed(true);select({u:u.id})})}

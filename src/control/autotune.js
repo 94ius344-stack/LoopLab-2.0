@@ -36,10 +36,10 @@ export function bumpTest(fs, pidId) {
  for (let k = 0; k < 4; k++) { const v = checkTune(fs, pidId, res); res.os = v.os; res.settle = v.settle; if (v.os <= 0.15) break; res.kc = +(res.kc * 0.6).toFixed(3); res.ti = +(res.ti * 1.2).toFixed(1) }
  return res
 }
-/** Closed-loop SP step on a copy: overshoot fraction and settle time (last time outside ±5 % of the step). */
+/** Closed-loop SP step on a copy, from the present value (whatever set point is entered, or none): overshoot fraction and settle time (last time outside ±5 % of the step). */
 export function checkTune(fs, pidId, r) {
  const f = structuredClone(fs), c = compile(f), p = unitBy(f, pidId);
- p.p.mode = "MAN"; run(f, c, 1); Object.assign(p.p, { action: r.action, kc: r.kc, ti: r.ti, td: 0, mode: "AUTO" }); run(f, c, 30);
+ p.p.mode = "MAN"; delete p.p.trk; delete p.p.nosp; run(f, c, 1); Object.assign(p.p, { action: r.action, kc: r.kc, ti: r.ti, td: 0, mode: "AUTO" }); run(f, c, 30);
  const inf = info(c, srcOf(c, p, "pv")), span = inf.hi - inf.lo, sp0 = p.s.spP === undefined ? 50 : p.s.spP, stp = sp0 > 70 ? -5 : 5;
  p.p.sp = +(fromPct(inf, sp0 + stp)).toFixed(6); const T = clamp(8 * ((r.tc || 10) + r.th), 120, 1500); let mx = 0, last = 0;
  for (let t = 0; t < T; t += 0.5) { run(f, c, 0.5); const e = (p.s.pv - sp0) / stp; if (e - 1 > mx) mx = e - 1; if (Math.abs(e - 1) > 0.05) last = t }

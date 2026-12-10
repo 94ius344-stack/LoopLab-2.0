@@ -21,7 +21,7 @@ export function validate(fs, cmp) {
   if (TYPES[u.type].node === "junc") { const ni = T.ports.filter(p => p[4] === "in" && has(p[0])).length, no = T.ports.filter(p => p[4] === "out" && has(p[0])).length; if (!ni || !no) E("err", "in/out open") }
   if (u.type === "tx") { if (!u.p.tg || (!cmp.U[u.p.tg] && !cmp.S[u.p.tg])) E("err", "not attached"); else if (u.s.v === undefined) E("warn", "no reading") }
   if (u.type === "pid") {
-   if (!hs("pv")) E("err", "no PV"); if (!hs("op")) E("err", "no OP");
+   if (!hs("pv")) E("err", "no PV"); if (!hs("op")) E("err", "no OP"); if (u.p.nosp && hs("pv") && !(u.p.mode === "CAS" && hs("sp"))) E("warn", "no set point entered");
    if (u.p.mode === "CAS" && !hs("sp")) E("warn", "CAS without remote SP");
    if ((u.s.sat || 0) > 30) E("warn", `OP stuck ${u.p.op > 50 ? "100" : "0"} %`)
   }

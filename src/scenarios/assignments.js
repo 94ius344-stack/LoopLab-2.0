@@ -8,6 +8,7 @@
      plant(f)   builds the starting plant      rules, objectives, limit   the standard test
      say[i]     what went wrong and what to check when objective i is not met
      hints      from general to nearly the answer      why  what the problem teaches, shown once it is solved
+     trade      what to weigh against what, shown with the measured figures once it is solved
      ask        [question, answer] to think about afterwards
      solve(f)   one solution. It is used by the automated tests and by "Show one solution"; it is never compared with the student's */
 import { newSheet, addUnit, addStream, addSignal, byTag } from "../engine.js";
@@ -41,6 +42,7 @@ export const ASSIGNMENTS = [
   say: ["The level moved too far. Check the controller action first, then raise Kc.", "The level did not come back to 50 % in time. Use integral action, or make Ti shorter.", "V-100 overflowed. LCV-100 must close when the level rises."],
   hints: ["A loop has three parts: transmitter, controller, valve.", "Put a level transmitter (LT) on V-100. Wire LT to PV of a PID, and OP of the PID to LCV-100.", "The valve is on the inlet, so a low level must open it: reverse action. Start with SP 50 %, Kc 6, Ti 150 s."],
   why: "This is feedback control. The controller compares the level with the set point and corrects the valve. It does not need to know what caused the change. But it can only act after the level has moved.",
+  trade: "A high Kc holds the level closer, but it also passes measurement noise on to LCV-100, and the valve wears out. If a few percent of level do not matter, use the lower Kc.",
   ask: ["What if the control valve were on the outlet?", "The action must change to direct: a high level must open an outlet valve. With the wrong action the tank overflows or runs empty."],
   solve(f) { const t = tx(f, 490, 190, "LT-100", "L", T(f, "V-100"), 0, 100), c = pid(f, 280, 60, "LIC-100", { sp: 50, kc: 6, ti: 150, action: "reverse", op: 50 }); wire(f, t, "out", c, "pv"); wire(f, c, "op", T(f, "LCV-100"), "op") } },
 
@@ -57,6 +59,7 @@ export const ASSIGNMENTS = [
   say: ["TK-100 moved too far. It should be filled by CV-100: check that loop.", "V-100 moved too far. It should be filled by CV-101: check that loop.", "A tank overflowed. The valve that fills it must close when its level rises."],
   hints: ["The process decides the flow. So each tank must be controlled by the valve on its inlet.", "LT on TK-100 to a PID to CV-100. LT on V-100 to a second PID to CV-101.", "Both controllers are reverse acting. Start with SP 50 %, Kc about 5, Ti about 200 s."],
   why: "When the process takes more, V-100 drops and opens CV-101. Then TK-100 drops and opens CV-100. The change moves back through the plant, tank by tank, until the supply gives more.",
+  trade: "The limits for TK-100 are wider than for V-100, so its loop may be gentler. That keeps CV-100 calm when the signal is noisy. Too gentle, and the level swings.",
   ask: ["When would you put the level valves on the outlets?", "When the feed decides the flow. Then each tank passes on what it receives."],
   solve(f) { const a = tx(f, 430, 160, "LT-100", "L", T(f, "TK-100"), 0, 100), ca = pid(f, 220, 40, "LIC-100", { sp: 50, kc: 5, ti: 200, action: "reverse", op: 50 }), b = tx(f, 700, 340, "LT-101", "L", T(f, "V-100"), 0, 100), cb = pid(f, 520, 220, "LIC-101", { sp: 50, kc: 6, ti: 150, action: "reverse", op: 40 }); wire(f, a, "out", ca, "pv"); wire(f, ca, "op", T(f, "CV-100"), "op"); wire(f, b, "out", cb, "pv"); wire(f, cb, "op", T(f, "CV-101"), "op") } },
 
@@ -72,6 +75,7 @@ export const ASSIGNMENTS = [
   say: ["The pressure moved too far. The loop is too slow: raise Kc or shorten Ti.", "The pressure did not end at 4.14 barg. Check the set point and use integral action.", "The relief valve opened or the vessel burst. PV-200 must open when the pressure rises."],
   hints: ["Gas pressure changes in seconds. Level tuning is too slow here.", "Put a pressure transmitter (PT, 0 to 10 barg) on V-200. Wire PT to PV of a PID, and OP to PV-200.", "PV-200 is on the outlet, so a high pressure must open it: direct action. Start with Kc 4, Ti 20 s."],
   why: "It is the same feedback loop as for level, but the process is much faster. The vessel holds little gas, so the pressure reacts at once. Each process needs its own tuning.",
+  trade: "Gas pressure is fast, so the loop must be fast too. Compare the largest distance with the movement of PV-200 on a noisy signal: both depend on Kc, in opposite directions.",
   ask: ["60 psi gauge is 4.14 barg. What is it in bar absolute?", "About 5.15 bar absolute. Add the atmospheric pressure, about 1.01 bar."],
   solve(f) { const t = tx(f, 330, 320, "PT-200", "P", T(f, "V-200"), 0, 10), c = pid(f, 500, 80, "PIC-200", { sp: 4.14, kc: 4, ti: 20, action: "direct", op: 50 }); wire(f, t, "out", c, "pv"); wire(f, c, "op", T(f, "PV-200"), "op") } },
 
@@ -87,6 +91,7 @@ export const ASSIGNMENTS = [
   say: ["The pressure moved too far. PV-200 must move as soon as the compressor flow changes. Check the feedforward gain.", "The pressure did not end at 4.14 barg. Feedforward is never exact: PIC-200 must still act on the valve.", "The relief valve opened or the vessel burst. More gas in must open PV-200 more: check the sign."],
   hints: ["The disturbance is the compressor flow. Measure it before it changes the pressure.", "Use a Sum/bias block to add two signals: the output of PIC-200 and the flow signal. Send the sum to PV-200.", "Put a flow transmitter (FT, 0 to 20 L/s) on the compressor line. Sum block: input A from PIC-200, gain 1; input B from FT, gain 1, bias 50 % (the normal flow)."],
   why: "Feedforward moves the valve when the flow changes, before the pressure is wrong. Feedback then removes the small error that is left. Use both: feedforward for speed, feedback for accuracy.",
+  trade: "Feedforward gives a smaller deviation for about the same valve movement. It costs one more transmitter and one block to maintain.",
   ask: ["What if the feedforward gain is 20 % too high?", "The valve moves 20 % too far at first, and feedback corrects it. That is still better than feedback alone."],
   solve(f) { const t = tx(f, 200, 90, "FT-201", "F", between(f, "Compressor", "V-200"), 0, 20), s = addUnit(f, "sum", 590, 100, { ka: 1, kb: 1, b0: 50 }, "FY-200"); wire(f, T(f, "PIC-200"), "op", s, "a"); wire(f, t, "out", s, "b"); wire(f, s, "out", T(f, "PV-200"), "op") } },
 
@@ -102,6 +107,7 @@ export const ASSIGNMENTS = [
   say: ["The blend was wrong for too long. The acid must follow the water at once: check the acid flow loop.", "The blend did not end at 33.3 %. Check the ratio (0.5) and give both flow transmitters the same range.", "The blend flow was too low. Check that the acid is really flowing."],
   hints: ["Measure both flows. Control only the acid.", "Water flow goes to a Ratio block. The ratio block gives the set point of an acid flow controller.", "FT on water to the Ratio block (R = 0.5), then to SP of a PID in CAS. FT on acid to PV, OP to FV-402. Use 0 to 10 L/s for both FTs. Start with Kc 0.4, Ti 2 s."],
   why: "The ratio block calculates how much acid is needed. The flow controller makes sure that this flow really arrives, even when the acid pressure drops.",
+  trade: "A faster acid flow loop protects the blend better. But flow signals are noisy in real plants, so a low Kc with a short Ti is the usual choice.",
   ask: ["The flow ratio is 0.5. Why is the blend 33.3 % acid?", "1 part acid in 3 parts total: 1 / 3 = 33.3 %."],
   solve(f) { ratio(f, 0.5) } },
 
@@ -117,6 +123,7 @@ export const ASSIGNMENTS = [
   say: ["The blend was wrong for too long. Make the analyser controller faster, or let it change the ratio more.", "The blend did not end at 25 %. The controller must be able to change the ratio: check its wiring and the ratio limits.", "The blend flow was too low. Keep the ratio control working."],
   hints: ["The flows are correct. The ratio is what must change.", "Put a composition transmitter (Comp.) on the blend line. Its controller sends the output to input r of FFY-401.", "Comp. (0 to 100 %) to PV of a PID, reverse action, SP 25. OP to r of FFY-401. Ratio limits 0.2 to 0.6. Start with Kc 1.5, Ti 6 s."],
   why: "The ratio reacts at once when the base flow changes. The analyser corrects what the flow meters cannot see: the strength. The ratio limits stop a faulty analyser from doing too much harm.",
+  trade: "A faster analyser controller corrects the strength sooner, but real analysers are slow and noisy. Let the ratio do the fast work and the analyser the slow correction.",
   ask: ["Why not remove the ratio and use only the analyser?", "Then every change of the base flow would spoil the blend first, and the analyser would correct it later."],
   solve(f) { const a = tx(f, 590, 130, "AT-403", "x", between(f, "MX-401", "Blend"), 0, 100), c = pid(f, 470, 40, "AIC-403", { sp: 25, kc: 1.5, ti: 6, action: "reverse", op: 33.3 }), r = T(f, "FFY-401"); r.p.rlo = 0.2; r.p.rhi = 0.6; c.flip = true; wire(f, a, "out", c, "pv"); wire(f, c, "op", r, "r") } },
 
@@ -135,6 +142,7 @@ export const ASSIGNMENTS = [
   say: ["The temperature moved too far. The oil flow loop must correct the pressure change first: check that it is fast and in CAS.", "The temperature did not end at 70 °C. TIC-101 must be in AUTO and give the set point of the flow controller.", "The process flow was too low. Do not restrict the process stream."],
   hints: ["The disturbance is in the oil line. Correct it there, before it changes the temperature.", "Put a flow transmitter on the oil line and add a flow controller. It moves TV-101. TIC-101 gives its set point.", "FT (0 to 5 L/s) to PV of the new PID, OP to TV-101, reverse action, Kc 0.3, Ti 2 s. OP of TIC-101 to SP of the new PID. Put the new PID in CAS."],
   why: "The flow loop corrects an oil pressure change in seconds, before the temperature notices. Cascade works well when the inner loop is at least about 4 times faster than the outer loop.",
+  trade: "The cascade costs a flow meter and a controller. Compare it with a design without them: is the smaller temperature deviation worth it here? With an unsteady oil supply, usually yes.",
   ask: ["Does the cascade also help when the process inlet gets colder?", "Very little. That disturbance is not in the oil line, so TIC-101 must correct it alone."],
   solve(f) { const t = tx(f, 160, 40, "FT-102", "F", between(f, "Hot oil", "TV-101"), 0, 5), c = pid(f, 280, 30, "FIC-102", { sp: 2, kc: 0.3, ti: 2, action: "reverse", mode: "CAS", op: 45 }); wire(f, t, "out", c, "pv"); wire(f, c, "op", T(f, "TV-101"), "op"); wire(f, T(f, "TIC-101"), "op", c, "sp") } },
 
@@ -151,6 +159,7 @@ export const ASSIGNMENTS = [
   say: ["The pH left the permit range. Look at the trend: which disturbance caused it? Make the loop faster, or add a caustic flow loop.", "The pH did not end near 6.5. Check the set point, AUTO and integral action.", "TK-500 overflowed. Keep the level loop in AUTO."],
   hints: ["Start with one loop: pH in the tank moves the caustic valve. Then test it.", "If the caustic pressure causes trouble, use cascade: the pH controller sets the caustic flow.", "pH transmitter (0 to 14) on TK-500 to PV of a PID, reverse action, SP 6.5, Kc 5, Ti 120 s. OP to FV-502, or to SP of a caustic flow controller in CAS."],
   why: "One pH loop can be enough. A caustic flow loop makes it stronger against pressure changes. Add parts only when the test shows that you need them.",
+  trade: "One loop needs two parts, a cascade needs four. Compare their largest pH distance. If one loop stays well inside the permit, the simple design is the better one.",
   ask: ["This model uses a gentle pH curve. What is different with a real strong acid and base?", "Near pH 7 the real curve is very steep. A little too much caustic moves the pH by several units. Real plants use larger tanks, several stages or very fine valves."],
   solve(f) { const a = tx(f, 420, 110, "AT-501", "pH", T(f, "TK-500"), 0, 14), c = pid(f, 540, 40, "AIC-501", { sp: 6.5, kc: 5, ti: 120, action: "reverse", op: 20 }), t = tx(f, 160, 120, "FT-502", "F", between(f, "Caustic", "FV-502"), 0, 3), i = pid(f, 300, 0, "FIC-502", { sp: 0.3, kc: 0.3, ti: 2, action: "reverse", mode: "CAS", op: 10 }); c.flip = true; wire(f, a, "out", c, "pv"); wire(f, t, "out", i, "pv"); wire(f, i, "op", T(f, "FV-502"), "op"); wire(f, c, "op", i, "sp") } },
 
@@ -167,6 +176,7 @@ export const ASSIGNMENTS = [
   say: ["The pH moved too far. The controller must reach both valves. Then check the tuning.", "The pH did not end near 6. Check which valve should be open at the end, and whether it is.", "Too much acid was used. Make sure that both valves are never open together."],
   hints: ["Use one pH controller for both valves.", "A Split rng block divides one controller output between two valves.", "pH transmitter on TK-100 to a PID, reverse action, SP 6, Kc 10, Ti 100 s. OP to the split-range block. Output A (0 to 50 %) to acid valve CV-101, output B (50 to 100 %) to caustic valve CV-102."],
   why: "One controller decides for both valves, so acid and caustic are never added together. Two pH controllers with the same set point would work against each other and waste both.",
+  trade: "A higher Kc holds the pH closer. The acid total hardly changes, because it depends on the incoming water. The price is paid by the valves, when the pH signal is noisy.",
   ask: ["What is the controller output when no acid and no caustic is needed?", "50 %. Both valves are closed at that point."],
   solve(f) { const a = tx(f, 560, 190, "AT-100", "pH", T(f, "TK-100"), 0, 14), c = pid(f, 560, 60, "AIC-100", { sp: 6, kc: 10, ti: 100, action: "reverse", op: 50 }), s = addUnit(f, "split", 400, 60, {}, "PY-100"); c.flip = s.flip = true; wire(f, a, "out", c, "pv"); wire(f, c, "op", s, "in"); wire(f, s, "a", T(f, "CV-101"), "op"); wire(f, s, "b", T(f, "CV-102"), "op") } },
 
@@ -182,6 +192,7 @@ export const ASSIGNMENTS = [
   say: ["The flow still changes too much. Lower Kc and make Ti longer.", "The level went too far. The tuning is now too weak: raise Kc a little.", "The column received too little. Keep LIC-300 in AUTO so that the outlet follows the average inlet.", "TK-300 overflowed. Keep LIC-300 in AUTO."],
   hints: ["The level does not have to be exactly 50 %. It only has to stay between 10 and 90 %.", "Make the controller slow. Then the tank takes up the changes.", "Try Kc 0.5 and Ti 3000 s. Do not use Auto-tune here: it makes the level loop tight again."],
   why: "This is averaging level control. The tank fills when the inlet is high and empties when it is low, so the outlet stays steady. The right tuning depends on the goal: here the flow matters, not the level.",
+  trade: "A lower Kc makes the flow calmer, and the tank has to take up more. Here the level stays far inside 10 to 90 %, so there is room to use.",
   ask: ["When do you need tight level control instead?", "When the level itself matters, for example in a reactor, where the level sets the reaction time."],
   solve(f) { Object.assign(T(f, "LIC-300").p, { kc: 0.5, ti: 3000 }) } },
 
@@ -197,6 +208,7 @@ export const ASSIGNMENTS = [
   say: ["Fuel was spilled. The trip must use its own transmitter, not LT-101.", "The level went too high. Use a lower trip limit: the valve needs time to close.", "The level was disturbed in normal operation. The trip must act only at a high level.", "The outlet flow was too low in normal operation. The trip limit may be too low."],
   hints: ["When LT-101 fails, its controller and its alarm are both wrong. You need a second measurement.", "Add a second level transmitter on TK-101 and an Interlock block that acts on high level.", "New LT (0 to 100 %) to the Interlock block: above 85 %, latched. Its output to the trip input of XV-100."],
   why: "A controller and an alarm on the same transmitter fail together. Protection must be independent: its own sensor, its own logic, its own valve. Here a trip that closes XV-100 in time is the correct result.",
+  trade: "A low trip limit leaves more margin, but the plant then trips more often without need. A trip is safe, but it stops production.",
   ask: ["The new transmitter can also fail. What can you do?", "Test it regularly, compare both transmitters and alarm on a difference, or use three transmitters and trip when two agree."],
   solve(f) { const t = tx(f, 330, 230, "LT-102", "L", T(f, "TK-101"), 0, 100), i = addUnit(f, "trip", 200, 230, { dir: ">", lim: 85, latch: true }, "LSHH-102"); i.flip = t.flip = true; wire(f, t, "out", i, "in"); wire(f, i, "out", T(f, "XV-100"), "ts") } },
 
@@ -214,6 +226,7 @@ export const ASSIGNMENTS = [
   say: ["The level went too low. The level controller must close FV-400 earlier: check its set point and action.", "The flow was cut while the tank was still full. The flow controller must be in charge then.", "The customer got too little. Throttle FV-400, do not close it.", "The flow did not return to 5 L/s. The flow controller must get the valve back when the level recovers."],
   hints: ["Two controllers share one valve. The one that asks for less flow must win.", "Add a level controller with a low set point. Send both outputs to a Low sel. block, and the block to FV-400.", "LT-401 to PV of a new PID, direct action, SP 22 %, Kc 3, Ti 600 s. FIC-400 and the new PID to the low selector, the selector to FV-400."],
   why: "This is override control. With a full tank, the level controller asks for a fully open valve, so the flow controller wins. With a low tank, the level controller asks for less and takes over by itself. The plant keeps running at a lower flow instead of stopping.",
+  trade: "A higher set point for the low-level controller gives more margin for the pump, but the customer is cut back earlier. Compare the lowest level with the customer flow.",
   ask: ["The controller that is not selected keeps integrating. Why is that a problem?", "Its output runs to the limit (reset windup), so it reacts late when it is needed. Industrial controllers prevent this by following the selected signal."],
   solve(f) { const c = pid(f, 540, 160, "LIC-402", { sp: 22, kc: 3, ti: 600, action: "direct", op: 100 }), s = addUnit(f, "sel", 600, 270, { fn: "LS" }, "UY-400"); s.flip = true; wire(f, T(f, "LT-401"), "out", c, "pv"); wire(f, T(f, "FIC-400"), "op", s, "a"); wire(f, c, "op", s, "b"); wire(f, s, "out", T(f, "FV-400"), "op") } },
 
@@ -229,6 +242,7 @@ export const ASSIGNMENTS = [
   say: ["The flow came back too late. P-101B must start directly when P-101A stops.", "P-101B ran too early. It may start only when P-101A has stopped.", "The flow was not normal at the end. P-101B must keep running after it has started.", "TK-101 overflowed. Water kept coming in while no pump was running."],
   hints: ["Each pump has a signal that says if it is running. Use the one from P-101A.", "P-101B must run when P-101A is NOT running. One logic block is enough.", "Wire the running signal (rs) of P-101A to a NOT block, and the NOT block to the run input of P-101B. Switch P-101B on, so that it is ready. The run input then decides."],
   why: "This is an interlock: one machine starts because another one stopped. If you use low flow as the start signal instead, latch it. Otherwise the flow returns, the signal disappears and the pump stops again.",
+  trade: "Direct start logic is fast and simple. A delay or a latch makes it steadier against false signals, but costs seconds without flow.",
   ask: ["When does a standby pump not help?", "When both pumps fail for the same reason: the same power supply, the same suction line or a blocked strainer."],
   solve(f) { const n = addUnit(f, "logic", 500, 480, { fn: "NOT" }, "UZ-101"), b = T(f, "P-101B"); b.p.on = true; n.flip = true; wire(f, T(f, "P-101A"), "rs", n, "a"); wire(f, n, "out", b, "run") } }
 ];

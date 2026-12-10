@@ -2,6 +2,15 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.6 (2026-12-10)
+
+- A new controller has an empty set point and is in MAN. You enter the set point and then switch to AUTO. Nothing fills it in any more: no 50 %, no present value. AUTO is refused until a set point is entered; in CAS the master controller supplies it. Controllers that are part of an assignment, an example or an older project are unchanged.
+- The set point you enter in a new controller stays while it is in MAN (tracking is off; the switch is under Tuning).
+- Six short lessons, 7 to 12: ratio, split range, pH, averaging level control, override, pump interlocks. Every assignment names its lesson, and the end of a lesson leads to the assignment.
+- The result of an assignment shows how good the design is: distance from the target, valve movement, movement on a noisy signal and parts added. The last 6 different designs are compared side by side and can be opened again. Pass and fail are judged as before.
+- Auto-tune checks its result from the present value, also when the set point entered is far away.
+- Fixed: the switch “SP tracks PV in MAN” showed off although tracking was on.
+
 ### Test release 2.0.0-beta.5 (2026-12-10)
 
 - Inputs and outputs are easy to tell apart: an output is a solid blue arrow leaving the unit, an input a hollow arrow entering it. Signal ports carry their name (PV, SP, OP, Open %, Trip).

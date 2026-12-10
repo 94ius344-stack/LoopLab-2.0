@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Placing, connecting and wiring units in Build mode. */
-import { TYPES, MANV, KINDS, PATM, clamp, niceCeil, addUnit, addStream, addSignal, unitBy, initState, loopNo, ports, portOf, boxOf, segHits, route, nearestOnPoly, compile, srcOf, info, measure, step, run, autoRange, targetsFor, defaultVar, attachNearest } from "../engine.js";
+import { TYPES, MANV, KINDS, PATM, clamp, niceCeil, addUnit, addStream, addSignal, unitBy, initState, loopNo, ports, portOf, boxOf, segHits, route, nearestOnPoly, compile, srcOf, info, step, run, autoRange, targetsFor, defaultVar, attachNearest } from "../engine.js";
 import { portLabel } from "../flowsheet/wiring.js";
 import { numOf } from "./symbols.js";
 import { ITEMS } from "./library.js";
@@ -14,7 +14,7 @@ import { toast } from "./sheets.js";
 import { openSpec } from "./stream-spec.js";
 import { scn, editable, editWhy, addWhy, linkWhy } from "./access.js";
 
-export function mk(it,x,y){const I=ITEMS[it];const p={...(I.p||{})};if(I.t==="tx"){p.v=p.v||KINDS[p.k].v[0]}if(I.t==="pid")p.cm=false;return addUnit(ui.fs,I.t,snapG(x),snapG(y),p)}
+export function mk(it,x,y){const I=ITEMS[it];const p={...(I.p||{})};if(I.t==="tx"){p.v=p.v||KINDS[p.k].v[0]}if(I.t==="pid")Object.assign(p,{cm:false,nosp:true,trk:false,mode:"MAN"});return addUnit(ui.fs,I.t,snapG(x),snapG(y),p)}
 export function findFree(type,x,y){const b=TYPES[type].box;const segs=[];for(const s of ui.fs.streams){const p=s._p||route(ui.fs,s.a,s.b);for(let i=0;i<p.length-1;i++)segs.push([p[i],p[i+1]])}
  const hits=(cx,cy)=>{const B=[cx+b[0]-8,cy+b[1]-8,cx+b[2]+8,cy+b[3]+8];return ui.fs.units.some(o=>{if(type==="area"||o.type==="area")return false;const O=boxOf(o,18);return B[0]<O[2]&&B[2]>O[0]&&B[1]<O[3]&&B[3]>O[1]})||segs.some(([A,C])=>segHits(A.x,A.y,C.x,C.y,B))};
  const offs=[[0,0],[0,90],[0,-90],[100,0],[0,180],[0,-180],[100,90],[100,-90],[200,0],[-100,90],[0,270],[200,180],[-100,-90]];for(const[dx,dy]of offs)if(!hits(x+dx,y+dy))return{x:snapG(x+dx),y:snapG(y+dy)};return{x:snapG(x),y:snapG(y+300)}}
@@ -34,22 +34,19 @@ export const freeIn=(u,n)=>!ui.fs.signals.some(g=>g.b[0]===u.id&&g.b[1]===n);
 export function finalPorts(u,kind,self){if(self&&u.id===self.id)return[];return finals(u,kind).filter(n=>freeIn(u,n))}
 export function targetName(u){const s=ui.fs.streams.find(x=>x.id===u.p.tg);if(s){const a=unitBy(ui.fs,s.a[0]),b=unitBy(ui.fs,s.b[0]);return`${a?a.tag:"?"} → ${b?b.tag:"?"}`}const t=unitBy(ui.fs,u.p.tg);return t?t.tag:"—"}
 /** A new controller takes its letter, loop number and unit from what it measures, as soon as PV is connected: XIC-102 on LT-101 becomes LIC-101.
-    A tag the user has chosen stays. The default set point of 50 is kept for values in %; elsewhere it is meaningless, so the present value is used. */
+    A tag the user has chosen stays. The set point is never filled in: the user enters it (p.nosp until then). */
 export function adopt(p){const c=compile(ui.fs),src=srcOf(c,p,"pv");if(!src)return;const inf=info(c,src);
- if((/^XIC-/.test(p.tag)||p.tag===p.s.tag0)&&inf.l!=="X"){const t=`${inf.l}IC-${numOf(src.tag)[1]||loopNo(ui.fs)}`,used=new Set(ui.fs.units.filter(u=>u!==p).map(u=>u.tag));p.tag=[t,..."ABCDEFGH"].map((x,i)=>i?t+x:x).find(x=>!used.has(x))||`${inf.l}IC-${loopNo(ui.fs)}`;p.s.tag0=p.tag}
- if(!drawing()&&src.type==="tx"&&inf.u!=="%"&&p.p.sp===(p.s.sp0??50)&&!srcOf(c,p,"sp")){const f2=flowsNow(),v=measure(compile(f2),unitBy(f2,src.id));if(Number.isFinite(v))p.p.sp=p.s.sp0=+clamp(v,inf.lo,inf.hi).toFixed(inf.d)}}
+ if((/^XIC-/.test(p.tag)||p.tag===p.s.tag0)&&inf.l!=="X"){const t=`${inf.l}IC-${numOf(src.tag)[1]||loopNo(ui.fs)}`,used=new Set(ui.fs.units.filter(u=>u!==p).map(u=>u.tag));p.tag=[t,..."ABCDEFGH"].map((x,i)=>i?t+x:x).find(x=>!used.has(x))||`${inf.l}IC-${loopNo(ui.fs)}`;p.s.tag0=p.tag}}
 export function commission(p,cb){ui.cmp=compile(ui.fs);const pvSrc=srcOf(ui.cmp,p,"pv"),og=ui.fs.signals.find(g=>g.a[0]===p.id&&g.a[1]==="op");if(!pvSrc||!og)return;
- if(scn()){const t=unitBy(ui.fs,og.b[0]);p.p.op=t&&t.type==="valve"?t.p.open:p.p.op;p.p.mode="MAN";p.s.I=p.p.op;p.p.cm=true;toast(`${p.tag} is in MAN. Set its tuning, then switch to AUTO`);return}
+ if(scn()){const t=unitBy(ui.fs,og.b[0]);p.p.op=t&&t.type==="valve"?t.p.open:p.p.op;p.p.mode="MAN";p.s.I=p.p.op;p.p.cm=true;toast(`${p.tag} is in MAN. ${p.p.nosp&&!srcOf(ui.cmp,p,"sp")?"Enter its set point and tuning":"Set its tuning"}, then switch to ${srcOf(ui.cmp,p,"sp")?"CAS":"AUTO"}`);return}
  const inf=info(ui.cmp,pvSrc),num=numOf(pvSrc.tag)[1]||String(loopNo(ui.fs));
- adopt(p);const free=p.p.sp===(p.s.sp0??50);
+ adopt(p);
  const tgt=unitBy(ui.fs,og.b[0]);if(tgt&&tgt.type==="valve"&&/^HV-/.test(tgt.tag))tgt.tag=`${inf.l}V-${num}`;
  if(tgt&&tgt.type==="valve")p.p.op=tgt.p.open;else if(tgt&&finals(tgt).includes("q")&&og.b[1]==="q"){if(!(tgt.p.q>5))tgt.p.q=50;p.p.op=tgt.p.q}else if(tgt&&og.b[1]==="op"&&(tgt.type==="pump"||tgt.type==="comp"))p.p.op=tgt.p.spd??100;
  p.p.cm=true;toast(`${p.tag} · tuning…`);
- setTimeout(async()=>{const f0=ui.fs,f2=structuredClone(ui.fs),c2=compile(f2);f2.units.forEach(x=>initState(x));const p2=unitBy(f2,p.id);p2.p.mode="MAN";run(f2,c2,600);const pv2=unitBy(f2,pvSrc.id);
-  if(free&&!srcOf(ui.cmp,p,"sp")){const mv=pv2.type==="tx"?measure(c2,pv2):undefined;if(mv!==undefined&&isFinite(mv))p.p.sp=+mv.toFixed(inf.d)}
-  const r=await tuneAsync(ui.fs,p.id);if(ui.fs!==f0)return;if(r.err){toast(`${p.tag}: ${r.err}`,"w");changed(true);return}
-  Object.assign(p.p,{action:r.action,kc:+r.kc.toFixed(2),ti:+r.ti.toFixed(1),td:0,mode:srcOf(ui.cmp,p,"sp")?"CAS":"AUTO"});p.s.tune=r;
-  toast(`${p.tag} ✓ ${r.action} · Kc ${p.p.kc} · Ti ${p.p.ti}s`);changed(true);if(cb)cb()},40)}
+ setTimeout(async()=>{const f0=ui.fs,r=await tuneAsync(ui.fs,p.id);if(ui.fs!==f0)return;if(r.err){toast(`${p.tag}: ${r.err}`,"w");changed(true);return}
+  Object.assign(p.p,{action:r.action,kc:+r.kc.toFixed(2),ti:+r.ti.toFixed(1),td:0,mode:srcOf(ui.cmp,p,"sp")?"CAS":p.p.nosp?"MAN":"AUTO"});p.s.tune=r;
+  toast(`${p.tag} ✓ ${r.action} · Kc ${p.p.kc} · Ti ${p.p.ti}s${p.p.nosp&&p.p.mode==="MAN"?". Now enter SP and switch to AUTO":""}`);changed(true);if(cb)cb()},40)}
 
 /* ---------- pick mode (tap a target) ---------- */
 export function startPick(prompt,ok,done){ui.pick={prompt,ok,done};ui.sel=null;ui.connecting=null;openInsp(false);pill();ui.dirty=true}

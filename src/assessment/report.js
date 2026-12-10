@@ -29,7 +29,7 @@ function designOf(run) {
 const DESIGN = { area: "area", height: "height", L0: "starting level", T0: "starting temperature", dF: "design flow", dP: "design pressure", dT: "design temperature", chem: "fluid", Gmax: "capacity", k: "instrument", v: "measured variable", tg: "measures", lo: "range from", hi: "range to", action: "action", fail: "fail position", vol: "volume", stroke: "stroke time", ramp: "run-up time", cp: "heat capacity" };
 /** Appearance, not design. */
 const LOOK = new Set(["ico", "mat", "flip", "st", "style", "lbl", "col"]);
-const OPF = new Set(["sp", "R", "mode", "op", "open", "q", "spd", "on", "heater", "byp", "cm"]);
+const OPF = new Set(["sp", "R", "mode", "op", "open", "q", "spd", "on", "heater", "byp", "cm", "nosp"]);
 /** Student interventions (setting up an added instrument is not one): operating changes within 10 s of each other are one intervention. */
 export function interventions(run) {
  const L = []; let c = null;

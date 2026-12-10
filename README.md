@@ -23,7 +23,7 @@ LoopLab is a teaching simulator. It is not a design tool; see [docs/ENGINEERING_
   - watch trends and alarms
   - rewind, and take snapshots
   - compare control performance (IAE, ISE, overshoot, settling time, valve travel) against a reference run
-- **Learn:** six guided lessons and 13 engineering assignments, from one level loop to override, independent overfill protection and a standby pump. Each gives a plant and what it must achieve; the solution is open, and LoopLab tests the design as often as the student likes.
+- **Learn:** 12 guided lessons and 13 engineering assignments, from one level loop to override, independent overfill protection and a standby pump. Each gives a plant and what it must achieve; the solution is open, and LoopLab tests the design as often as the student likes.
 - **Examples:** 14 plants that can be changed. Save keeps your version, Restore original brings the first one back.
 - **Assignments and exams:** an instructor starts from a project, an example or an empty plant and states the problem: events, what the plant must achieve, what may be changed, limits and budget. The solution is open. Students get a file plus a code and return a result file. The instructor's copy replays their actions step by step and reports which objectives were achieved, with the evidence. Marks and a time limit are optional.
 

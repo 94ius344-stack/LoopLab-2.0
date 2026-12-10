@@ -85,14 +85,15 @@ export function debriefM() {
  const t = ui.task; if (!t) return; const d = t.def, r = result(ui.fs, t), T = s => s === null || s === undefined ? "—" : mmss(s - t.t0);
  let h = `<h3>${esc(d.title)}</h3>`;
   h += `<table class="db-t">${r.steps.map(s => `<tr><td>${esc(s.text)}</td><td class="n">${s.done ? T(s.t) : "—"}</td></tr>`).join("")}</table>`;
-  if (d.id === "l-feedforward") h += `<p>Largest pressure deviation: with feedforward <b>${t.mem.on === undefined ? "—" : t.mem.on.toFixed(2) + " bar"}</b>, without <b>${t.mem.off === undefined ? "—" : t.mem.off.toFixed(2) + " bar"}</b>.</p>`;
-  if (d.id === "l-integral" && t.mem.off !== undefined) h += `<p>Offset with proportional only: <b>${t.mem.off.toFixed(1)} %</b>.</p>`;
+  const F = d.found ? d.found(t.mem).filter(Boolean) : []; if (F.length) h += `<div class="sub">What you measured</div>${F.map(x => `<p>${esc(x)}</p>`).join("")}`;
   h += `<div class="sub">What happened</div><p>${esc(d.debrief)}</p>`;
  if (r.safety.length) h += `<div class="sub">Safety events</div><table class="db-t">${r.safety.map(s => `<tr><td>${esc(s.l)}</td><td class="n">${T(s.t)}</td></tr>`).join("")}</table>`;
  h += `<div class="sub">Timeline</div><table class="db-t">${t.events.map(e => `<tr><td>${esc(e.l)}</td><td class="n">${T(e.t)}</td></tr>`).join("") || `<tr><td>—</td></tr>`}</table>`;
- modal(h + `<div class="btns"><button data-tkm="home">Home</button><button data-tkm="restart">Restart</button><button data-mclose class="on">Close</button></div>`)
+ const A = (d.leads || []).map(assignmentById).filter(Boolean);
+ if (A.length) h += `<div class="sub">Use it</div><div class="btns l">${A.map((a, i) => `<button data-tkm="go" data-go="${a.id}" class="${t.done && !i ? "on" : ""}">Assignment ${a.n}: ${esc(a.title)}</button>`).join("")}</div>`;
+ modal(h + `<div class="btns"><button data-tkm="home">Home</button><button data-tkm="restart">Restart</button><button data-mclose class="${t.done && A.length ? "" : "on"}">Close</button></div>`)
 }
 $("mbx").addEventListener("click", e => {
  const b = e.target.closest("[data-tkm]"); if (!b) return; $("modal").classList.remove("on");
- if (b.dataset.tkm === "home") goHome(); else if (ui.task) openTask(ui.task.def.id)
+ if (b.dataset.tkm === "home") goHome(); else if (b.dataset.tkm === "go") openTask(b.dataset.go); else if (ui.task) openTask(ui.task.def.id)
 });

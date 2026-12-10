@@ -42,7 +42,7 @@ function perform(fs, a) {
  if (a.k === "fault") { const F = FAULTS[a.f]; if (!F || F.on !== u.type) return null; setFault(u, a.f, fs.t, a.p); if (!S.flt.includes(u.id)) S.flt.push(u.id); return { l: `${u.tag}: ${F.l.toLowerCase()}`, fault: { tag: u.tag, k: a.f } } }
  if (a.k === "fix") { if (!u.fault) return null; repair(u); return { l: `${u.tag} repaired`, fixed: u.tag } }
  if (a.k === "set") {
-  if (!settable(u).includes(a.f)) return null; keep(S, u, a.f);
+  if (!settable(u).includes(a.f)) return null; keep(S, u, a.f); if (a.f === "sp" && u.p.nosp) { keep(S, u, "nosp"); u.p.nosp = false }
   if ((u.type === "feed" && ["F", "P", "T"].includes(a.f)) || (u.type === "product" && a.f === "P")) { const d = "d" + a.f; if (!isFinite(u.p[d])) { keep(S, u, d); u.p[d] = u.p[a.f] } }   // the design value stays visible (materials.js)
   S.rmp = S.rmp.filter(r => r.id !== u.id || r.f !== a.f);
   if (a.r > 0 && typeof a.v === "number" && typeof u.p[a.f] === "number") S.rmp.push({ id: u.id, f: a.f, v0: u.p[a.f], v1: a.v, t0: fs.t, t1: fs.t + a.r });

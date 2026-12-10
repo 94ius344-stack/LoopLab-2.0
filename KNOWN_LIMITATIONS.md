@@ -75,7 +75,8 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - Hazard notes are reference text only. No ORP or conductivity measurement.
 
 ## Wiring
-- Manual linking: ports appear while Ctrl is held; touch screens have no Ctrl, so on small touch screens ports show on the selected unit.
+- Manual linking: the selected unit and control blocks with open ends show their ports; Ctrl shows all ports. Touch screens have no Ctrl: select a unit there, or turn on Always show ports.
+- Trade-off figures: the standard test has no measurement noise. The movement on a noisy signal comes from a separate 1 min run with white noise of 0.1 % of the range on every transmitter. It compares designs with each other; it does not predict valve wear.
 
 ## Start screen
 - A project file on disk is not read until it is opened, so its thumbnail is the drawing from when LoopLab last opened or saved it (16 kept). Other files show a placeholder.
