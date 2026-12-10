@@ -76,8 +76,11 @@ function badValue(u, f, v, old) {
  if (typeof old === "number" && !Number.isFinite(v)) return true;
  return outside(f, v) || !prim(v)
 }
+/** Noise and dead time come with the plant (core/models.js): a student cannot switch them off, not even on an added transmitter. Damping is theirs. */
+const given = (run, u, f) => !!run.policy && u.type === "tx" && (f === "noise" || f === "dead"), GIVEN = "Noise and dead time belong to the plant. You can set the damping";
 /** May this value of unit u change from old to v? "" or the reason. */
 function checkValue(run, u, w, f, v, old) {
+ if (w === "p" && given(run, u, f)) return GIVEN;
  if (isOwn(run, u.id)) return f === "pre" || badValue(u, f, v, old) ? "Value not accepted" : "";
  const why = canSet(run.policy, u, f, w); if (why) return why;
  if (w === "s" && f === "tr" && v !== false && !(u.type === "trip" && u.s.hit)) return "A trip can only be reset";
@@ -131,7 +134,7 @@ export function commit(fs, run) {
   if (!o) {
    const why = checkUnit(fs, run, u); changed = true;
    if (why) { fs.units = fs.units.filter(x => x !== u); fs.streams = fs.streams.filter(s => s.a[0] !== u.id && s.b[0] !== u.id); fs.signals = fs.signals.filter(s => s.a[0] !== u.id && s.b[0] !== u.id); no(why); continue }
-   delete u.fault; run.all.set(u.id, u); run.own.set(u.id, { unit: true, tag: u.tag, x: u.x, y: u.y, flip: !!u.flip });
+   delete u.fault; for (const f of ["noise", "dead"]) if (given(run, u, f)) delete u.p[f]; run.all.set(u.id, u); run.own.set(u.id, { unit: true, tag: u.tag, x: u.x, y: u.y, flip: !!u.flip });
    run.log.push({ n, add: { id: u.id, type: u.type, tag: u.tag, x: u.x, y: u.y, flip: !!u.flip, p: { ...u.p } } });
    for (const k in u.p) if (prim(u.p[k])) run._base.set(`${u.tag}|p|${k}`, u.p[k]);
   } else { if (u.tag !== o.tag) {
@@ -158,7 +161,7 @@ export function commit(fs, run) {
    if (why) { if (old === undefined) delete T[f]; else T[f] = old; cur.set(pre + f, old); no(why) } else run.log.push({ n, tag: u.tag, w, f, v })
   }
  }
- for (const [k, v] of run._base) if (!cur.has(k)) { const [tag, w, f] = k.split("|"), u = byTag(fs, tag); if (u && w === "p") { if (isOwn(run, u.id)) run.log.push({ n, tag, w, f, v: null }); else { u.p[f] = v; no(`${tag} is part of the original plant: its design cannot be changed`) } cur.set(k, u.p[f]) } }
+ for (const [k, v] of run._base) if (!cur.has(k)) { const [tag, w, f] = k.split("|"), u = byTag(fs, tag); if (u && w === "p") { if (given(run, u, f)) { u.p[f] = v; no(GIVEN) } else if (isOwn(run, u.id)) run.log.push({ n, tag, w, f, v: null }); else { u.p[f] = v; no(`${tag} is part of the original plant: its design cannot be changed`) } cur.set(k, u.p[f]) } }
  run._base = cur; return { changed, rejected: rej }
 }
 
@@ -168,7 +171,7 @@ export function act(fs, cmp, run, e, log) {
  const ok = () => { run.log.push(e); return true };
  if (e.add) {
   const a = e.add, why = !a || !a.p || run.ids.has(a.id) || run.own.has(a.id) ? "Bad addition" : checkUnit(fs, run, a); if (why) { reject(run, why); return false }
-  const p = {}; for (const k in a.p) if (prim(a.p[k])) p[k] = a.p[k];
+  const p = {}; for (const k in a.p) if (prim(a.p[k]) && !given(run, a, k)) p[k] = a.p[k];
   const u = { id: a.id, type: a.type, x: +a.x || 0, y: +a.y || 0, tag: a.tag, flip: !!a.flip, p: { ...TYPES[a.type].p, ...p }, s: {} }; initState(u); fs.units.push(u); run.all.set(u.id, u); fs.n = Math.max(fs.n || 1, +a.id.slice(1) + 1); run.own.set(u.id, { unit: true, tag: u.tag, x: u.x, y: u.y, flip: u.flip }); return ok()
  }
  if (e.link) {

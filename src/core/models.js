@@ -19,15 +19,21 @@
         true   : dynamic equipment. Valves travel at their stroke time; pumps and compressors run up and coast down;
                  heaters and furnaces hold liquid, so they heat up when the flow stops; coolers have a lag; pipes hold
                  liquid, so temperature and composition take time to arrive; vessels never give more than they hold.
-                 The steady state is the same as without it. Flow itself stays quasi-steady (no water hammer). */
+                 The steady state is the same as without it. Flow itself stays quasi-steady (no water hammer).
+   sig  absent : transmitters read the process value at once and without noise.
+        true   : transmitters without values of their own get the noise and dead time in SIG. */
 import { cOf, pHOf } from "./constants.js";
 
 export const MODEL_V1 = Object.freeze({ hyd: "lin", pH: "smooth" });
 /** Defaults for a new blank project. */
 export const MODEL_NEW = Object.freeze({ hyd: "sqrt", pH: "strong", dyn: true });
-export function modelOf(fs) { const m = (fs && fs.model) || {}; return { hyd: m.hyd === "sqrt" ? "sqrt" : "lin", pH: m.pH === "strong" ? "strong" : "smooth", ...(m.dyn === true ? { dyn: true } : {}) } }
+export function modelOf(fs) { const m = (fs && fs.model) || {}; return { hyd: m.hyd === "sqrt" ? "sqrt" : "lin", pH: m.pH === "strong" ? "strong" : "smooth", ...(m.dyn === true ? { dyn: true } : {}), ...(m.sig === true ? { sig: true } : {}) } }
 /** Equipment times (s) and volumes (L) of the dynamic model, when the unit has no value of its own. */
 export const DYN = Object.freeze({ stroke: 5, ramp: 5, pipe: 10, heater: 40, furnace: 200, cooler: 15 });
+/** Real measurements: noise (1 σ in % of range, a new value every step) and the dead time of an analyser (s). */
+export const SIG = Object.freeze({ noise: 0.2, dead: 10 });
+/** Noise (%), dead time (s) and damping (s) of a transmitter: its own values, otherwise those of the model. */
+export function signalOf(model, u) { const on = !!(model && model.sig), P = u.p; return { noise: P.noise ?? (on ? SIG.noise : 0), dead: P.dead ?? (on && P.k === "AT" ? SIG.dead : 0), damp: P.damp ?? 0 } }
 
 export const KW = 1e-14;
 /** Excess base (mol/L) of a strong acid/base solution with this pH. */

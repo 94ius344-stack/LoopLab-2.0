@@ -23,6 +23,7 @@ export function initState(u, force) {
  if (T === "drum" && (force || s.P === undefined)) { s.P = u.p.P0 + PATM; s.T = 20; s.c = 0; s.x = 0 }
  if (TYPES[T].node === "junc" && (force || s.P === undefined)) { s.P = PATM + 0.5; s.T = 20; s.c = 0; s.x = 0 }
  if (T === "pid" && (force || s.I === undefined)) { s.I = u.p.op; s.out = { op: u.p.op } }
+ if (force && T === "tx") { delete s.dq; delete s.dv; delete s.sk; delete s.nz }
  if (force && T === "trip") { s.tr = false; s.dt = 0 }
  if (force && T === "psv") { s.burst = false; s.lift = false }
  if (force && T === "filter") s.k = 1;

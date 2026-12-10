@@ -14,7 +14,7 @@ import { freshRange, targetName, startPick, done, addSensor, del } from "./build
 import { toast } from "./sheets.js";
 import { materialOf, destOf, DESTS, setDesign, designOf, offDesign, toDesign, holdDesign, isStream, mixText, isEdited, PROPS } from "../core/materials.js";
 import { openSpec } from "./stream-spec.js";
-import { modelOf, DYN, eOfPH } from "../core/models.js";
+import { modelOf, signalOf, DYN, eOfPH } from "../core/models.js";
 import { sourcesOf } from "../core/materials.js";
 import { hasNozzles } from "../engine.js";
 import { renameInRules } from "../core/rules.js";
@@ -24,8 +24,10 @@ const szL=()=>ui.fs&&modelOf(ui.fs).hyd==="sqrt"?"Size L/s at 1 bar":"Size L/s p
 /* Build mode changes the design; while the plant runs only the operating value moves and the design is remembered. */
 function put(u,k,v){if(k==="sp"&&u.p.nosp)u.p.nosp=false;if(!isStream(u)||scn()){u.p[k]=v;return}if(building()){if(["F","P","T"].includes(k))setDesign(u,k,v);else u.p[k]=v;return}const keep=holdDesign(ui.fs);u.p[k]=v;keep()}
 /* dynamic equipment: value shown and stepped from when the unit has none of its own */
-const dynV=(u,k)=>k==="vol"?DYN[u.type]:DYN[k],isDyn=()=>!!modelOf(ui.fs).dyn;
+const dynV=(u,k)=>u.type==="tx"?signalOf(ui.fs.model,u)[k]:k==="vol"?DYN[u.type]:DYN[k],isDyn=()=>!!modelOf(ui.fs).dyn;
 const DNUM=(l,k,u,st)=>isDyn()?NUM(l,k,{...u,p:{...u.p,[k]:u.p[k]??dynV(u,k)}},st):"";
+/* real measurements: noise, dead time and damping of a transmitter (models.js) */
+const SNUM=(l,k,u,st)=>NUM(l,k,{...u,p:{...u.p,[k]:dynV(u,k)}},st);
 /** pH means something only where a source with a pH reaches this place. */
 const hasPH=id=>{const S=sourcesOf(ui.fs,id);return!S.length||S.some(x=>!materialOf(x).noPH)};
 /** Excess acid or base of a pH, mmol/L. Only the strong acid/base model has real amounts. */
@@ -125,7 +127,7 @@ export function designHTML(u){/* build-only settings */
  case"filter":return MORE(NUM("Size L/s·bar","G",u,5)+NUM("Fouling","foul",u,0.5));
  case"tx":{const V=VARS[u.p.v];return`<div class="row"><label>On</label><b class="tune">${esc(targetName(u))}</b></div><div class="btns">${BT("reatt","Re-attach")}</div>`+
   `<div class="sub">ALARMS ${esc(V.u)}</div>`+OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)+
-  MORE(NUM("Range low","lo",u,stepOf(u.p.hi))+NUM("Range high","hi",u,stepOf(u.p.hi))+(KINDS[u.p.k].v.length>1?SEL("Measures","v",u,KINDS[u.p.k].v.map(v=>[v,VARS[v].n])):"")+`<div class="btns">${BT("arange","Auto range")}</div>`)}
+  MORE(NUM("Range low","lo",u,stepOf(u.p.hi))+NUM("Range high","hi",u,stepOf(u.p.hi))+(KINDS[u.p.k].v.length>1?SEL("Measures","v",u,KINDS[u.p.k].v.map(v=>[v,VARS[v].n])):"")+`<div class="btns">${BT("arange","Auto range")}</div><div class="sub">SIGNAL</div>`+(scn()?"":SNUM("Noise % of range","noise",u,0.1)+SNUM("Dead time s","dead",u,5))+SNUM("Damping s","damp",u,1))}
  case"pid":return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",{...u,p:{...u.p,trk:u.p.trk!==false}}));
  case"logic":return SEL("Function","fn",u,[["AND","AND, both on"],["OR","OR, either on"],["NOT","NOT, opposite of A"],["LATCH","Latch, A sets, B resets"],["DLY","Delay of A"]])+NUM("On delay s","ton",u,1)+NUM("Off delay s","toff",u,1);
  case"note":return`<div class="sub">TEXT</div><textarea data-k="txt" class="tx" rows="4" maxlength="600">${esc(u.p.txt)}</textarea>`+NUM("Size","size",u,1);
@@ -141,7 +143,7 @@ export function designHTML(u){/* build-only settings */
  return""}
 /** Settings an operator or engineer also changes while the plant runs: tuning and alarm limits. */
 export function runHTML(u){if(u.type==="pid")return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",{...u,p:{...u.p,trk:u.p.trk!==false}})).replace("More","Tuning");
- if(u.type==="tx")return MORE(OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)).replace("More",`Alarm limits ${esc(VARS[u.p.v].u)}`);return""}
+ if(u.type==="tx")return SNUM("Damping s","damp",u,1)+MORE(OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)).replace("More",`Alarm limits ${esc(VARS[u.p.v].u)}`);return""}
 export function typeName(u){if(u.type==="logic")return"Logic";if(u.type==="trip")return u.p.role==="ilk"?"Interlock":"Trip";const it=Object.values(ITEMS).find(I=>I.t===u.type&&(I.p&&I.p.st?I.p.st===u.p.st:!u.p.st)&&(I.p&&I.p.style?I.p.style===u.p.style:!u.p.style));if(u.type==="tx")return u.p.sw?"Switch":u.p.ind?"Gauge":KINDS[u.p.k].n.replace(" transmitter","");return it?it.l:TYPES[u.type].n}
 export function renderInsp(){const el=$("insp");if(!ui.fs||!ui.sel){el.innerHTML="";return}const B=building();
  const nl=selectedLinks().length;if(ui.msel.length||ui.lsel.length){const L=selectedUnits(),N=L.length+nl;el.innerHTML=`<div class="ih"><span class="tg">${N} selected</span><span class="sp"></span><button class="ib" data-act="close" aria-label="Clear selection">×</button></div><div class="ib2"><div class="plist">${L.map(u=>`<div class="pr"><span></span><span class="t">${esc(u.tag)}</span><span class="v">${esc(typeName(u))}</span></div>`).join("")}${nl?`<div class="pr"><span></span><span class="t">${nl} connection${nl>1?"s":""}</span><span class="v"></span></div>`:""}</div>${B?`<p class="note mu">Build › Arrange aligns or spaces these units. Drag any of them to move all.</p><div class="btns">${BT("del",`Delete ${N}`,"bad")}</div>`:""}</div>`;return}

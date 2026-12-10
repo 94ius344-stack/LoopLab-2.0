@@ -18,4 +18,4 @@ export { pointsOf, pointOf, valueOf, valueAt, unitOf } from "./core/points.js";
 export { PA, PB, flowOf } from "./physics/flow-solver.js";
 export { lagT } from "./physics/heat-transfer.js";
 export { FAULTS, faultsFor, setFault, repair } from "./core/faults.js";
-export { MODEL_V1, MODEL_NEW, modelOf, eOfPH, pHOfE } from "./core/models.js";
+export { MODEL_V1, MODEL_NEW, modelOf, signalOf, SIG, eOfPH, pHOfE } from "./core/models.js";

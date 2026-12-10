@@ -5,17 +5,18 @@
    What is measured follows from the objectives:
      deviation, end or range with two limits → average and largest distance from the target (the middle of the limits)
      one limit → lowest or highest value     stable → highest minus lowest     total → the amount     recover → time below
-   The standard test has clean measurements, so a high gain would look free. Real signals are noisy, and a high gain passes
-   the noise on to the valve. This is measured apart: a copy of the steady plant runs 1 min with a little noise (NOISE).
+   Most standard tests have clean measurements, so a high gain would look free. Real signals are noisy, and a high gain passes
+   the noise on to the valve. This is measured apart: a copy of the steady plant runs 1 min with a little noise (NOISE, or
+   more where the transmitter has more). Damping set on a transmitter helps here, as it would in a plant.
    A figure is { k, l, u, v, b }: key, label, unit, value, and which is better ("low" or "high"). */
 import { compile } from "../core/compile.js";
 import { step } from "../core/simulation.js";
-import { setFault } from "../core/faults.js";
+import { signalOf } from "../core/models.js";
 import { byTag, unitBy } from "../core/model.js";
 import { pointOf, valueOf, unitOf } from "../core/points.js";
 import { isAdded } from "../scenarios/run.js";
 
-/** Noise on every transmitter in the noise run: 1 σ in % of its range, a new value every step. */
+/** Least noise on every transmitter in the noise run: 1 σ in % of its range, a new value every step. */
 export const NOISE = 0.1;
 const has = v => Number.isFinite(v);
 const R3 = v => +(+v).toPrecision(3);
@@ -23,7 +24,7 @@ const R3 = v => +(+v).toPrecision(3);
 /** How far each moved element travels in 1 min with noisy measurements, % per min. Runs on a copy. */
 function noisy(fs, mv, dt) {
  const f = structuredClone(fs), c = compile(f), L = mv.map(m => ({ m, u: unitBy(f, m.u.id), was: m.u.s[m.f], sum: 0 })); delete f.rng; f.seed = 1;
- for (const u of f.units) if (u.type === "tx" && !u.fault) setFault(u, "noise", f.t, { sd: NOISE });
+ for (const u of f.units) if (u.type === "tx" && !u.fault) u.p.noise = Math.max(NOISE, signalOf(f.model, u).noise);
  for (let i = 0, n = Math.round(60 / dt); i < n; i++) { step(f, c, dt); for (const x of L) { const v = x.u.s[x.m.f]; if (has(v) && has(x.was)) x.sum += Math.abs(v - x.was); x.was = v } }
  for (const x of L) x.m.noise = x.sum
 }
@@ -78,8 +79,8 @@ export function addTry(tries, { design, trade, lines }) {
  const t = { n: i >= 0 ? L[i].n : L.reduce((a, x) => Math.max(a, x.n), 0) + 1, ok: met === lines.length, met, of: lines.length, trade, design };
  return { tries: [...L.filter((_, j) => j !== i), t].slice(-KEEP).sort((a, b) => a.n - b.n), n: t.n }
 }
-/** Settings of the controllers in a design: [[tag, "SP 50, Kc 6, Ti 150 s"]]. */
-export const tuningOf = d => d.units.filter(u => u.type === "pid").map(u => [u.tag, `${u.p.mode === "CAS" ? "CAS" : u.p.nosp ? "no SP" : `SP ${R3(u.p.sp)}`}, Kc ${R3(u.p.kc)}, Ti ${R3(u.p.ti)} s${u.p.mode === "MAN" ? ", in MAN" : ""}`]);
+/** Settings of the controllers in a design, and damped transmitters: [[tag, "SP 50, Kc 6, Ti 150 s"], [tag, "damping 5 s"]]. */
+export const tuningOf = d => [...d.units.filter(u => u.type === "pid").map(u => [u.tag, `${u.p.mode === "CAS" ? "CAS" : u.p.nosp ? "no SP" : `SP ${R3(u.p.sp)}`}, Kc ${R3(u.p.kc)}, Ti ${R3(u.p.ti)} s${u.p.mode === "MAN" ? ", in MAN" : ""}`]), ...d.units.filter(u => u.type === "tx" && u.p.damp > 0).map(u => [u.tag, `damping ${R3(u.p.damp)} s`])];
 
 /** What became clearly better or worse (by a quarter or more) from attempt a to b: { better, worse: [{l, u, a, b}] }. */
 export function compare(a, b) {

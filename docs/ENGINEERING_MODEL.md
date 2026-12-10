@@ -207,7 +207,11 @@ The choice is stored in the project file.
 ### Transmitter output
 
 - A transmitter measures the true value at its target (a vessel, junction or pipe).
-- Instrument faults then turn the true value into the **measured** value:
+- A transmitter can have three values of its own. They are 0 unless set, or unless Model options › Measurements is Real (0.2 % noise on all, 10 s dead time on analysers). They act in this order:
+  - dead time: the reading is the true value of that many seconds ago
+  - noise: white, normally distributed, a new value every 0.1 s step, given as 1 σ in % of the range
+  - damping: first-order filter with that time constant
+- Instrument faults then turn this value into the **measured** value:
   - frozen
   - drift
   - noise
@@ -229,8 +233,9 @@ The choice is stored in the project file.
 
 ### Not modelled
 
-- Transmitter dynamics beyond the fault models.
-- Analyser sample delay.
+- Sensor dynamics other than dead time and first-order damping.
+- Drifting or coloured noise; real noise is often slower than white noise and harder to filter.
+- Dead time in the process itself (pipes are mixed volumes). Put it on the transmitter.
 - Signal quantisation.
 
 ## 7. Control blocks  (`control/pid.js`, `control/signal-blocks.js`)

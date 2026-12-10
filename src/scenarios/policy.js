@@ -50,7 +50,7 @@ const F = {
  ratio: { R: "sp" }, hic: { op: "op" }, valve: { open: "valve" }, pump: { on: "pump", spd: "pump" }, comp: { on: "pump", spd: "pump" },
  heater: { q: "heat" }, furnace: { q: "heat" }, cooler: { q: "heat" }, tank: { q: "heat", heater: "heat" },
  feed: { F: "feed", P: "feed", T: "feed" }, product: { P: "feed" }, trip: { byp: "safety" }, esd: { on: "safety" },
- tx: { hh: "alarm", h: "alarm", l: "alarm", ll: "alarm" }
+ tx: { hh: "alarm", h: "alarm", l: "alarm", ll: "alarm", damp: "tune" }
 };
 const STATE_OP = { I: "op", shed: "mode", tr: "safety" };
 /** Operation key behind a parameter (w "p") or state field (w "s") of a unit type; null = design value. */

@@ -2,6 +2,16 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.7 (2026-12-10)
+
+- Transmitters can have noise, dead time and damping (Properties › More, section Signal). Damping can also be changed while the plant runs. Everything is off unless you set it, so projects, lessons, assignments and exams behave as before.
+- Model options has a new choice, Measurements: Ideal or Real. Real gives every transmitter 0.2 % noise and every analyser 10 s dead time.
+- Lesson 13, Noise and dead time: what noise does to a pump, what damping does about it, and why dead time needs a lower Kc.
+- Auto-tune allows for dead time and damping, and is not disturbed by noise.
+- Fixed: auto-tune took a level that ramps slowly for one that settles by itself, and gave a far too low Kc (0.25 instead of about 9 for LIC-1 of the product cooler).
+- The figure “movement with a noisy signal” now takes damping into account.
+- New tests compare the simulation with results worked out by hand: level ramp, mixing time constant, offset of a P controller, integral error of a PI controller, and the stability limit of a loop with dead time.
+
 ### Test release 2.0.0-beta.6 (2026-12-10)
 
 - A new controller has an empty set point and is in MAN. You enter the set point and then switch to AUTO. Nothing fills it in any more: no 50 %, no present value. AUTO is refused until a set point is entered; in CAS the master controller supplies it. Controllers that are part of an assignment, an example or an older project are unchanged.

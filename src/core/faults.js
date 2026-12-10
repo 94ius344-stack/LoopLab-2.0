@@ -25,6 +25,7 @@
    - chold, cfail: the controller output stays where it was, or falls to 0 % */
 import { clamp } from "./constants.js";
 import { createRng, seedState } from "./rng.js";
+import { signalOf } from "./models.js";
 
 /** Fault classes, by the unit type they apply to. Labels are used by the diagnosis form. */
 export const FAULTS = {
@@ -63,13 +64,15 @@ export function setFault(u, k, at, params) {
 export function repair(u) { delete u.fault; clearFaultState(u); if (u.type === "filter" && u.s) u.s.k = 1 }
 function clearFaultState(u) { const s = u.s || (u.s = {}); for (const k of ["fon", "fage", "fnz", "fv", "fpos", "sx", "sxs", "sstk", "sd", "sdir", "slu", "fua", "fop"]) delete s[k] }
 
-/** Marks active faults and draws their random numbers. Called once per step before anything else. */
+/** Marks active faults and draws their random numbers, and those of noisy transmitters (s.nz). Called once per step before
+    anything else. Without faults and noise nothing is drawn. */
 export function prepass(fs) {
- let rng = null;
+ let rng = null; const draw = () => { if (!rng) { if (!Array.isArray(fs.rng)) fs.rng = seedState(fs.seed ?? 1); rng = createRng(fs.rng) } return rng.normal() };
  for (const u of fs.units) {
+  if (u.type === "tx" && signalOf(fs.model, u).noise > 0) u.s.nz = draw();
   const f = u.fault; if (!f) continue; const s = u.s;
   const on = fs.t >= (f.at || 0); s.fon = on; if (!on) continue; s.fage = fs.t - (f.at || 0);
-  if (f.k === "noise" || f.k === "cav") { if (!rng) { if (!Array.isArray(fs.rng)) fs.rng = seedState(fs.seed ?? 1); rng = createRng(fs.rng) } s.fnz = rng.normal() }
+  if (f.k === "noise" || f.k === "cav") s.fnz = draw();
   if (f.k === "foul") s.fua = 1 - (1 - f.min) * (1 - Math.exp(-s.fage / Math.max(1, f.tau)))
  }
  if (rng) fs.rng = rng.state

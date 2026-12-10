@@ -11,7 +11,7 @@ import { esc } from "./symbols.js";
 import { ico } from "./icons.js";
 import { C, poke } from "./registry.js";
 
-export const APP_VERSION = "2.0.0-beta.6";
+export const APP_VERSION = "2.0.0-beta.7";
 const GH = "https://github.com/94ius344-stack", LI = "https://www.linkedin.com/in/nour-m-41aa40363/";
 const k = id => { const s = C.keyOf(id); return s ? `<kbd>${esc(s)}</kbd>` : "" };
 const cmd = (id, t) => `<button class="lnk" data-cmd="${id}">${esc(t || C.get(id).label)}</button>`;
@@ -43,7 +43,7 @@ const TOPICS = [
 <p>The engine solves a pressure–flow network every 0.1 s: pumps and compressors add head, valves and pipes take it, vessels hold inventory, energy and composition. Random noise uses a seeded generator, so a run can be replayed exactly (exams rely on this).</p>
 <p>${cmd("sim.restart")} ${k("sim.restart")} returns the process to its start; ${cmd("sim.build")} ${k("sim.build")} goes back to editing.</p>
 <p>If the engine meets an impossible state it stops and shows a red bar with the reason; return to Build mode to fix the flowsheet.</p>`],
- ["trends", "Trends, alarms and analysis", "trend", () => `<h3>Trends</h3><p>Pin a transmitter with ${cmd("u.trend")}. The trend window (2 to 30 minutes) is in Analysis and in Settings. ${cmd("an.csv")} writes the recorded values in engineering units.</p>
+ ["trends", "Trends, alarms and analysis", "trend", () => `<h3>Trends</h3><p>Pin a transmitter with ${cmd("u.trend")}. In Build mode, Properties › More gives a transmitter <b>noise</b>, <b>dead time</b> (the reading comes late) and <b>damping</b> (a filter that smooths the reading and delays it a little). ${cmd("sim.model")} turns real measurements on for the whole project. The trend window (2 to 30 minutes) is in Analysis and in Settings. ${cmd("an.csv")} writes the recorded values in engineering units.</p>
 <h3>Alarms and events</h3><p>Transmitter limits raise alarms (shown in the Alarms panel and the status bar). The Events panel logs operator actions, mode changes, trips, faults and disturbances with process time.</p>
 <h3>Performance</h3><p>The Performance panel computes, for each controller over the trend window: IAE, ISE, largest error, overshoot after the last set-point step, valve travel, output reversals and the share of time within ±2 % of the set point. ${cmd("an.pin")} keeps the current figures so later runs (for example after retuning) are compared against them.</p>`],
  ["events", "Disturbances, faults and history", "fault", () => `<p>In your own projects (not in lessons or exams) you can test the control system:</p>

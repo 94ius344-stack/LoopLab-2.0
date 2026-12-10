@@ -19,6 +19,11 @@ function rise(fs, c, k, ok) {
  if (!m[k]) m[k] = { t: c.el, F0: F, L0: lvl(fs, "TK-101"), f: 0, l: 0 };
  if (c.el - m[k].t <= 30) m[k].f = Math.abs(F - m[k].F0); m[k].l = Math.max(m[k].l, Math.abs(lvl(fs, "TK-101") - m[k].L0)); return c.hold(true, 180)
 }
+/* lesson 13: how far the controller output moves in 1 min; the first 10 s are left out */
+function travel(fs, c, k, ok) {
+ const m = c.mem, op = U(fs, "AIC-201").p.op; if (!ok || U(fs, "AIC-201").p.mode !== "AUTO") { m[k] = null; return c.hold(false, 70) }
+ if (!m[k]) m[k] = { t: c.el, op, sum: 0 }; if (c.el - m[k].t > 10) m[k].sum += Math.abs(op - m[k].op); m[k].op = op; return c.hold(true, 70)
+}
 
 export const LESSONS = [
 { id: "l-man-auto", kind: "lesson", n: 1, base: "level", title: "Manual and automatic", leads: ["a-level"],
@@ -154,7 +159,19 @@ export const LESSONS = [
   { text: "Press “TK-702 low”. P-702 stops while P-701 keeps running", check: (fs, c) => c.hold(lvl(fs, "TK-702") < 20 && U(fs, "P-702").s.run === false && U(fs, "P-701").s.F > 0, 5) },
   { text: "Press “TK-702 refilled” and watch P-702 start again for 10 s", check: (fs, c) => c.hold(lvl(fs, "TK-702") > 20 && U(fs, "P-702").s.run === true && U(fs, "P-702").s.F > 0, 10) }],
  debrief: "A logic signal is only yes or no. The running signal tells you what the pump really does, not what it was told to do. The run input starts and stops a pump; its own switch must also be on. AND needs both signals. NOT turns a signal round: on becomes off. With NOT you can also start something because something else has stopped.",
- solve(fs, task) { if (at(task, 0)) setP(fs, "P-701", "on", false); if (at(task, 1)) setP(fs, "P-701", "on", true); if (at(task, 2)) once(task, "low", () => fill(fs, "TK-702", 10)); if (at(task, 3)) once(task, "full", () => fill(fs, "TK-702", 80)) } }
+ solve(fs, task) { if (at(task, 0)) setP(fs, "P-701", "on", false); if (at(task, 1)) setP(fs, "P-701", "on", true); if (at(task, 2)) once(task, "low", () => fill(fs, "TK-702", 10)); if (at(task, 3)) once(task, "full", () => fill(fs, "TK-702", 80)) } },
+
+{ id: "l-signal", kind: "lesson", n: 13, base: "neutral", title: "Noise and dead time", leads: ["a-ph"],
+ brief: "Real measurements are not perfect. Noise: the reading jumps around the true value. Dead time: the reading comes late, for example because the sample needs time to reach the analyser. AT-201 measures the pH, and AIC-201 moves dosing pump P-201.",
+ acts: [{ l: "Noise 0.5 %", f: fs => setP(fs, "AT-201", "noise", 0.5) }, { l: "Dead time 90 s", f: fs => setP(fs, "AT-201", "dead", 90) }, { l: "Waste pH 3", f: fs => setP(fs, "Acid waste", "pH", 3) }],
+ steps: [
+  { text: "Press “Noise 0.5 %”. Watch the output of AIC-201 for 1 min", check: (fs, c) => travel(fs, c, "raw", U(fs, "AT-201").p.noise >= 0.5 && !(U(fs, "AT-201").p.damp > 0)) },
+  { text: "Select AT-201 and set Damping to 5 s. Watch the output again for 1 min", check: (fs, c) => travel(fs, c, "damp", U(fs, "AT-201").p.noise >= 0.5 && U(fs, "AT-201").p.damp >= 4 && U(fs, "AT-201").p.damp <= 10) },
+  { text: "Press “Dead time 90 s”, then “Waste pH 3”. Keep Kc 4 and watch the pH swing below 6.5 and above 7.5", check: (fs, c) => { const m = c.mem, v = tv(fs, "AT-201"); if (!(U(fs, "AT-201").p.dead >= 80) || U(fs, "AIC-201").p.kc < 3.5 || U(fs, "AIC-201").p.mode !== "AUTO") return false; m.lo = Math.min(m.lo ?? 7, v); m.hi = Math.max(m.hi ?? 7, v); return m.lo < 6.5 && m.hi > 7.5 } },
+  { text: "Set AIC-201 to Kc 1. Wait until the tank holds pH 6.9–7.1 for 2 min", check: (fs, c) => c.hold(U(fs, "AT-201").p.dead >= 80 && U(fs, "AIC-201").p.mode === "AUTO" && U(fs, "AIC-201").p.kc <= 1.5 && Math.abs(tv(fs, "AT-201") - 7) <= 0.1, 120) }],
+ found: m => [m.raw && `Output movement with noise: ${m.raw.sum.toFixed(0)} % per min.`, m.damp && `With 5 s damping: ${m.damp.sum.toFixed(0)} % per min.`, m.hi > 7.5 && `With 90 s dead time and Kc 4 the pH swung between ${m.lo.toFixed(1)} and ${m.hi.toFixed(1)}.`],
+ debrief: "The controller multiplies noise by Kc and passes it on to the pump. Damping removes most of it, but it also makes the reading a little late, so use only as much as you need. Dead time is worse: the controller acts on old values and keeps correcting an error that is already gone. No tuning removes dead time. A lower Kc keeps the loop stable, but it reacts more slowly. The better cure is a shorter sample line.",
+ solve(fs, task) { if (at(task, 0)) setP(fs, "AT-201", "noise", 0.5); if (at(task, 1)) setP(fs, "AT-201", "damp", 5); if (at(task, 2)) { setP(fs, "AT-201", "dead", 90); setP(fs, "Acid waste", "pH", 3) } if (at(task, 3)) setP(fs, "AIC-201", "kc", 1) } }
 ];
 /** The lesson to take before an assignment. */
 export const lessonFor = id => LESSONS.find(l => (l.leads || []).includes(id)) || null;

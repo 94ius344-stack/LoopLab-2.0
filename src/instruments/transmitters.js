@@ -7,9 +7,10 @@ import { vmax } from "../core/model.js";
 import { info, srcOf } from "../core/compile.js";
 import { route, nearestOnPoly, boxOf } from "../flowsheet/geometry.js";
 import { measuredOf } from "../core/faults.js";
+import { signalOf } from "../core/models.js";
 
-/** TRUE process value at the transmitter's target, in engineering units. The measured value (s.v) is this
-    unless an instrument failure is active (core/faults.js). */
+/** TRUE process value at the transmitter's target, in engineering units. The measured value (s.v) is this unless the
+    transmitter has dead time, noise or damping (sensed) or an instrument failure is active (core/faults.js). */
 export function measure(cmp, u) {
  const id = u.p.tg; if (!id) return undefined; const v = u.p.v;
  const s = cmp.S[id]; if (s) { const z = s.s; return v === "F" ? z.F : v === "T" ? z.T : v === "P" ? z.P - PATM : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : undefined }
@@ -20,9 +21,21 @@ export function measure(cmp, u) {
  return undefined
 }
 
+/** What a real transmitter makes of the true value tv: first it arrives late (dead time, s.dq holds what is on its way),
+    then noise is added, then the damping filter (first order) smooths both. Another target or dead time starts afresh. */
+function sensed(u, R, tv, dt) {
+ const s = u.s, n = Math.round(R.dead / dt), key = `${u.p.tg}|${u.p.v}|${n}`; let v = tv;
+ if (s.sk !== key) { s.sk = key; delete s.dv; if (n) { s.dq = new Array(n).fill(tv); s.di = 0 } else delete s.dq }
+ if (n) { v = s.dq[s.di]; s.dq[s.di] = tv; s.di = (s.di + 1) % n }
+ if (R.noise > 0) v += R.noise / 100 * Math.max(1e-6, u.p.hi - u.p.lo) * (s.nz || 0);
+ if (R.damp > 0) { s.dv = s.dv === undefined ? v : s.dv + (v - s.dv) * Math.min(1, dt / R.damp); v = s.dv } else delete s.dv;
+ return v
+}
 /** Transmitter block: reading, HH/H/L/LL alarm (1 % span deadband on clear, 2 s on-delay), filtered % output. */
 export function evalTx(cmp, u, dt) {
- const s = u.s; const tv = measure(cmp, u); s.tv = tv; let v = tv, flt = null; if (u.fault && s.fon) { flt = measuredOf(u, tv); v = flt.v } s.v = v; s.oor = !!(flt && flt.oor); const P = u.p, span = Math.max(1e-6, P.hi - P.lo);
+ const s = u.s; const tv = measure(cmp, u); s.tv = tv; let v = tv, flt = null; const R = signalOf(cmp.model, u);
+ if (R.noise > 0 || R.dead > 0 || R.damp > 0) { if (Number.isFinite(tv)) v = sensed(u, R, tv, dt); else delete s.sk } else if (s.sk) { delete s.sk; delete s.dq; delete s.dv }
+ if (u.fault && s.fon) { flt = measuredOf(u, v); v = flt.v } s.v = v; s.oor = !!(flt && flt.oor); const P = u.p, span = Math.max(1e-6, P.hi - P.lo);
  if (v === undefined || !isFinite(v) || (flt && flt.bad)) { s.bad = true; s.alm = null; s.out = { out: undefined }; return } s.bad = false;
  {
   const on = x => x !== null && x !== undefined && x !== "" && !isNaN(x), db = 0.01 * span, cur = s.alm, sev = a => a ? a.length : 0;

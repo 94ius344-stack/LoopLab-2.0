@@ -76,7 +76,7 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 
 ## Wiring
 - Manual linking: the selected unit and control blocks with open ends show their ports; Ctrl shows all ports. Touch screens have no Ctrl: select a unit there, or turn on Always show ports.
-- Trade-off figures: the standard test has no measurement noise. The movement on a noisy signal comes from a separate 1 min run with white noise of 0.1 % of the range on every transmitter. It compares designs with each other; it does not predict valve wear.
+- Trade-off figures: the standard test has no measurement noise unless the transmitters have it. The movement on a noisy signal comes from a separate 1 min run with white noise of at least 0.1 % of the range on every transmitter. Damping set on a transmitter reduces it. It compares designs with each other; it does not predict valve wear.
 
 ## Start screen
 - A project file on disk is not read until it is opened, so its thumbnail is the drawing from when LoopLab last opened or saved it (16 kept). Other files show a placeholder.

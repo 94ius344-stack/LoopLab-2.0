@@ -14,6 +14,7 @@ import { initState, initAll, unitBy } from "../core/model.js";
 import { noSp } from "../control/pid.js";
 import { srcOf } from "../core/compile.js";
 import { TYPES } from "../core/types.js";
+import { signalOf } from "../core/models.js";
 import { createRun, commit, seal, isOwn } from "../scenarios/run.js";
 import { canSet } from "../scenarios/policy.js";
 import { sanitize, ser } from "../storage/import-export.js";
@@ -53,7 +54,7 @@ function put(fs, run, d) {
  for (const u of d.units) {
   const o = unitBy(fs, u.id); if (!o) { fs.units.push({ ...u, s: {} }); continue } if (o.type !== u.type) continue;
   const own = isOwn(run, o.id); if (own) { o.p = { ...u.p }; o.x = u.x; o.y = u.y; o.flip = u.flip; if (u.np) o.np = u.np }
-  else for (const f in u.p) if (u.p[f] !== o.p[f] && f in o.p && !canSet(run.policy, o, f, "p")) o.p[f] = u.p[f]
+  else for (const f in u.p) if (u.p[f] !== o.p[f] && (f in o.p || f === "damp") && !canSet(run.policy, o, f, "p")) o.p[f] = u.p[f]
  }
  fs.units.forEach(u => initState(u, true));
  const ok = o => unitBy(fs, o.a[0]) && unitBy(fs, o.b[0]);
@@ -62,12 +63,12 @@ function put(fs, run, d) {
  fs.n = Math.max(fs.n, d.n)
 }
 
-/** Runs the plant undisturbed until it is steady. Yields the share done; each(): called after every step. */
+/** Runs the plant undisturbed until it is steady. With noisy measurements the 10 min averages are compared. Yields the share done; each(): called after every step. */
 export function* settling(pkg, fs, cmp, each) {
- if (pkg.sheet && pkg.sheet.start === "initial") return; const lo = PRE / DT, hi = PRE_MAX / DT, K = fs.units.filter(u => u.type === "pid" && u.p.mode !== "MAN"); let was = null;
+ if (pkg.sheet && pkg.sheet.start === "initial") return; const lo = PRE / DT, hi = PRE_MAX / DT, K = fs.units.filter(u => u.type === "pid" && u.p.mode !== "MAN"), noisy = fs.units.some(u => u.type === "tx" && signalOf(fs.model, u).noise > 0); let was = null, sum = K.flatMap(() => [0, 0]);
  for (let i = 0; i < hi; i++) {
-  if (i % 6000 === 0) { const now = K.flatMap(u => [u.p.op, u.s.pv ?? 0]); if (i >= lo && was.every((v, j) => Math.abs(v - now[j]) < 0.5)) return; was = now }
-  step(fs, cmp, DT); if (each) each(); if (i % 1500 === 0) yield Math.min(1, i / lo)
+  if (i % 6000 === 0) { const now = noisy && i ? sum.map(v => v / 6000) : K.flatMap(u => [u.p.op, u.s.pv ?? 0]); sum.fill(0); if (i >= lo && was.every((v, j) => Math.abs(v - now[j]) < 0.5)) return; was = now }
+  step(fs, cmp, DT); if (noisy) K.forEach((u, j) => { sum[2 * j] += u.p.op; sum[2 * j + 1] += u.s.pv ?? 0 }); if (each) each(); if (i % 1500 === 0) yield Math.min(1, i / lo)
  }
 }
 const bad = fs => fs.units.some(u => Object.values(u.s || {}).some(v => typeof v === "number" && !Number.isFinite(v)));
