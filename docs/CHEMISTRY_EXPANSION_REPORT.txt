@@ -1,0 +1,161 @@
+LoopLab 2.0.0-beta.11: Chemistry Expansion, Real Chemical Data and QA
+Report of the session of 2026-12-10/11
+(c) 2026 Nour Mustafa. All rights reserved.
+
+SUMMARY
+- Built: dissolved substances, own mixtures, a jacketed stirred reactor, three reactions with published data, "Why?",
+  the example Cooled Reactor, lessons 15 to 19 and assignments 21 to 24.
+- Tests: 439 of 439 pass. All 70 runs of the old examples and their experiments give identical results.
+- Delivery: new exe and zip. Nothing was pushed to GitHub.
+- Not done: a full second pass of every area by hand. The second pass was by script (see 3.4).
+
+
+1. RESEARCH
+- The full research is in docs/CHEMISTRY_RESEARCH.txt. It covers the databases, the three reactions and their sources,
+  and the proposed architecture.
+- Substance data come from PubChem (formula, CID). Molar masses are calculated from IUPAC atomic weights.
+- Saponification (ethyl acetate + NaOH):
+  - Source: measured rate constants.
+  - Data range: 17 to 32 C, up to 0.1 mol/L.
+  - No reliable reaction heat was found, so this reaction makes no heat in LoopLab. Help and the data panel say so.
+- Thiosulfate + hydrogen peroxide:
+  - Source: published kinetics and heat, -586.2 kJ per mol thiosulfate.
+  - Data range: 20 to 60 C, up to 2.2 mol/L.
+  - Also compared with a measured insulated reactor that settled near 52 C.
+- Cyclopentadiene to cyclopentenol, with two side reactions:
+  - Source: a published control benchmark. These values are not measurements.
+  - Data range: 100 to 140 C.
+- Each value keeps its source, units and conditions in src/core/reactions.js and src/core/substances.js.
+- Nothing missing was invented. Density, viscosity and boiling point are not used, and the editor says so.
+
+
+2. CHEMISTRY AS BUILT (details in docs/CHEMISTRY_MODEL.md)
+
+2.1 Substances and streams
+- 17 substances.
+- A stream composition is entered in mol/L, g/L or mass %.
+- Concentrations follow pipes, tees, mixers and tanks.
+- Unknown substances cannot be added. In a file, they are dropped and counted.
+
+2.2 Advanced editor and mixtures
+- The editor searches substances by name, formula or PubChem number.
+- "Data" shows each value with its source.
+- If the pH does not fit the composition, the editor warns and offers the calculated pH.
+- "Save mixture" keeps the mixture on this computer, under "My mixtures". A stream keeps its own copy of the composition.
+
+2.3 Tanks
+- A tank can start with a stored composition (Properties > More > Start with the present contents).
+
+2.4 Stirred reactor (Vessels > Reactor)
+- Equipment: three feed nozzles, jacket, stirrer and gas space.
+- The model has material and heat balances and k0*exp(-Ea/RT) rate laws.
+- Unmixed feed stays in one pool per nozzle. This replaces the two fixed zones of the proposal.
+- The stirrer has no factor on the reaction. With it stopped, the reactants collect apart and react later.
+- The jacket UA follows the level and the stirrer.
+- Water boils at the set pressure.
+- Inside each 0.1 s engine step the model is integrated with Bogacki-Shampine 3(2) and error control.
+
+2.5 Quality and "Why?"
+- Conversion, yield and selectivity are calculated from the contents. They are not set by the scenario.
+- "Why?" explains the present state from calculated values. It never gives advice.
+
+2.6 Failures
+- Stirrer stopped, dirty jacket and cooling water lost all work through the existing fault, utility, alarm and trip system.
+- After a feed stop the contents keep reacting.
+
+2.7 Content
+- Example: Cooled Reactor.
+- Lessons 15 to 19: dilution, residence time, reactor temperature, runaway, selectivity.
+- Assignments 21 to 24: concentration, reactor temperature, reactant ratio, reactor trip.
+
+2.8 Feed strengths
+- The feeds are now thiosulfate 1 mol/L and peroxide 2 mol/L. The research used 0.8 and 1.6 mol/L.
+- Both are inside the data range.
+
+2.9 Honest limits
+- The model is checked against its own equations, against independent code and analytic results, and against one
+  independent measurement (52 C).
+- It is NOT validated against plant measurements.
+- Runaway temperatures above 60 C are an extrapolation. Oxygen release from peroxide is not modelled.
+- Mixing time, pool split, film share and no heat loss are assumptions.
+
+
+3. QA
+
+3.1 Tested by hand in the browser (dev server, same code as the build)
+- Home: 24 assignments, 15 examples, 19 lessons.
+- Cooled Reactor example:
+  - Opened and ran it.
+  - Cooling water lost: high alarm, then the trip at 65 C, then a peak of about 68 C.
+  - Reactor ribbon tab, faults, "Why?" texts, Edit example.
+- Lesson 15: completed fully.
+- Assignment 21: built the solution by hand and passed 3 of 3 (0.48 to 0.51 mol/L). The build steps were:
+  - analyser on the tank and controller placed by drag;
+  - wire drawn;
+  - action, tuning and set point entered;
+  - AUTO, then Test my design.
+- Assignment 24: built a trip by hand and passed 3 of 3, peak 61.6 C. The build steps were:
+  - TT-714 into a new trip set to 58 C;
+  - the trip output wired to FV-711 and FV-712.
+- Undo and redo during an assignment: deleted my own controller, then undo, redo and undo again.
+- Advanced editor:
+  - a search for an unknown substance is refused clearly;
+  - NaOH added, the pH offer used, Data panel checked;
+  - mixture saved with the button and with Enter, then deleted;
+  - stream added with the mixture, connected to a product, saved.
+- Help topic "Mixtures and reactions" renders correctly.
+
+3.2 Tested by script only (not by hand in this session)
+- Lessons 16 to 19 and assignments 22 and 23.
+  - A walkthrough runs every lesson step.
+  - The model solution passes each assignment, and the given plant fails it.
+  - Alternative designs were checked: a flow trip passes; a temperature trip at 65 C fails; reverse action fails.
+- File save, reopen and continue for reactor projects.
+- The design test of assignments with reactor plants. The exam builder was not tried with a reactor; its rules list the reactor.
+- Mixtures storage.
+- All other areas of the app in this session were covered only by the existing automated suite:
+  - settings, layouts, context menus, copy and paste, alarms, events, sandbox, import and export.
+
+3.3 Defects found and fixed (each with a regression test unless noted)
+ 1. "Why?" said the reactor was cooling while it was steady, and heating after a feed stop.
+    Cause: the feed heat assumed all feed is warmed. Fixed: feed heat = heat taken at mixing, plus the measured rate.
+ 2. Assignment 21 asked the student to "choose a value" for the tank concentration.
+    Cause: tank concentrations were only offered after a run.
+ 3. Assignment 22 could not be met: the cooling was too small for the target. The plant was changed (UA, valve size).
+ 4. Lesson 18 took longer than the test limit. The last step became "pass 75 C".
+ 5. Assignment 23 had no lesson leading to it. Lesson 15 now leads to it.
+ 6. The assignment tank started as pure water, so the student saw 0.05 mol/L. Added the tank start composition.
+ 7. Undo and redo were disabled while an assignment runs. Now allowed. The test is a source check.
+ 8. Undo in an assignment restored copies of the given plant, which the check refused
+    ("... cannot be removed"). The given plant now stays as the same objects. The test is a source check.
+ 9. Properties "More" closed after every value entered. It now stays open. The test is a source check.
+10. Long lesson titles caused a horizontal scroll bar. Fixed in CSS. No automated test.
+11. A composition that lost an unknown substance on import was cut silently. It is now counted.
+
+3.4 Second pass (by script)
+- npm test: 439 of 439 pass.
+- Old and new engine compared: 70 of 70 example runs identical.
+- Lesson and assignment walkthrough repeated: all results as above.
+- No new defect was found.
+
+3.5 Open notes (not fixed)
+- When R-101 is selected, the LT-103 value text overlaps its "Running" label.
+- Long product tags overlap symbol edges. This existed before.
+- Deleting a saved mixture asks no question and cannot be undone. It only removes it from the list.
+  Projects keep their own copy.
+- In the browser version, Save downloads the file. The desktop exe was not launched (it would open a window).
+
+
+4. DELIVERY
+- Version 2.0.0-beta.11 (package.json, Help > About).
+- dist\LoopLab-2.0.0-beta.11.zip: 759 KB, SHA-256 5F2D1F4195B420DB750F05B7E3F00557016BC13889F5F11737B125C74E42C85E.
+- dist\LoopLab\LoopLab.exe: 128 app files inside.
+  - It was built but not launched.
+  - If an older LoopLab.exe from dist was running during the build, close it and run the build again.
+- Commits on local master (not pushed): ee34823, 45e26a7, 05921c2.
+- New docs: docs/CHEMISTRY_MODEL.md and this report.
+- Updated docs: README, CHANGELOG, KNOWN_LIMITATIONS, ENGINEERING_MODEL, SOURCES_AND_CHEMICALS.
+- Cleanup:
+  - Test data were cleared from the test browser (saved work, mixtures).
+  - My two local test servers were stopped.
+  - Nothing was published.
