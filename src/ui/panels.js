@@ -24,7 +24,7 @@ import { UTILS, utilOff } from "../core/rules.js";
 import { ruleText } from "./rules-ui.js";
 
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-const ICON = { feed: "import", product: "export", tank: "tank", drum: "tank", valve: "valve", psv: "valve", pump: "pump", comp: "pump", tx: "sensor", pid: "pid", hic: "pid", trip: "trip", esd: "esd" };
+const ICON = { feed: "import", product: "export", tank: "tank", cstr: "tank", drum: "tank", valve: "valve", psv: "valve", pump: "pump", comp: "pump", tx: "sensor", pid: "pid", hic: "pid", trip: "trip", esd: "esd" };
 const GROUPS = [["Equipment", u => !TYPES[u.type].sig && !TYPES[u.type].draw && u.type !== "tx"], ["Instruments", u => u.type === "tx"], ["Control", u => TYPES[u.type].sig && !["trip", "esd"].includes(u.type)], ["Safety", u => ["trip", "esd"].includes(u.type) || u.type === "psv"], ["Drawing", u => !!TYPES[u.type].draw]];
 const set = (id, h) => { const e = $(id); if (e && e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h } };
 

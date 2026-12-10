@@ -16,7 +16,8 @@ import { changed, snap } from "./edit.js";
 import { modal, toast } from "./sheets.js";
 import { poke } from "./registry.js";
 
-const FL = { F: "Flow (L/s)", P: "Pressure (barg)", T: "Temperature (°C)", q: "Duty / heat (%)", heater: "Heater on", open: "Opening (%)", on: "Running", spd: "Speed (%)", sp: "Set point", op: "Output (%)", mode: "Mode", byp: "Bypass", R: "Ratio" };
+const FL = { F: "Flow (L/s)", P: "Pressure (barg)", T: "Temperature (°C)", q: "Duty / heat (%)", heater: "Heater on", open: "Opening (%)", on: "Running", spd: "Speed (%)", sp: "Set point", op: "Output (%)", mode: "Mode", byp: "Bypass", R: "Ratio", str: "Strength of the solution (%)" };
+const valuesOf = u => [...OPERATING[u.type] || [], ...(u.type === "feed" && u.p.comp ? ["str"] : [])];
 const BOOL = ["on", "byp", "heater"];
 const NUMBER = k => !BOOL.includes(k) && k !== "mode";
 export const sandbox = () => !!ui.fs && ui.mode === "sim" && !ui.task && !ui.exam;
@@ -40,8 +41,8 @@ export function disturbM(preTag) {
 <div class="row"><label>New value</label><span id="dsV"></span></div><p class="note mu" id="dsNow"></p>
 <div class="btns"><button data-mclose>Cancel</button><button class="on" data-dsgo>Apply</button></div>`); fillK()
 }
-function fillK() { const u = unitBy(ui.fs, $("dsU").value), K = OPERATING[u.type] || []; $("dsK").innerHTML = K.map(k => `<option value="${k}">${esc(FL[k] || k)}</option>`).join(""); fillV() }
-function fillV() { const u = unitBy(ui.fs, $("dsU").value), k = $("dsK").value, v = k === "sp" && u.p.nosp ? null : u.p[k];
+function fillK() { const u = unitBy(ui.fs, $("dsU").value), K = valuesOf(u); $("dsK").innerHTML = K.map(k => `<option value="${k}">${esc(FL[k] || k)}</option>`).join(""); fillV() }
+function fillV() { const u = unitBy(ui.fs, $("dsU").value), k = $("dsK").value, v = k === "sp" && u.p.nosp ? null : k === "str" ? u.p.str ?? 100 : u.p[k];
  $("dsV").innerHTML = BOOL.includes(k) ? `<select id="dsX"><option value="true"${v ? " selected" : ""}>On</option><option value="false"${v ? "" : " selected"}>Off</option></select>` : k === "mode" ? `<select id="dsX">${["MAN", "AUTO", "CAS"].map(m => `<option${m === v ? " selected" : ""}>${m}</option>`).join("")}</select>` : `<input id="dsX" class="num" type="number" step="any" value="${v ?? ""}">`;
  $("dsNow").textContent = `Now: ${BOOL.includes(k) ? (v ? "on" : "off") : v ?? "—"}` }
 $("mbx").addEventListener("change", e => { if (e.target.id === "dsU") fillK(); else if (e.target.id === "dsK") fillV() });

@@ -1,8 +1,9 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Chemical-process examples (added in 2.0). Kept apart from the 13 v1 examples, which stay unchanged. */
-import { newSheet, addUnit, addStream, addSignal, byTag } from "../engine.js";
+import { newSheet, addUnit, addStream, addSignal, byTag, setFault } from "../engine.js";
 import { CHEMICALS } from "../core/chemicals.js";
+import { cooledReactor } from "./reactor-plants.js";
 const set = (fs, tag, k, v) => { byTag(fs, tag).p[k] = v }; // throws when the tag is gone: the app says so
 const att = (tx, target) => { tx.p.tg = target.id };
 const chem = (k, extra) => { const c = CHEMICALS[k]; return { mode: "P", P: 3, pH: c.pH, cp: c.cp, T: c.T, chem: k, ico: c.ico, ...extra } };
@@ -31,5 +32,13 @@ export const CHEM_SCN = [
    { l: "Waste 8 L/s", f: fs => set(fs, "Acid waste", "F", 8) },
    { l: "Waste pH 4.5", f: fs => set(fs, "Acid waste", "pH", 4.5) },
    { l: "SP pH 8", f: fs => set(fs, "AIC-201", "sp", 8) },
-   { l: "Weak caustic (pH 12)", f: fs => set(fs, "NaOH 10 %", "pH", 12) }] } }
+   { l: "Weak caustic (pH 12)", f: fs => set(fs, "NaOH 10 %", "pH", 12) }] } },
+ { id: "reactor", kind: "REACTION", title: "Cooled Reactor", build: cooledReactor,
+  lesson: { exps: [
+   { l: "Feed 0.45 L/s", f: fs => set(fs, "FIC-101", "sp", 0.45) },
+   { l: "Too little peroxide (ratio 0.7)", f: fs => set(fs, "FFY-102", "R", 0.7) },
+   { l: "SP 55 °C", f: fs => set(fs, "TIC-104", "sp", 55) },
+   { l: "Cooling water lost", f: fs => setFault(byTag(fs, "Cooling water"), "supply", fs.t) },
+   { l: "Stirrer fails", f: fs => setFault(byTag(fs, "R-101"), "sfail", fs.t) },
+   { l: "Jacket fouled", f: fs => setFault(byTag(fs, "R-101"), "jfoul", fs.t) }] } }
 ];

@@ -44,7 +44,7 @@ const isGas = g => g.a.u.type === "drum" || (g.b && g.b.u.type === "drum") || g.
 export function conductances(segs, dt, dyn) {
  for (const g of segs) {
   const sq = g.hyd === "sqrt", gas = sq && isGas(g);
-  let inv = 0, qa = 0, qg = 0, H = 0, zero = !g.b || (g.a.u.type === "feed" && !!g.a.u.fault && failed(g.a.u, "supply")); g.cap = Infinity; g.starved = false;
+  let inv = 0, qa = 0, qg = 0, H = 0, zero = !g.b || (g.a.u.type === "feed" && (g.a.u.s.cut === true || (!!g.a.u.fault && failed(g.a.u, "supply")))); g.cap = Infinity; g.starved = false;
   const restrict = G => { if (G <= 1e-6) { zero = true; return } if (!sq) inv += 1 / G; else if (gas) qg += 1 / (G * G); else qa += 1 / (G * G) };
   for (const it of g.items) {
    if (it.st) { inv += 1 / GPIPE; continue } const e = it.el;

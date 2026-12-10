@@ -17,7 +17,12 @@ import { materialOf, destOf, DESTS, setDesign, designOf, offDesign, toDesign, ho
 import { openSpec } from "./stream-spec.js";
 import { modelOf, signalOf, DYN, eOfPH } from "../core/models.js";
 import { sourcesOf } from "../core/materials.js";
-import { hasNozzles } from "../engine.js";
+import { hasNozzles, concKey, valueOf } from "../engine.js";
+import { SUBSTANCES, compText, compOf } from "../core/substances.js";
+import { reactionOf } from "../core/reactions.js";
+import { unmixed } from "../physics/reactor.js";
+import { whyReactor } from "../flowsheet/reactor-why.js";
+import { reactionM, reactionOptions, needsText } from "./chem-ui.js";
 import { renameInRules } from "../core/rules.js";
 import { scn, board, renameWhy, mine, setWhy, opWhy, editWhy, addWhy, crewHTML, crewTo, crewLine, boardHero, boardLevel } from "./access.js";
 import { opOf } from "../scenarios/policy.js";
@@ -33,11 +38,23 @@ const SNUM=(l,k,u,st)=>NUM(l,k,{...u,p:{...u.p,[k]:dynV(u,k)}},st);
 const hasPH=id=>{const S=sourcesOf(ui.fs,id);return!S.length||S.some(x=>!materialOf(x).noPH)};
 /** Excess acid or base of a pH, mmol/L. Only the strong acid/base model has real amounts. */
 const acid=pH=>{const e=eOfPH(pH)*1000;return Math.abs(e)<5e-4?["neutral",""]:[`${+Math.abs(e).toPrecision(3)} mmol/L`,e<0?"acid":"base"]};
+/** Concentrations as table rows. */
+const concRows=q=>Object.keys(q||{}).filter(k=>q[k]>1e-5).map(k=>`<tr><td>${esc(SUBSTANCES[k].s)}</td><td class="n">${fmt(q[k],3)} mol/L</td></tr>`).join("");
+const concTable=(q,t)=>{const r=concRows(q);return r?`<div class="sub">${t}</div><table class="kv ct">${r}</table>`:""};
+/** Measures: every substance would be a long list, so only those on the sheet and the one in use. */
+const varsOf=u=>KINDS[u.p.k].v.filter(v=>!concKey(v)||v===u.p.v||(ui.cmp.sp||[]).includes(concKey(v)));
+function cstrHTML(u){const z=u.s,R=reactionOf(u),L=z.V/vmax(u)*100,q=k=>valueOf(ui.cmp,u,k),ad=(l,v)=>`<tr><td>${l}</td><td class="n">${v}</td></tr>`,pc=(l,k)=>q(k)===undefined?"":ad(l,`${fmt(q(k),1)} %`),um=unmixed(u);
+ return`<div class="hero">${H("LEVEL",fmt(L,1),"%")+H("TEMP",fmt(z.T,1),"°C")+H("JACKET",fmt(z.Tj,1),"°C")+(R?H("CONVERSION",fmt(q("conv"),1),"%"):"")}</div>${bar(L,"pv")}`+
+ (R?`<div class="sub">PRODUCT</div><table class="kv ct">${pc("Yield","yld")}${pc("Selectivity","sel")}${pc("Purity, without water","pur")}${concRows(z.cq)}</table>`:concTable(z.cq,"CONTENTS"))+
+ `<div class="sub">HEAT AND FLOW</div><table class="kv ct">${R?ad("Made by the reaction",`${fmt(z.Qr,0)} kW`):""}${ad("Taken by the jacket",`${fmt(z.Qj,0)} kW`)}${ad("Taken by the feed",`${fmt(z.Qf,0)} kW`)}${ad("Heat transfer now",`${fmt(z.ua,2)} kW/K`)}${ad("Flow in, out",`${fmt(z.Fin,2)}, ${fmt(z.Fout,2)} L/s`)}${z.Fout>0.001?ad("Mean time in the reactor",`${fmt(z.V/z.Fout/60,1)} min`):""}${ad("Stirrer",`${fmt(z.spd||0,0)} %`)}${um>0.05?ad("Not mixed in yet",`${fmt(um,1)} %`):""}${hasPH(u.id)?ad("pH",fmt(pHOf(z.c),2)):""}${[["spill","Overflowed"],["evap","Boiled off"]].map(([k,l])=>z[k]>0.05?ad(l,`${fmt(z[k],0)} L`):"").join("")}</table>`}
+let whyOn=false;
+const whyHTML=u=>{const L=whyReactor(ui.cmp,u);return L.length?L.slice(0,4).map(x=>`<div class="why"><b>${esc(x.t)}</b><p>${esc(x.m)}</p></div>`).join(""):`<p class="note mu">Nothing unusual.</p>`};
 /** What is in a vessel: only values the engine calculates. */
 export function contents(u){const z=u.s,R=[],ad=(l,v)=>R.push(`<tr><td>${l}</td><td class="n">${v}</td></tr>`),mix=mixText(ui.fs,u.id),pn=pHOf(z.c),net=(z.Fin||0)-(z.Fout||0),dur=s=>s<90?`${fmt(s,0)} s`:s<5400?`${fmt(s/60,0)} min`:`${fmt(s/3600,1)} h`;
  if(mix)ad("Fed by",esc(mix));
  if(u.type==="tank"){const Vm=vmax(u);ad("Volume",`${fmt(z.V,0)} of ${fmt(Vm,0)} L`);
   if(hasPH(u.id)&&z.V>0.5){ad("pH",fmt(pn,2));if(modelOf(ui.fs).pH==="strong"){const[a,b]=acid(pn);ad(b?`Excess ${b}`:"Acid and base",b?`${a}, ${+(Math.abs(eOfPH(pn))*z.V).toPrecision(3)} mol`:"neutral")}}
+  for(const k in z.cq||{})if(z.cq[k]>1e-5)ad(esc(SUBSTANCES[k].s),`${fmt(z.cq[k],3)} mol/L`);
   if(z.x>1e-4)ad("Composition tracer",`${fmt(z.x*100,1)} %, ${fmt(z.x*z.V,0)} L`);
   if(!building()&&Math.abs(net)>0.005){const s=net>0?(Vm-z.V)/net:z.V/-net;if(s<14400)ad(net>0?"Full in":"Empty in",dur(s))}
   for(const[k,l]of[["spill","Overflowed"],["leak","Leaked"],["evap","Boiled off"]])if(z[k]>0.05)ad(l,`${fmt(z[k],0)} L`)}
@@ -47,18 +64,19 @@ const UN={F:"L/s",P:"barg",T:"°C"};
 const dsgHTML=u=>{const L=offDesign(u);return L.length?`<div class="dsg"><span>Design ${L.map(k=>`${fmt(designOf(u,k),k==="T"?0:2)} ${UN[k]}`).join(" · ")}</span>${BT("dsgn","Use design","",L.some(k=>setWhy(u,k)))}</div>`:""};
 function matHTML(u){const b=`<div class="btns">${BT("spec","Specification…")}</div>`;
  if(u.type==="product"){const d=destOf(u),f=mixText(ui.fs,u.id);return`<div class="sub">STREAM</div><p class="matl">${d?`<b>${esc(DESTS[d])}</b>`:`<b class="mu">No destination</b>`}${f?`<span>Receives ${esc(f)}</span>`:""}</p>`+b}
- const m=materialOf(u),ed=scn()&&!mine(u)?[]:PROPS.filter(a=>isEdited(u,a.k)).map(a=>a.l);return`<div class="sub">MATERIAL</div><p class="matl"><b${m.s?"":` class="mu"`}>${esc(m.n)}</b><span>${[m.f,m.g,u.p.mode==="F"?"Fixed-flow source":"Pressure source"].filter(Boolean).map(esc).join(" · ")}</span>${m.haz?`<span class="hz">${esc(m.haz)}</span>`:""}${ed.length?`<span>Changed from library: ${ed.join(", ")}</span>`:""}${m.note?`<span>${esc(m.note)}</span>`:""}</p>`+b}
+ const m=materialOf(u),ed=scn()&&!mine(u)?[]:PROPS.filter(a=>isEdited(u,a.k)).map(a=>a.l);return`<div class="sub">MATERIAL</div><p class="matl"><b${m.s?"":` class="mu"`}>${esc(m.n)}</b><span>${[m.f,m.g,u.p.mode==="F"?"Fixed-flow source":"Pressure source"].filter(Boolean).map(esc).join(" · ")}</span>${u.p.comp?`<span>Contains ${esc(compText(compOf(u)))}${(u.p.str??100)!==100?`, strength ${fmt(u.p.str,0)} %`:""}</span>`:""}${m.haz?`<span class="hz">${esc(m.haz)}</span>`:""}${ed.length?`<span>Changed from library: ${ed.join(", ")}</span>`:""}${m.note?`<span>${esc(m.note)}</span>`:""}</p>`+b}
 
 export const H=(l,v,u,c)=>`<div${c?` class="${c}"`:""}><span>${l}</span><b>${v}</b>${u?`<em>${u}</em>`:""}</div>`;
 export const bar=(pct,cls,mark)=>`<div class="bar${cls?" "+cls:""}"><i style="width:${clamp(pct||0,0,100)}%"></i>${mark!==undefined?`<em style="left:${clamp(mark,0,100)}%"></em>`:""}</div>`;
 const boardH=L=>L.length?`<div class="hero">${L.map(([l,v,u])=>H(esc(l),v,u)).join("")}</div>`:`<p class="note mu">No instrument here.</p>`;
 export function heroHTML(){if(!ui.sel||!ui.fs)return"";
- if(ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s);if(!s)return"";if(board())return boardH(boardHero(s));const z=s.s;return`<div class="hero">${H("FLOW",fmt(z.F,2),"L/s")+H("TEMP",fmt(z.T,1),"°C")+H("PRESS",fmt(z.P-PATM,2),"barg")+(hasPH(s.id)?H("pH",fmt(pHOf(z.c),2)):"")}</div>`+(modelOf(ui.fs).pH==="strong"&&hasPH(s.id)&&Math.abs(pHOf(z.c)-7)>0.05?`<p class="note mu">Carries ${acid(pHOf(z.c)).join(" excess ")}</p>`:"")}
+ if(ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s);if(!s)return"";if(board())return boardH(boardHero(s));const z=s.s;return`<div class="hero">${H("FLOW",fmt(z.F,2),"L/s")+H("TEMP",fmt(z.T,1),"°C")+H("PRESS",fmt(z.P-PATM,2),"barg")+(hasPH(s.id)?H("pH",fmt(pHOf(z.c),2)):"")}</div>`+(modelOf(ui.fs).pH==="strong"&&hasPH(s.id)&&Math.abs(pHOf(z.c)-7)>0.05?`<p class="note mu">Carries ${acid(pHOf(z.c)).join(" excess ")}</p>`:"")+concTable(z.cq,"CONCENTRATIONS")}
  if(ui.sel.g)return"";const u=unitBy(ui.fs,ui.sel.u);if(!u)return"";if(board()){const b=boardHero(u);if(b)return boardH(b)+(u.type==="tank"&&boardLevel(u)!==null?bar(boardLevel(u),"pv"):"")}const z=u.s,io=ui.cmp.io[u.id]||{},o=outS(u);let h="";
  switch(u.type){
  case"feed":h=H("FLOW",fmt(sumF(io.outs),2),"L/s")+H("TEMP",fmt(u.p.T,0),"°C")+(o?H("PRESS",fmt(o.s.P-PATM,2),"barg"):"")+(materialOf(u).noPH?"":H("pH",fmt(u.p.pH,1),""));break;
- case"product":{const s=ui.fs.streams.find(x=>x.b[0]===u.id);h=H("FLOW",fmt(sumF(io.ins),2),"L/s")+(s?H("TEMP",fmt(s.s.T,1),"°C"):"");break}
+ case"product":{const s=ui.fs.streams.find(x=>x.b[0]===u.id);return`<div class="hero">${H("FLOW",fmt(sumF(io.ins),2),"L/s")+(s?H("TEMP",fmt(s.s.T,1),"°C"):"")}</div>`+concTable(s&&s.s.cq,"CONCENTRATIONS")}
  case"tank":{const L=z.V/vmax(u)*100;return`<div class="hero">${H("LEVEL",fmt(L,1),"%")+H("TEMP",fmt(z.T,1),"°C")+H("IN",fmt(z.Fin,2),"L/s")+H("OUT",fmt(z.Fout,2),"L/s")}</div>${bar(L,"pv")}${contents(u)}`}
+ case"cstr":return cstrHTML(u);
  case"drum":return`<div class="hero">${H("PRESS",z.rup?"RUPT":fmt(z.P-PATM,2),"barg")+H("IN",fmt(z.Fin,2),"L/s")+H("OUT",fmt(z.Fout,2),"L/s")}</div>${contents(u)}`;
  case"valve":return`<div class="hero">${H("OPEN",z.trip?"TRIP":fmt(z.open,0),"%")+H("FLOW",fmt(z.F,2),"L/s")+H("ΔP",fmt(z.dP,2),"bar")}</div>${bar(z.open)}`;
  case"psv":h=H("STATE",z.burst?"BURST":z.open>0.5?"OPEN":"SHUT")+H("FLOW",fmt(z.F,2),"L/s")+H("SET",fmt(u.p.set,1),"barg");break;
@@ -97,6 +115,7 @@ export function opHTML(u){/* operating controls: both modes */
  case"feed":return`<div class="sub">OPERATING VALUES</div>`+(u.p.mode==="F"?NUM("Flow L/s","F",u,stepOf(u.p.F)):NUM("Supply barg","P",u,0.5))+NUM("Temp °C","T",u,5)+dsgHTML(u)+matHTML(u);
  case"product":return`<div class="sub">OPERATING VALUES</div>`+NUM("Back press. barg","P",u,0.5)+dsgHTML(u)+matHTML(u);
  case"tank":return SW("Heater","heater",u)+(u.p.heater&&!has(u,"q")?SL("Heat %","q",u):"");
+ case"cstr":return SW("Stirrer","on",u)+(has(u,"op")?"":SL("Stirrer speed %","spd",u))+(board()?"":`<div class="btns"><button data-act="whyr" aria-expanded="${whyOn}"${whyOn?` class="on"`:""}>Why?</button></div><div id="whyR">${whyOn?whyHTML(u):""}</div>`);
  case"drum":return u.s.rup&&!scn()?`<div class="btns">${BT("repair","Repair vessel","bad")}</div>`:"";
  case"valve":if(u.p.st==="check"||u.p.st==="orifice")return"";if(u.p.st==="xv"&&!has(u,"op"))return`<div class="segw">${BT("xvc","CLOSE",u.p.open<50?"on":"")}${BT("xvo","OPEN",u.p.open>=50?"on":"")}</div>`;return has(u,"op")?"":SL("Open %","open",u);
  case"psv":return u.s.burst&&!scn()?`<div class="btns">${BT("rdnew","Replace disk")}</div>`:"";
@@ -117,6 +136,7 @@ export function opHTML(u){/* operating controls: both modes */
 export function designHTML(u){/* build-only settings */
  switch(u.type){
  case"tank":return MORE(NUM("Area m²","area",u,0.5)+NUM("Height m","height",u,0.5)+NUM("Start level %","L0",u,5)+(u.p.heater?NUM("Heat max kW","Qmax",u,100):""));
+ case"cstr":return`<div class="sub">REACTION</div><label class="mf"><span>What reacts here</span><select data-k="rx"${lk(u,"rx")}>${reactionOptions().map(([a,b])=>`<option value="${a}"${u.p.rx===a?" selected":""}>${esc(b)}</option>`).join("")}</select></label>`+(u.p.rx?`<p class="note mu">${esc(needsText(u.p.rx))}</p><div class="btns">${BT("rxd","Reaction data…")}</div>`:"")+MORE(NUM("Area m²","area",u,0.1)+NUM("Height m","height",u,0.1)+NUM("Start level %","L0",u,5)+NUM("Start temp. °C","T0",u,5)+NUM("Gas pressure barg","Pg",u,0.5)+NUM("Jacket UA kW/K","UA",u,0.5)+NUM("Jacket volume L","Vj",u,10)+NUM("Mixing time s","tmix",u,1));
  case"drum":return MORE(NUM("Capacity L/bar","C",u,10)+NUM("MAWP barg","mawp",u,0.5));
  case"valve":return(u.p.st==="check"?"":MORE(NUM(szL(),"Gmax",u,stepOf(u.p.Gmax))+(MANV.has(u.p.st)?"":SEL("Trim","ch",u,[["lin","Linear"],["eq","Equal %"]])+SEL("Fail","fail",u,[["FC","Fail closed"],["FO","Fail open"]]))+(u.p.st==="orifice"?"":DNUM("Stroke time s","stroke",u,1))));
  case"psv":return NUM(u.p.st==="prv"?"Outlet barg":"Set barg","set",u,0.5)+MORE(NUM(szL(),"Gmax",u,1));
@@ -128,7 +148,7 @@ export function designHTML(u){/* build-only settings */
  case"filter":return MORE(NUM("Size L/s·bar","G",u,5)+NUM("Fouling","foul",u,0.5));
  case"tx":{const V=VARS[u.p.v];return`<div class="row"><label>On</label><b class="tune">${esc(targetName(u))}</b></div><div class="btns">${BT("reatt","Re-attach")}</div>`+
   `<div class="sub">ALARMS ${esc(V.u)}</div>`+OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)+`<div class="btns">${BT("alm","Alarm settings…")}</div>`+
-  MORE(NUM("Range low","lo",u,stepOf(u.p.hi))+NUM("Range high","hi",u,stepOf(u.p.hi))+(KINDS[u.p.k].v.length>1?SEL("Measures","v",u,KINDS[u.p.k].v.map(v=>[v,VARS[v].n])):"")+`<div class="btns">${BT("arange","Auto range")}</div><div class="sub">SIGNAL</div>`+(scn()?"":SNUM("Noise % of range","noise",u,0.1)+SNUM("Dead time s","dead",u,5))+SNUM("Damping s","damp",u,1))}
+  MORE(NUM("Range low","lo",u,stepOf(u.p.hi))+NUM("Range high","hi",u,stepOf(u.p.hi))+(varsOf(u).length>1?SEL("Measures","v",u,varsOf(u).map(v=>[v,VARS[v].n])):"")+`<div class="btns">${BT("arange","Auto range")}</div><div class="sub">SIGNAL</div>`+(scn()?"":SNUM("Noise % of range","noise",u,0.1)+SNUM("Dead time s","dead",u,5))+SNUM("Damping s","damp",u,1))}
  case"pid":return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",{...u,p:{...u.p,trk:u.p.trk!==false}}));
  case"logic":return SEL("Function","fn",u,[["AND","AND, both on"],["OR","OR, either on"],["NOT","NOT, opposite of A"],["LATCH","Latch, A sets, B resets"],["DLY","Delay of A"]])+NUM("On delay s","ton",u,1)+NUM("Off delay s","toff",u,1);
  case"note":return`<div class="sub">TEXT</div><textarea data-k="txt" class="tx" rows="4" maxlength="600">${esc(u.p.txt)}</textarea>`+NUM("Size","size",u,1);
@@ -145,12 +165,12 @@ export function designHTML(u){/* build-only settings */
 /** Settings an operator or engineer also changes while the plant runs: tuning and alarm limits. */
 export function runHTML(u){if(u.type==="pid")return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",{...u,p:{...u.p,trk:u.p.trk!==false}})).replace("More","Tuning");
  if(u.type==="tx")return SNUM("Damping s","damp",u,1)+MORE(OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)+`<div class="btns">${BT("alm","Alarm settings…")}</div>`).replace("More",`Alarm limits ${esc(VARS[u.p.v].u)}`);return""}
-export function typeName(u){if(u.type==="logic")return"Logic";if(u.type==="trip")return u.p.role==="ilk"?"Interlock":"Trip";const it=Object.values(ITEMS).find(I=>I.t===u.type&&(I.p&&I.p.st?I.p.st===u.p.st:!u.p.st)&&(I.p&&I.p.style?I.p.style===u.p.style:!u.p.style));if(u.type==="tx")return u.p.sw?"Switch":u.p.ind?"Gauge":KINDS[u.p.k].n.replace(" transmitter","");return it?it.l:TYPES[u.type].n}
+export function typeName(u){if(u.type==="logic")return"Logic";if(u.type==="tank"&&u.p.style==="reactor")return u.p.heater?"Heated tank":"Mix tank";if(u.type==="trip")return u.p.role==="ilk"?"Interlock":"Trip";const it=Object.values(ITEMS).find(I=>I.t===u.type&&(I.p&&I.p.st?I.p.st===u.p.st:!u.p.st)&&(I.p&&I.p.style?I.p.style===u.p.style:!u.p.style));if(u.type==="tx")return u.p.sw?"Switch":u.p.ind?"Gauge":KINDS[u.p.k].n.replace(" transmitter","");return it?it.l:TYPES[u.type].n}
 export function renderInsp(){const el=$("insp");if(!ui.fs||!ui.sel){el.innerHTML="";return}const B=building();
  const nl=selectedLinks().length;if(ui.msel.length||ui.lsel.length){const L=selectedUnits(),N=L.length+nl;el.innerHTML=`<div class="ih"><span class="tg">${N} selected</span><span class="sp"></span><button class="ib" data-act="close" aria-label="Clear selection">×</button></div><div class="ib2"><div class="plist">${L.map(u=>`<div class="pr"><span></span><span class="t">${esc(u.tag)}</span><span class="v">${esc(typeName(u))}</span></div>`).join("")}${nl?`<div class="pr"><span></span><span class="t">${nl} connection${nl>1?"s":""}</span><span class="v"></span></div>`:""}</div>${B?`<p class="note mu">Build › Arrange aligns or spaces these units. Drag any of them to move all.</p><div class="btns">${BT("del",`Delete ${N}`,"bad")}</div>`:""}</div>`;return}
  const head=(t,ty,ed)=>`<div class="ih">${ed?`<input class="tg" data-k="tag" value="${esc(t)}" aria-label="Tag"${B?"":" readonly"}>`:`<span class="tg">${esc(t)}</span>`}<span class="sp"></span><span class="ty">${esc(ty)}</span><button class="ib" data-act="close" aria-label="Close">×</button></div>`;
  if(ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s);if(!s){el.innerHTML="";return}const a=unitBy(ui.fs,s.a[0]),b=unitBy(ui.fs,s.b[0]);
-  el.innerHTML=head(`${a&&a.tag} → ${b&&b.tag}`,"Stream")+`<div class="ib2"><div id="live">${drawing()?"":heroHTML()}</div>`+(B&&isDyn()&&!drawing()?`<div class="row"><label>Pipe volume L</label><input class="num" inputmode="decimal" data-vol value="${s.vol??DYN.pipe}"></div>`:"")+(B||!addWhy("tx:FT")?`${mixText(ui.fs,s.id)?`<p class="note mu">From ${esc(mixText(ui.fs,s.id))}</p>`:""}<div class="sub">MEASURE</div><div class="nx">${[["Flow","tx:FT"],["Temp.","tx:TT"],["Press.","tx:PT"]].map(([l,i])=>`<button data-sen="${i}">+ ${l}</button>`).join("")}</div>${(B||!editWhy(s))&&!addWhy("splitter")?`<div class="sub">PUT INTO THIS PIPE</div><div class="nx">${[["Tee","splitter"],["Mixer","mixer"],["Valve","valve"],["Pump","pump"],["Strainer","filter"]].map(([l,i])=>`<button data-into="${i}">+ ${l}</button>`).join("")}</div>`:""}${B||!editWhy(s)?`<div class="btns">${BT("del","Delete","bad")}</div>`:""}`:"")+`</div>`;return}
+  el.innerHTML=head(`${a&&a.tag} → ${b&&b.tag}`,"Stream")+`<div class="ib2"><div id="live">${drawing()?"":heroHTML()}</div>`+(B&&isDyn()&&!drawing()?`<div class="row"><label>Pipe volume L</label><input class="num" inputmode="decimal" data-vol value="${s.vol??DYN.pipe}"></div>`:"")+(B||!addWhy("tx:FT")?`${mixText(ui.fs,s.id)?`<p class="note mu">From ${esc(mixText(ui.fs,s.id))}</p>`:""}<div class="sub">MEASURE</div><div class="nx">${[["Flow","tx:FT"],["Temp.","tx:TT"],["Press.","tx:PT"],...(ui.cmp.sp&&ui.cmp.sp.length?[["Conc.","tx:c"]]:[])].map(([l,i])=>`<button data-sen="${i}">+ ${l}</button>`).join("")}</div>${(B||!editWhy(s))&&!addWhy("splitter")?`<div class="sub">PUT INTO THIS PIPE</div><div class="nx">${[["Tee","splitter"],["Mixer","mixer"],["Valve","valve"],["Pump","pump"],["Strainer","filter"]].map(([l,i])=>`<button data-into="${i}">+ ${l}</button>`).join("")}</div>`:""}${B||!editWhy(s)?`<div class="btns">${BT("del","Delete","bad")}</div>`:""}`:"")+`</div>`;return}
  if(ui.sel.g){const g=ui.fs.signals.find(x=>x.id===ui.sel.g);if(!g){el.innerHTML="";return}const a=unitBy(ui.fs,g.a[0]),b=unitBy(ui.fs,g.b[0]);
   el.innerHTML=head(`${a&&a.tag} → ${b&&b.tag}`,"Signal")+`<div class="ib2">${B||!editWhy(g)?`<div class="btns">${BT("del","Delete","bad")}</div>`:""}</div>`;return}
  const u=unitBy(ui.fs,ui.sel.u);if(!u){el.innerHTML="";return}
@@ -158,7 +178,7 @@ export function renderInsp(){const el=$("insp");if(!ui.fs||!ui.sel){el.innerHTML
   (drawing()||TYPES[u.type].draw?"":opHTML(u))+(B||(mine(u)&&!editWhy(u))?(drawing()&&!TYPES[u.type].draw?`<p class="note mu">Part of a drawing. Make it a simulation in the Build tab to give it values.</p>`:designHTML(u))+(hasNozzles(u)?`<div class="sub">NOZZLES</div><p class="note mu">Release a pipe anywhere on the shell, or move a nozzle by dragging it.</p><div class="btns">${BT("noz",ui.noz===u.id?"Done":"Move nozzles",ui.noz===u.id?"on":"")}${u.np?BT("noz0","Reset positions"):""}</div>`:"")+`<div class="btns">${u.type==="note"||u.type==="area"?"":BT("flip","⇋ Flip")}${BT("del","Delete","bad")}</div>`:runHTML(u))+(scn()?crewHTML(u):"")+`</div>`}
 let crewSig="";
 export function liveInsp(){const r=scn();if(r){const s=(r.crew?r.crew.tag+r.crew.until:"")+r.reports.length;if(s!==crewSig){crewSig=s;const a=document.activeElement;if(!(a&&a.closest&&a.closest("#insp")&&a.tagName==="INPUT"))renderInsp();else crewSig=""}const c=$("crewS");if(c)c.textContent=crewLine()}
- if(!ui.sel)return;const e=$("live");if(e)e.innerHTML=heroHTML();const u=ui.sel.u&&unitBy(ui.fs,ui.sel.u);/* a controller that went to MAN by itself (bad measurement) */if(u&&u.type==="pid"){const m=document.querySelector('#insp [data-m].on'),a=document.activeElement;if(m&&m.dataset.m!==u.p.mode&&!(a&&a.closest&&a.closest("#insp")&&a.tagName==="INPUT"))renderInsp()}if(u&&u.type==="trip"){const r=document.querySelector('#insp [data-act="reset"]');if(r)r.disabled=!u.s.tr||u.s.hit}}
+ if(!ui.sel)return;const e=$("live");if(e)e.innerHTML=heroHTML();if(whyOn&&$("whyR")&&ui.sel.u){const w=unitBy(ui.fs,ui.sel.u);if(w&&w.type==="cstr")$("whyR").innerHTML=whyHTML(w)}const u=ui.sel.u&&unitBy(ui.fs,ui.sel.u);/* a controller that went to MAN by itself (bad measurement) */if(u&&u.type==="pid"){const m=document.querySelector('#insp [data-m].on'),a=document.activeElement;if(m&&m.dataset.m!==u.p.mode&&!(a&&a.closest&&a.closest("#insp")&&a.tagName==="INPUT"))renderInsp()}if(u&&u.type==="trip"){const r=document.querySelector('#insp [data-act="reset"]');if(r)r.disabled=!u.s.tr||u.s.hit}}
 export const ins=$("insp");
 ins.addEventListener("pointerdown",e=>{if(e.target.type==="range"&&building())snap()});
 ins.addEventListener("input",e=>{const el=e.target;if(el.type!=="range"||!ui.sel||!ui.sel.u)return;const u=unitBy(ui.fs,ui.sel.u),v=+el.value;if(setWhy(u,el.dataset.k))return;u.p[el.dataset.k]=v;if(u.type==="pid"&&el.dataset.k==="op")u.s.I=v-(u.p.kc*(u.s.e||0));const b=el.nextElementSibling;if(b)b.textContent=v});
@@ -199,6 +219,8 @@ export function inspAct(a,u,d={}){
  else if(a==="xvo"&&u){u.p.open=100;mark(`${u.tag} open`);changed(true)}else if(a==="xvc"&&u){u.p.open=0;mark(`${u.tag} close`);changed(true)}
  else if(a==="rdnew"&&u){u.s.burst=false;changed(true)}
  else if(a==="repair"&&u){initState(u,true);changed(true)}
+ else if(a==="whyr"&&u){whyOn=!whyOn;renderInsp()}
+ else if(a==="rxd"&&u)reactionM(u.p.rx);
  else if(a==="spec"&&u)openSpec(u);
  else if(a==="alm"&&u)alarmTable(u.id);
  else if(a==="dsgn"&&u){if(building())snap();toDesign(u);if(!building())mark(`${u.tag} back to design values`);changed(true)}

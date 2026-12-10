@@ -48,8 +48,8 @@ export const CHEMICALS = {
  salts:    { n: "Salt solution",         s: "Salt sol.",     f: "NaCl",      g: 7, pH: 7,    cp: 4.18, T: 20, haz: "", comp: "nacl:1",              ico: "SALT", pre: "SS", alt: "sodium chloride dilution" },
  esters:   { n: "Ethyl acetate solution", s: "Ester sol.",   f: "CH₃COOC₂H₅", g: 7, pH: 7,   cp: 4.18, T: 25, haz: "Flammable vapour", comp: "etoac:0.1", ico: "ESTR", pre: "ES", alt: "reactant saponification" },
  naohs:    { n: "Dilute caustic solution", s: "Dilute NaOH", f: "NaOH",      g: 7, pH: 13,   cp: 4.18, T: 25, haz: "Corrosive", comp: "naoh:0.1",   ico: "CAUS", pre: "DC", alt: "reactant saponification sodium hydroxide" },
- thios:    { n: "Thiosulfate solution",  s: "Thiosulfate",   f: "Na₂S₂O₃",   g: 7, pH: 7,    cp: 4.18, T: 20, haz: "", comp: "s2o3:0.8",            ico: "THIO", pre: "TS", alt: "reactant oxidation" },
- h2o2s:    { n: "Hydrogen peroxide solution", s: "Peroxide", f: "H₂O₂",      g: 7, pH: 7,    cp: 4.18, T: 20, haz: "Oxidiser, irritant", comp: "h2o2:1.6", ico: "H2O2", pre: "HP", alt: "reactant oxidation" },
+ thios:    { n: "Thiosulfate solution",  s: "Thiosulfate",   f: "Na₂S₂O₃",   g: 7, pH: 7,    cp: 4.18, T: 20, haz: "", comp: "s2o3:1",            ico: "THIO", pre: "TS", alt: "reactant oxidation" },
+ h2o2s:    { n: "Hydrogen peroxide solution", s: "Peroxide", f: "H₂O₂",      g: 7, pH: 7,    cp: 4.18, T: 20, haz: "Oxidiser, irritant", comp: "h2o2:2", ico: "H2O2", pre: "HP", alt: "reactant oxidation" },
  cpds:     { n: "Cyclopentadiene feed",  s: "CPD feed",      f: "C₅H₆",      g: 7, pH: 7,    cp: 2.812, T: 105, haz: "Flammable", noPH: true, comp: "cpd:5.1", ico: "CPD", pre: "CPD", alt: "reactant cyclopentenol" }
 };
 

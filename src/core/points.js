@@ -7,7 +7,7 @@ import { PATM, VARS, pHOf, concVar, concKey } from "./constants.js";
 import { SUBSTANCES } from "./substances.js";
 import { reactionOf, speciesOf, quality } from "./reactions.js";
 import { byTag, vmax } from "./model.js";
-import { srcOf, info, fromPct } from "./compile.js";
+import { srcOf, info, fromPct, speciesIn } from "./compile.js";
 
 const P = (k, l, u, d = 1) => ({ k, l, u, d });
 const FLOW = P("F", "Flow", "L/s", 2), T = P("T", "Temperature", "°C"), PR = P("P", "Pressure", "barg", 2), PH = P("pH", "pH", "", 2), X = P("x", "Composition", "%"), RUN = P("run", "Running (1 or 0)", "", 0);
@@ -20,11 +20,12 @@ const LIST = {
  pid: [P("pv", "Measured value", ""), P("sp", "Set point", ""), P("err", "Deviation from set point", "% of span"), P("op", "Output", "%", 0), P("auto", "In AUTO or CAS (1 or 0)", "", 0)],
  trip: [P("act", "Activated (1 or 0)", "", 0)], esd: [P("act", "Activated (1 or 0)", "", 0)], logic: [P("act", "True (1 or 0)", "", 0)]
 };
-/** Points of a unit: [{k, l, u, d}]. A transmitter offers its reading, and the true value behind it. */
-export function pointsOf(u) {
+/** Points of a unit: [{k, l, u, d}]. A transmitter offers its reading, and the true value behind it. With the sheet, vessels and
+    products offer every substance on it, also before the first run. */
+export function pointsOf(u, fs) {
  if (u.type === "tx") { const V = VARS[u.p.v] || VARS.F; return [P("v", `${V.n} reading`, V.u, V.d), P("tv", `${V.n}, true value`, V.u, V.d), P("alm", "In alarm (1 or 0)", "", 0)] }
  const L = LIST[u.type] || []; if (!["cstr", "tank", "product"].includes(u.type)) return L;
- const R = reactionOf(u), K = R ? speciesOf(R) : u.s && u.s.cq ? Object.keys(u.s.cq) : []; return K.length ? [...L, ...K.map(k => P(concVar(k), `${SUBSTANCES[k].s} concentration`, "mol/L", 3))] : L
+ const R = reactionOf(u), K = fs ? speciesIn(fs) : R ? speciesOf(R) : u.s && u.s.cq ? Object.keys(u.s.cq) : []; return K.length ? [...L, ...K.map(k => P(concVar(k), `${SUBSTANCES[k].s} concentration`, "mol/L", 3))] : L
 }
 export const pointOf = (u, k) => pointsOf(u).find(p => p.k === k) || (["cstr", "tank", "product"].includes(u.type) && SUBSTANCES[concKey(k)] ? P(k, `${SUBSTANCES[concKey(k)].s} concentration`, "mol/L", 3) : undefined);
 const num = v => typeof v === "number" && isFinite(v) ? v : undefined;

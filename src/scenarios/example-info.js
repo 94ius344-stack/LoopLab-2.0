@@ -17,6 +17,7 @@ export const EXAMPLE_INFO = {
  diff: { level: 2, subject: "Pressure control", d: "A vessel is held at a fixed pressure above a header that moves." },
  trip: { level: 2, subject: "Safety", d: "An independent high-level trip shuts the inlet when the level loop cannot cope." },
  psv: { level: 2, subject: "Safety", d: "A relief valve protects a gas drum when its outlet is blocked." },
- neutral: { level: 3, subject: "Chemical dosing", d: "A dosing pump adds caustic to acid waste while a second loop holds the level." }
+ neutral: { level: 3, subject: "Chemical dosing", d: "A dosing pump adds caustic to acid waste while a second loop holds the level." },
+ reactor: { level: 3, subject: "Reaction", d: "Two reactants make heat in a stirred reactor. Ratio, level, temperature and a trip keep it in hand." }
 };
 export const SUBJECTS = [...new Set(Object.values(EXAMPLE_INFO).map(x => x.subject))];

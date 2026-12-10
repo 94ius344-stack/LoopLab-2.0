@@ -7,7 +7,7 @@ export const ITEMS={
  /* steam, cw and chem:* are no longer in the palette (every source is a material stream); kept for old shortcuts and scripts */
  steam:{t:"feed",p:{mode:"P",P:10,T:180,pre:"STM",ico:"STM"},l:"Steam"},cw:{t:"feed",p:{mode:"P",P:4,T:25,pre:"CWS",ico:"CW"},l:"Cool. water"},
  flare:{t:"product",p:{P:0,dest:"flare",pre:"FLR",ico:"FLR"},l:"Flare"},drain:{t:"product",p:{P:0,dest:"drain",pre:"DRN",ico:"DRN"},l:"Drain"},
- tank:{t:"tank",l:"Tank"},reactor:{t:"tank",p:{style:"reactor",heater:true,Qmax:1500},l:"Reactor"},
+ tank:{t:"tank",l:"Tank"},reactor:{t:"tank",p:{style:"reactor",heater:true,Qmax:1500},l:"Heated tank"},cstr:{t:"cstr",l:"Reactor"},
  drum:{t:"drum",l:"Drum"},bullet:{t:"drum",p:{style:"h"},l:"Bullet"},sphere:{t:"drum",p:{style:"s",pre:"SP"},l:"Sphere"},
  mixer:{t:"mixer",l:"Mixer"},splitter:{t:"splitter",l:"Tee"},filter:{t:"filter",l:"Strainer"},
  valve:{t:"valve",l:"Control"},bfly:{t:"valve",p:{st:"butterfly",ch:"eq"},l:"Butterfly"},xv:{t:"valve",p:{st:"xv",open:100,pre:"XV"},l:"On/off"},
@@ -20,7 +20,7 @@ export const ITEMS={
  hx:{t:"hx",l:"Shell-tube"},plate:{t:"hx",p:{st:"plate",UA:25},l:"Plate HX"},heater:{t:"heater",l:"Heater"},steamh:{t:"heater",p:{st:"steam"},l:"Steam htr"},
  cooler:{t:"cooler",l:"Cooler"},aircool:{t:"cooler",p:{st:"air",Tcw:35,eff:0.6,pre:"EA"},l:"Air cooler"},furnace:{t:"furnace",l:"Furnace"},
  "tx:FT":{t:"tx",p:{k:"FT"},l:"Flow"},"tx:LT":{t:"tx",p:{k:"LT"},l:"Level"},"tx:PT":{t:"tx",p:{k:"PT"},l:"Press."},"tx:TT":{t:"tx",p:{k:"TT"},l:"Temp."},
- "tx:pH":{t:"tx",p:{k:"AT",v:"pH"},l:"pH"},"tx:x":{t:"tx",p:{k:"AT",v:"x"},l:"Comp."},
+ "tx:pH":{t:"tx",p:{k:"AT",v:"pH"},l:"pH"},"tx:x":{t:"tx",p:{k:"AT",v:"x"},l:"Comp."},"tx:c":{t:"tx",p:{k:"AT",v:"c_nacl"},l:"Conc."},
  lsw:{t:"tx",p:{k:"LT",sw:true,pre:"LSH",h:80},l:"Lvl switch"},psw:{t:"tx",p:{k:"PT",sw:true,pre:"PSH"},l:"Prs switch"},tsw:{t:"tx",p:{k:"TT",sw:true,pre:"TSH"},l:"Tmp switch"},fsw:{t:"tx",p:{k:"FT",sw:true,pre:"FSL"},l:"Flow switch"},
  pg:{t:"tx",p:{k:"PT",ind:true,pre:"PI"},l:"P gauge"},tg:{t:"tx",p:{k:"TT",ind:true,pre:"TI"},l:"T gauge"},lg:{t:"tx",p:{k:"LT",ind:true,pre:"LG"},l:"Lvl glass"},
  pid:{t:"pid",l:"PID"},hic:{t:"hic",l:"Hand st."},ratio:{t:"ratio",l:"Ratio"},sum:{t:"sum",l:"Sum/bias"},gain:{t:"gain",l:"Gain"},split:{t:"split",l:"Split rng"},
@@ -32,10 +32,10 @@ export const ITEMS={
 /* sources by fluid (src/core/chemicals.js), dosing pump, mix tank, pH controller */
 for(const[k,c]of Object.entries(CHEMICALS))ITEMS["chem:"+k]={t:"feed",p:{mode:"P",P:3,pH:c.pH,cp:c.cp,T:c.T,chem:k,pre:c.pre,ico:c.ico,...(c.comp?{comp:c.comp}:{})},l:c.s};
 Object.assign(ITEMS,{dose:{t:"pump",p:{st:"pd",Fpd:2,pre:"P"},l:"Dosing pump"},mixtank:{t:"tank",p:{style:"reactor",heater:false,pre:"TK"},l:"Mix tank"},phc:{t:"pid",p:{pre:"AIC"},l:"pH ctrl"}});
-export const SECTIONS=[["STREAMS",["feed","product","flare","drain"]],["VESSELS",["tank","reactor","mixtank","drum","bullet","sphere"]],
+export const SECTIONS=[["STREAMS",["feed","product","flare","drain"]],["VESSELS",["tank","reactor","mixtank","cstr","drum","bullet","sphere"]],
  ["VALVES",["valve","bfly","xv","globe","gate","ball","plug","diaph","needle","check","orifice","filter"]],["MOVERS",["pump","pdpump","dose","comp","blower"]],
  ["HEAT",["hx","plate","heater","steamh","cooler","aircool","furnace"]],["SAFETY",["psv","rd","bpr","prv","trip","esd"]],
- ["SENSORS",["tx:FT","tx:LT","tx:PT","tx:TT","tx:pH","tx:x","lsw","psw","tsw","fsw","pg","tg","lg"]],["CONTROL",["pid","phc","hic","ratio","sum","gain","split","hs","ls","ll","diff","ilk","and","or","not","latch","delay"]],["DRAWING",["note","area","arrow","gen"]],["PIPING",["splitter","mixer"]]];
+ ["SENSORS",["tx:FT","tx:LT","tx:PT","tx:TT","tx:pH","tx:c","tx:x","lsw","psw","tsw","fsw","pg","tg","lg"]],["CONTROL",["pid","phc","hic","ratio","sum","gain","split","hs","ls","ll","diff","ilk","and","or","not","latch","delay"]],["DRAWING",["note","area","arrow","gen"]],["PIPING",["splitter","mixer"]]];
 /* Order in which the groups are shown. Commands and shortcuts use the index, so a new group goes at the end of SECTIONS. */
 export const SHOWN=[0,1,9,2,3,4,5,6,7,8];
 /* add-next buttons, by unit type: [label, action] */
@@ -43,6 +43,7 @@ const DOWN=[["Product","it:product"],["Tank","it:tank"],["Valve","it:valve"],["P
 export const NEXT={
  feed:[["Valve","it:valve"],["Pump","it:pump"],["Tank","it:tank"],["Exchanger","it:hx"],["Heater","it:heater"],["Product","it:product"]],
  tank:[["Outlet","outlet"],["Pump out","pumpout"],["Level","it:tx:LT"],["Temp.","it:tx:TT"],["Inlet","inlet"],["Trip","trip"]],
+ cstr:[["Temp.","it:tx:TT"],["Level","it:tx:LT"],["Conc.","it:tx:c"],["Valve","it:valve"],["Pump","it:pump"]],
  drum:[["Outlet","outlet"],["Relief","relief"],["Press.","it:tx:PT"],["Inlet","inlet"]],
  mixer:[["Product","it:product"],["Valve","it:valve"],["Flow","it:tx:FT"]],splitter:[["Product","it:product"],["Valve","it:valve"],["Flow","it:tx:FT"]],
  valve:DOWN,pump:DOWN,comp:[["Drum","it:drum"],["Product","it:product"],["Press.","it:tx:PT"]],filter:DOWN,psv:[["Flare","it:flare"],["Product","it:product"]],

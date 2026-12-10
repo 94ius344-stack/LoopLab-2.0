@@ -40,7 +40,7 @@ export const mixRate = (tmix, n) => clamp(n, 0, 1) / Math.max(0.5, tmix) + 1 / S
 /** Contents at the start of a run: water at T0. */
 export function initReactor(u) {
  const s = u.s, V = u.p.L0 / 100 * vmax(u), cp = 4.18;
- Object.assign(s, { V, T: u.p.T0, c: 0, x: 0, cp, cq: {}, Tj: u.p.T0, jF: 0, jT: u.p.T0, jcp: 4.18, Fin: 0, Fout: 0, Qr: 0, Qj: 0, Qf: 0, ua: 0, r: [], pool: [0, 0, 0], spill: 0, evap: 0, boil: false, over: false, z: null });
+ Object.assign(s, { V, T: u.p.T0, c: 0, x: 0, cp, cq: {}, Tj: u.p.T0, jF: 0, jT: u.p.T0, jcp: 4.18, Fin: 0, Fout: 0, Qr: 0, Qj: 0, Qf: 0, ua: 0, r: [], pool: [0, 0, 0], spill: 0, evap: 0, boil: false, over: false, dT: 0, z: null });
  s.o = { T: s.T, c: 0, x: 0, cp, cq: {} }; delete s.spd
 }
 /* zone amounts of a fresh reactor, or of one that was made before the substances on the sheet changed */
@@ -55,9 +55,9 @@ function load(s, sp, pm) {
 export function stepReactor(u, io, sp, dt, pm) {
  const s = u.s, P = u.p, R = reactionOf(u), m = sp.length, n = B + m, N = Z * n, y = load(s, sp, pm), src = new Float64Array(N + 1), Vm = vmax(u);
  /* flows in and out, constant during the step */
- let Fin = 0, Fout = 0, hin = 0, kin = 0;
+ let Fin = 0, Fout = 0; const T0 = s.T;
  for (const g of io.ins) {
-  const z = 1 + Math.max(0, POOLS.indexOf(g.b.port)), o = z * n, F = g.F, cp = g.out.cp || 4.18; Fin += F; hin += F * cp * g.out.T; kin += F * cp;
+  const z = 1 + Math.max(0, POOLS.indexOf(g.b.port)), o = z * n, F = g.F, cp = g.out.cp || 4.18; Fin += F;
   src[o] += F; src[o + 1] += F * cp; src[o + 2] += F * cp * g.out.T; src[o + 3] += F * toMix(pm, g.out.c); src[o + 4] += F * g.out.x; const q = g.out.cq; if (q) for (let i = 0; i < m; i++) src[o + B + i] += F * (q[sp[i]] || 0)
  }
  for (const g of io.outs) Fout += g.F;
@@ -101,7 +101,9 @@ export function stepReactor(u, io, sp, dt, pm) {
  /* full vessel: what does not fit leaves through the overflow */
  let V = 0; for (let z = 0; z < Z; z++) V += y[z * n]; s.over = V >= Vm; if (V > Vm) { s.spill += V - Vm; for (let i = 0; i < N; i++) y[i] *= Vm / V; V = Vm }
  store(s, y, sp, pm, V);
- s.Fin = Fin; s.Fout = Fout; s.Qr = obs.Qr; s.Qj = obs.Qj; s.Qf = kin * s.T - hin; s.r = obs.r; s.ua = kua * y[0]; s.empty = V <= 0.5
+ /* heat that the feed takes from the bulk as it is mixed in; feed that leaves unmixed, or is not mixed in yet, takes none */
+ let Qm = 0; for (let z = 1; z < Z; z++) Qm += kx * (y[z * n + 1] * s.T - y[z * n + 2]);
+ s.Fin = Fin; s.Fout = Fout; s.Qr = obs.Qr; s.Qj = obs.Qj; s.Qf = Qm; s.dT = 60 * (s.T - T0) / dt; s.r = obs.r; s.ua = kua * y[0]; s.empty = V <= 0.5
 }
 /* amounts → what instruments and outlets see */
 function store(s, y, sp, pm, V) {

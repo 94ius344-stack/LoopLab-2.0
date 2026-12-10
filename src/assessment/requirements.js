@@ -23,7 +23,7 @@ export const TESTS = {
  range: "stays between limits", end: "is between limits at the end", settle: "reaches a target and stays there", dev: "never strays from a value by more than",
  stable: "varies by no more than", recover: "comes back inside limits in time", total: "total amount is between limits"
 };
-export const GROUPS = { "@tank": "Every tank", "@drum": "Every gas drum", "@product": "Every product", "@pid": "Every controller" };
+export const GROUPS = { "@tank": "Every tank", "@cstr": "Every reactor", "@drum": "Every gas drum", "@product": "Every product", "@pid": "Every controller" };
 export const STATUS = { met: "Achieved", part: "Partly achieved", near: "Just missed", fail: "Not achieved", none: "No evidence" };
 export const isReq = o => o.type === "req" || o.type === "spend";
 const fin = v => typeof v === "number" && Number.isFinite(v), N = v => String(+(+v).toPrecision(4)), MIN = 30;
@@ -31,7 +31,7 @@ const T = s => s < 120 ? `${Math.round(s)} s` : `${+(s / 60).toFixed(1)} min`;
 const groupType = tag => tag && tag[0] === "@" ? tag.slice(1) : "";
 const unitsFor = (fs, tag) => { const g = groupType(tag); if (g) return fs.units.filter(u => u.type === g); const u = byTag(fs, tag); return u ? [u] : [] };
 /** Points offered for a tag or group of this sheet. */
-export const pointsFor = (fs, tag) => { const g = groupType(tag); if (g) return TYPES[g] ? pointsOf({ type: g, p: TYPES[g].p }) : []; const u = byTag(fs, tag); return u ? pointsOf(u) : [] };
+export const pointsFor = (fs, tag) => { const g = groupType(tag); if (g) return TYPES[g] ? pointsOf({ type: g, p: TYPES[g].p }, fs) : []; const u = byTag(fs, tag); return u ? pointsOf(u, fs) : [] };
 /** Amounts: factor and unit of the integral of a value over time. */
 export const totalOf = u => u === "L/s" ? { f: 1e-3, u: "m³" } : u === "kW" ? { f: 1 / 3600, u: "kWh" } : null;
 

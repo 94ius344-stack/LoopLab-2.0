@@ -8,7 +8,7 @@ import { ports } from "./geometry.js";
 
 const LABEL = { pv: "PV", sp: "SP", op: "OP", ts: "Trip", run: "Run", rs: "Running", in: "In", out: "Out", a: "A", b: "B", r: "Ratio", q: "Heat %" };
 /** Short name of a signal port, as written next to it. The actuator input of a valve is not called OP: that is the controller's output. */
-export const portLabel = (u, p) => p.k !== "s" ? "" : p.n === "op" && p.d === "in" ? (u.type === "valve" ? "Open %" : "Speed %") : p.n === "q" && u.type === "cooler" ? "Cool %" : LABEL[p.n] || p.n;
+export const portLabel = (u, p) => p.k !== "s" ? (u.type === "cstr" && p.n === "jin" ? "Jacket in" : u.type === "cstr" && p.n === "jout" ? "Jacket out" : "") : p.n === "op" && p.d === "in" ? (u.type === "valve" ? "Open %" : "Speed %") : p.n === "q" && u.type === "cooler" ? "Cool %" : LABEL[p.n] || p.n;
 
 const inputOf = (fs, u, n) => { const g = fs.signals.find(x => x.b[0] === u.id && x.b[1] === n); return g ? unitBy(fs, g.a[0]) : null };
 /* Does the signal of this block carry a measurement (and not a controller output)? */
@@ -21,7 +21,7 @@ export function wants(fs, src) {
   case "trip": return src.p.role === "ilk" ? ["run", "ts", "a", "b"] : ["ts", "run", "a", "b"];
   case "esd": return ["ts", "run", "a", "b"];
   case "logic": return ["run", "ts", "a", "b"];
-  case "pump": case "comp": return ["a", "b", "in", "run"];
+  case "pump": case "comp": case "cstr": return ["a", "b", "in", "run"];
   case "ratio": return ["sp", "op", "q", "in", "a", "b"];
  }
  return measures(fs, src) ? ["pv", "in", "a", "b", "sp", "op", "q"] : MOVE
@@ -41,7 +41,8 @@ export function resolveDrop(fs, c, u, hit, w, why) {
  const from = unitBy(fs, c.u), no = hit ? why(c, u, hit) : ""; if (!from || u.id === c.u) return { why: "A unit cannot be connected to itself" };
  if (c.k === "p") {
   if (hit && !no) return { c, u, n: hit.n }; if (hit && hit.k === "p") return { why: no };
-  const L = ports(u).filter(p => p.k === "p" && !why(c, u, p)).sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y));
+  const far = p => { const d = Math.hypot(p.x - w.x, p.y - w.y); return portLabel(u, p) && d > 30 ? d + 1e4 : d };          // a jacket only when the line ends at it
+  const L = ports(u).filter(p => p.k === "p" && !why(c, u, p)).sort((a, b) => far(a) - far(b));
   return L.length ? { c, u, n: L[0].n } : { why: ports(u).some(p => p.k === "p") ? `Every ${c.d === "out" ? "inlet" : "outlet"} of ${u.tag} is in use` : `${u.tag} has no pipe connection` }
  }
  if (hit && !no) { const b = hit.n === "ts" && c.d === "out" && !wants(fs, from).includes("ts") ? best(fs, c, u, why) : null; return { c, u, n: (b || hit).n } }   // a controller output beside the trip input means the actuator

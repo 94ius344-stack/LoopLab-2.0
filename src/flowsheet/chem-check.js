@@ -13,10 +13,26 @@ function reaching(fs, cmp, id) {
  const S = new Set(), from = sourcesOf(fs, id); for (const f of from) for (const k in parseComp(f.p.comp)) S.add(k);
  return { S, from }
 }
+/** What is wrong with a composition by itself: [text]. */
+export function feedNotes(c, gas) {
+ const L = Object.values(REACTIONS).filter(r => r.with && reactantsOf(r).every(k => c[k] > 0)).map(r => `${reactantsOf(r).map(N).join(" and ")} are in the same stream. In reality they would react on the way; here they react only in a Reactor`);
+ if (gas && Object.keys(c).length) L.push("A gas cannot carry dissolved substances in this model"); return L
+}
+/** Substances that can be found at a place (unit or pipe): from the sources behind it and the reactors on the way, reactants first. */
+export function solutesAt(fs, id) {
+ const S = new Set(), seen = new Set(), jk = TYPES.cstr.pair, at = u => { if (u.type === "cstr") { const R = reactionOf(u); if (R) speciesOf(R).forEach(k => S.add(k)) } if (u.type === "feed") for (const k in parseComp(u.p.comp)) S.add(k) };
+ const u0 = fs.units.find(u => u.id === id); if (u0) at(u0); const q = fs.streams.filter(s => s.id === id || (s.b[0] === id && !(u0 && u0.type === "cstr" && jk[s.b[1]])));
+ while (q.length) {
+  const s = q.shift(); if (seen.has(s.id)) continue; seen.add(s.id); const u = fs.units.find(x => x.id === s.a[0]); if (!u) continue;
+  const pair = TYPES[u.type].pair, side = pair && Object.values(pair).includes(s.a[1]); if (!(side && u.type === "cstr")) at(u);
+  q.push(...fs.streams.filter(t => t.b[0] === u.id && (!pair || (side ? pair[t.b[1]] === s.a[1] : !pair[t.b[1]]))))
+ }
+ return [...S]
+}
 export function chemIssues(fs, cmp) {
  const out = [], E = (u, l, m) => out.push({ l, id: u.id, m: `${u.tag} · ${m}` });
  for (const u of fs.units) {
-  if (u.type === "feed") { const c = compOf(u), p = materialOf(u); if (Object.keys(c).length && p.gas) E(u, "warn", "a gas cannot carry dissolved substances in this model"); continue }
+  if (u.type === "feed") { const c = compOf(u), p = materialOf(u); for (const t of feedNotes(c, p.gas)) E(u, "warn", t); continue }
   if (!["cstr", "tank"].includes(u.type) && TYPES[u.type].node !== "junc") continue;
   const { S, from } = reaching(fs, cmp, u.id); if (!S.size && u.type !== "cstr") continue;
   if (u.type === "cstr") {

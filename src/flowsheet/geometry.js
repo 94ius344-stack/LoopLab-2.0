@@ -48,7 +48,7 @@ export function route(fs, a, b) {
 export function nearestOnPoly(pts, x, y) { let best = { d: 1e18, x: 0, y: 0, i: 0 }; for (let i = 0; i < pts.length - 1; i++) { const A = pts[i], B = pts[i + 1], dx = B.x - A.x, dy = B.y - A.y, L = dx * dx + dy * dy || 1; const t = clamp(((x - A.x) * dx + (y - A.y) * dy) / L, 0, 1), px = A.x + t * dx, py = A.y + t * dy, d = Math.hypot(px - x, py - y); if (d < best.d) best = { d, x: px, y: py, i } } return best }
 
 /** Vessels whose nozzles can be moved around the shell. The position is drawing only: inlets stay inlets, outlets outlets. */
-export const hasNozzles = u => u.type === "tank" || u.type === "drum" || u.type === "gen";
+export const hasNozzles = u => u.type === "tank" || u.type === "cstr" || u.type === "drum" || u.type === "gen";
 /** Nearest allowed nozzle position [dx, dy] on the shell for a world point. */
 export function shellAt(u, x, y) {
  const [x0, y0, x1, y1] = TYPES[u.type].box, f = u.flip ? -1 : 1, g = v => Math.round(v / 10) * 10, sx = u.type === "drum" ? 0 : x1 - 20, sy = u.type === "drum" ? y1 - 25 : y1 - 20;

@@ -1,7 +1,8 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Placing, connecting and wiring units in Build mode. */
-import { TYPES, MANV, KINDS, PATM, clamp, niceCeil, addUnit, addStream, addSignal, unitBy, initState, loopNo, ports, portOf, boxOf, segHits, route, nearestOnPoly, compile, srcOf, info, step, run, autoRange, targetsFor, defaultVar, attachNearest } from "../engine.js";
+import { TYPES, MANV, KINDS, PATM, clamp, niceCeil, addUnit, addStream, addSignal, unitBy, initState, loopNo, ports, portOf, boxOf, segHits, route, nearestOnPoly, compile, srcOf, info, step, run, autoRange, targetsFor, defaultVar, attachNearest, concKey, concVar } from "../engine.js";
+import { solutesAt } from "../flowsheet/chem-check.js";
 import { portLabel } from "../flowsheet/wiring.js";
 import { numOf } from "./symbols.js";
 import { ITEMS } from "./library.js";
@@ -20,16 +21,18 @@ export function findFree(type,x,y){const b=TYPES[type].box;const segs=[];for(con
  const offs=[[0,0],[0,90],[0,-90],[100,0],[0,180],[0,-180],[100,90],[100,-90],[200,0],[-100,90],[0,270],[200,180],[-100,-90]];for(const[dx,dy]of offs)if(!hits(x+dx,y+dy))return{x:snapG(x+dx),y:snapG(y+dy)};return{x:snapG(x),y:snapG(y+300)}}
 export function flowsNow(){const f2=structuredClone(ui.fs),c2=compile(f2);f2.units.forEach(x=>initState(x));run(f2,c2,1);return f2}
 export function insertInline(it,hit){const p=hit.s._p,A=p[hit.n.i],B=p[hit.n.i+1],hz=A.y===B.y;
- let target=0;{const f2=flowsNow(),s2=f2.streams.find(x=>x.id===hit.s.id),up=unitBy(f2,hit.s.a[0]);target=s2&&s2.s?s2.s.F:0;if(up&&(up.type==="tank"||up.type==="drum")&&up.s.Fin>0.01)target=up.s.Fin}
+ let target=0;{const f2=flowsNow(),s2=f2.streams.find(x=>x.id===hit.s.id),up=unitBy(f2,hit.s.a[0]);target=s2&&s2.s?s2.s.F:0;if(up&&(up.type==="tank"||up.type==="drum"||up.type==="cstr")&&up.s.Fin>0.01)target=up.s.Fin}
  const u=mk(it,hit.n.x,hit.n.y);if(hz)u.y=Math.round(hit.n.y);else u.x=Math.round(hit.n.x);
  const oldB=hit.s.b.slice();hit.s.b=[u.id,"in"];const ns=addStream(ui.fs,u,"out",unitBy(ui.fs,oldB[0]),oldB[1]);
  ui.fs.units.forEach(t=>{if(t.type==="tx"&&t.p.tg===hit.s.id){const P=route(ui.fs,ns.a,ns.b);if(P.length>1&&nearestOnPoly(P,t.x,t.y).d<nearestOnPoly(route(ui.fs,hit.s.a,hit.s.b),t.x,t.y).d)t.p.tg=ns.id}});
  ui.cmp=compile(ui.fs);if(u.type==="valve"&&!["check","orifice"].includes(u.p.st))feedRule();if(u.type==="valve"&&target>0.01&&unitBy(ui.fs,hit.s.a[0]).type!=="feed")sizeValve(u,target);return u}
 export function sizeValve(u,target){if(!(target>0.01))return false;for(let k=0;k<10;k++){const f2=structuredClone(ui.fs),c2=compile(f2);f2.units.forEach(x=>initState(x));const v=unitBy(f2,u.id);step(f2,c2,0.1);const F=v.s.F||0;if(F<1e-4)return false;const r=target/F;if(Math.abs(r-1)<0.02)break;u.p.Gmax=+clamp(u.p.Gmax*Math.pow(r,1.3),0.001,5000).toPrecision(3)}return true}
-export function freshRange(tx){const f2=flowsNow(),c2=compile(f2),t2=unitBy(f2,tx.id);autoRange(c2,t2);for(const k of["lo","hi","h","l","hh","ll"])if(t2.p[k]!==undefined)tx.p[k]=t2.p[k];tx.s.f=undefined}
+/** An analyser for concentration measures a substance that can be there. Its choice is changed only when it cannot. */
+function fitConc(tx){const k=concKey(tx.p.v);if(!k||!tx.p.tg)return;const L=solutesAt(ui.fs,tx.p.tg);if(L.length&&!L.includes(k))tx.p.v=concVar(L[0])}
+export function freshRange(tx){fitConc(tx);const f2=flowsNow(),c2=compile(f2),t2=unitBy(f2,tx.id);autoRange(c2,t2);for(const k of["lo","hi","h","l","hh","ll"])if(t2.p[k]!==undefined)tx.p[k]=t2.p[k];tx.s.f=undefined}
 export function finals(u,kind){const out=[];const T=TYPES[u.type];if(kind==="ts"){if(T.ports.some(p=>p[0]==="ts")&&!(u.type==="valve"&&MANV.has(u.p.st)))out.push("ts");return out}
  if(u.type==="valve"&&!MANV.has(u.p.st))out.push("op");if(["heater","cooler","furnace"].includes(u.type))out.push("q");if(u.type==="tank"&&u.p.heater)out.push("q");
- if((u.type==="pump"&&u.p.st!=="pd")||u.type==="comp")out.push("op");if(u.type==="pid")out.push("sp");if(u.type==="sum")out.push("a");if(u.type==="split")out.push("in");if(u.type==="ratio")out.push("r");return out}
+ if((u.type==="pump"&&u.p.st!=="pd")||u.type==="comp"||u.type==="cstr")out.push("op");if(u.type==="pid")out.push("sp");if(u.type==="sum")out.push("a");if(u.type==="split")out.push("in");if(u.type==="ratio")out.push("r");return out}
 export const freeIn=(u,n)=>!ui.fs.signals.some(g=>g.b[0]===u.id&&g.b[1]===n);
 export function finalPorts(u,kind,self){if(self&&u.id===self.id)return[];return finals(u,kind).filter(n=>freeIn(u,n))}
 export function targetName(u){const s=ui.fs.streams.find(x=>x.id===u.p.tg);if(s){const a=unitBy(ui.fs,s.a[0]),b=unitBy(ui.fs,s.b[0]);return`${a?a.tag:"?"} → ${b?b.tag:"?"}`}const t=unitBy(ui.fs,u.p.tg);return t?t.tag:"—"}
@@ -42,7 +45,7 @@ export function commission(p,cb){ui.cmp=compile(ui.fs);const pvSrc=srcOf(ui.cmp,
  const inf=info(ui.cmp,pvSrc),num=numOf(pvSrc.tag)[1]||String(loopNo(ui.fs));
  adopt(p);
  const tgt=unitBy(ui.fs,og.b[0]);if(tgt&&tgt.type==="valve"&&/^HV-/.test(tgt.tag))tgt.tag=`${inf.l}V-${num}`;
- if(tgt&&tgt.type==="valve")p.p.op=tgt.p.open;else if(tgt&&finals(tgt).includes("q")&&og.b[1]==="q"){if(!(tgt.p.q>5))tgt.p.q=50;p.p.op=tgt.p.q}else if(tgt&&og.b[1]==="op"&&(tgt.type==="pump"||tgt.type==="comp"))p.p.op=tgt.p.spd??100;
+ if(tgt&&tgt.type==="valve")p.p.op=tgt.p.open;else if(tgt&&finals(tgt).includes("q")&&og.b[1]==="q"){if(!(tgt.p.q>5))tgt.p.q=50;p.p.op=tgt.p.q}else if(tgt&&og.b[1]==="op"&&(tgt.type==="pump"||tgt.type==="comp"||tgt.type==="cstr"))p.p.op=tgt.p.spd??100;
  p.p.cm=true;toast(`${p.tag} · tuning…`);
  setTimeout(async()=>{const f0=ui.fs,r=await tuneAsync(ui.fs,p.id);if(ui.fs!==f0)return;if(r.err){toast(`${p.tag}: ${r.err}`,"w");changed(true);return}
   Object.assign(p.p,{action:r.action,kc:+r.kc.toFixed(2),ti:+r.ti.toFixed(1),td:0,mode:srcOf(ui.cmp,p,"sp")?"CAS":p.p.nosp?"MAN":"AUTO"});p.s.tune=r;
@@ -115,7 +118,7 @@ export function addTrip(A){const go=sen=>pickFinal("ts",null,"Tap what the trip 
    const v=sen.s.v,l=KINDS[sen.p.k].l;tp.p.dir=">";tp.p.lim=sen.p.v==="L"?90:+niceCeil(Math.max(1,(v||0)*1.25)).toPrecision(3);tp.tag=`${l}SHH-${numOf(sen.tag)[1]||loopNo(ui.fs)}`;
    addSignal(ui.fs,sen,"out",tp,"in");addSignal(ui.fs,tp,"out",t.u,t.n);done(tp)});
  if(A&&A.type==="tx")return go(A);
- if(A&&(A.type==="tank"||A.type==="drum")){snap();const k=A.type==="tank"?"tx:LT":"tx:PT",b=boxOf(A),z=findFree("tx",b[0]-44,b[1]+24),u=mk(k,z.x,z.y);u.p.tg=A.id;freshRange(u);u.p.h=null;u.p.l=null;changed();return go(u)}
+ if(A&&(A.type==="tank"||A.type==="drum"||A.type==="cstr")){snap();const k=A.type==="tank"?"tx:LT":A.type==="cstr"?"tx:TT":"tx:PT",b=boxOf(A),z=findFree("tx",b[0]-44,b[1]+24),u=mk(k,z.x,z.y);u.p.tg=A.id;freshRange(u);u.p.h=null;u.p.l=null;changed();return go(u)}
  const c=ui.fs.units.filter(u=>u.type==="tx"&&!u.p.ind);if(!c.length){toast("Add a sensor first","w");return}if(c.length===1)return go(c[0]);
  startPick("Tap the sensor",o=>!!o.u&&o.u.type==="tx"&&!o.u.p.ind,o=>go(o.u))}
 export function placeAt(it,x,y){{const w=addWhy(it);if(w){toast(w,"w");return}}const I=ITEMS[it],T=TYPES[I.t];snap();let u=null;

@@ -27,7 +27,7 @@ export function preChecks(){const out=check().filter(i=>i.l!=="info");
  for(const u of ui.fs.units){if(u.type==="pid"&&u.p.cm===false)out.push({l:"warn",id:u.id,m:`${u.tag} · not tuned`});
   if(u.type==="feed"&&u.p.mode==="P"){const g=ui.cmp.segs.find(s=>s.a.u===u);if(g&&g.b&&!g.items.some(i=>i.el&&(i.el.type==="valve"||i.el.type==="psv"||i.el.type==="filter")))out.push({l:"warn",id:u.id,m:`${u.tag} · pressure feed with no valve`})}
   if(u.type==="feed"){const g=ui.cmp.segs.find(s=>s.a.u===u);if(g&&isSpecified(u)&&u.p.mode==="F"){const v=g.items.map(i=>i.el).find(e=>e&&((e.type==="valve"&&!["check","orifice"].includes(e.p.st))||e.type==="pump"||e.type==="comp"));if(v)out.push({l:"warn",id:u.id,m:`${u.tag} fixes the flow, so ${v.tag} can only hold it back, not set it. Use a supply pressure source to control flow with ${v.tag}`})}
-   if(g&&materialOf(u).gas&&((g.b&&g.b.u.type==="tank")||g.items.some(i=>i.el&&i.el.type==="pump")))out.push({l:"warn",id:u.id,m:`${u.tag} is a gas, but tanks and pumps treat it as a liquid`})}
+   if(g&&materialOf(u).gas&&((g.b&&["tank","cstr"].includes(g.b.u.type))||g.items.some(i=>i.el&&i.el.type==="pump")))out.push({l:"warn",id:u.id,m:`${u.tag} is a gas, but tanks and pumps treat it as a liquid`})}
   if(u.type==="drum"&&!ui.fs.streams.some(s=>s.a[0]===u.id&&unitBy(ui.fs,s.b[0])&&unitBy(ui.fs,s.b[0]).type==="psv"))out.push({l:"warn",id:u.id,m:`${u.tag} · no relief valve`})}
  return out}
 /** A drawing becomes a simulation: same equipment, now with checks and values. */

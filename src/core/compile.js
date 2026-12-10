@@ -14,6 +14,9 @@ import { parseComp } from "./substances.js";
 /** Substances on a sheet, in a fixed order: what its sources contain and what its reactors can make. Empty without chemistry. */
 export function speciesIn(fs) { const s = new Set(); for (const u of fs.units) { if (u.type === "feed" && u.p.comp) for (const k in parseComp(u.p.comp)) s.add(k); const R = reactionOf(u); if (R) speciesOf(R).forEach(k => s.add(k)) } return [...s].sort() }
 
+/* sources that stop with the utility Cooling water; only on sheets with a reactor, so that sheets from before it behave as they did */
+const waterSources = fs => new Set(fs.units.some(u => u.type === "cstr") ? fs.units.filter(u => u.type === "feed" && (u.p.chem ? u.p.chem === "coolw" : u.p.ico === "CW")).map(u => u.id) : []);
+
 export function compile(fs) {
  const U = {}, S = {}; fs.units.forEach(u => U[u.id] = u); fs.streams.forEach(s => S[s.id] = s);
  const outS = {}, inS = {}; fs.streams.forEach(s => { outS[s.a[0] + ":" + s.a[1]] = s; inS[s.b[0] + ":" + s.b[1]] = s });
@@ -40,7 +43,7 @@ export function compile(fs) {
  for (const g of fs.signals) { if (deg[g.b[0]] !== undefined && adj[g.a[0]]) { adj[g.a[0]].push(g.b[0]); deg[g.b[0]]++ } }
  const q = sigU.filter(u => !deg[u.id]), order = []; while (q.length) { const u = q.shift(); order.push(u); for (const v of adj[u.id]) { if (--deg[v] === 0) q.push(U[v]) } }
  const cyclic = order.length < sigU.length; if (cyclic) sigU.forEach(u => { if (!order.includes(u)) order.push(u) });
- return { U, S, outS, inS, sigIn, sigOut, segs, io, juncs, order, cyclic, model, sp: speciesIn(fs) }
+ return { U, S, outS, inS, sigIn, sigOut, segs, io, juncs, order, cyclic, model, sp: speciesIn(fs), cws: waterSources(fs) }
 }
 
 /** Value arriving at input `port` of unit u (from the source block's last output), or undefined. */

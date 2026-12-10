@@ -9,7 +9,7 @@ import { esc } from "./symbols.js";
 import { $ } from "./state.js";
 import { modal, closeModal, toast } from "./sheets.js";
 
-export const FIELD = { F: "Flow (L/s)", P: "Pressure (barg)", T: "Temperature (°C)", q: "Duty (%)", heater: "Heater", open: "Opening (%)", on: "Running", spd: "Speed (%)", sp: "Set point", op: "Output (%)", mode: "Mode", byp: "Bypass", R: "Ratio", pH: "pH", x: "Composition (0–1)", cp: "Heat capacity (kJ/kg·K)", Tcw: "Coolant temperature (°C)", kc: "Gain Kc", ti: "Integral time (s)", td: "Derivative time (s)", action: "Action" };
+export const FIELD = { F: "Flow (L/s)", P: "Pressure (barg)", T: "Temperature (°C)", q: "Duty (%)", heater: "Heater", open: "Opening (%)", on: "Running", spd: "Speed (%)", sp: "Set point", op: "Output (%)", mode: "Mode", byp: "Bypass", R: "Ratio", pH: "pH", x: "Composition (0–1)", str: "Strength (%)", cp: "Heat capacity (kJ/kg·K)", Tcw: "Coolant temperature (°C)", kc: "Gain Kc", ti: "Integral time (s)", td: "Derivative time (s)", action: "Action" };
 const KIND = { set: "Change a value", fault: "Equipment or instrument fails", fix: "Repair", util: "Utility", note: "Write in the event log" };
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
 const low = s => s.charAt(0).toLowerCase() + s.slice(1);
@@ -24,7 +24,7 @@ export function ruleText(fs, rules, e) {
  const w = [], A = e.after && rules.find(x => x.id === e.after);
  if (e.at != null) w.push(e.when.length || A ? `not before ${mmss(e.at)}` : `at ${mmss(e.at)}`);
  if (A) w.push(`${e.dly ? `${e.dly} s ` : ""}after “${A.n}”`);
- if (e.when.length) w.push("when " + e.when.map(c => { const u = byTag(fs, c.tag), p = u && pointsOf(u).find(x => x.k === c.k); return `${c.tag} ${p ? low(p.l) : c.k} ${c.op === ">" ? "above" : "below"} ${c.x}` }).join(e.any ? " or " : " and ") + (e.hold ? ` for ${e.hold} s` : ""));
+ if (e.when.length) w.push("when " + e.when.map(c => { const u = byTag(fs, c.tag), p = u && pointsOf(u, fs).find(x => x.k === c.k); return `${c.tag} ${p ? low(p.l) : c.k} ${c.op === ">" ? "above" : "below"} ${c.x}` }).join(e.any ? " or " : " and ") + (e.hold ? ` for ${e.hold} s` : ""));
  const t = w.join(", ") || "at once"; return `${t.charAt(0).toUpperCase() + t.slice(1)}: ${e.do.map(actText).join("; ") || "nothing yet"}.`
 }
 
@@ -34,7 +34,7 @@ const units = ok => D.fs.units.filter(ok).sort((a, b) => a.tag.localeCompare(b.t
 const num = (k, v, ph = "", w = 70) => `<input class="num" inputmode="decimal" style="width:${w}px" data-r="${k}" value="${v ?? ""}" placeholder="${ph}">`;
 const tagSel = (k, tag, L) => `<select data-r="${k}">${L.some(u => u.tag === tag) ? "" : opt(tag || "", tag ? `${tag} (missing)` : "Choose", true)}${L.map(u => opt(u.tag, u.tag, u.tag === tag)).join("")}</select>`;
 function condRow(c, i) {
- const L = units(u => pointsOf(u).length), u = byTag(D.fs, c.tag), P = u ? pointsOf(u) : [];
+ const L = units(u => pointsOf(u).length), u = byTag(D.fs, c.tag), P = u ? pointsOf(u, D.fs) : [];
  return `<div class="rl"><span>${i ? (D.rules[D.cur].any ? "or" : "and") : "When"}</span>${tagSel(`c|${i}|tag`, c.tag, L)}<select data-r="c|${i}|k">${P.map(p => opt(p.k, p.l, p.k === c.k)).join("")}</select><select data-r="c|${i}|op">${opt(">", "above", c.op === ">")}${opt("<", "below", c.op === "<")}</select>${num(`c|${i}|x`, c.x)}<em>${esc(u ? unitOf(D.cmp, u, c.k) : "")}</em><button data-rd="c|${i}" aria-label="Remove condition">×</button></div>`
 }
 function actRow(a, i) {
@@ -81,7 +81,7 @@ const pf = v => { const n = parseFloat(String(v).replace(",", ".")); return isFi
 function edit(path, el) {
  const e = D.rules[D.cur], [t, i, k] = path.split("|"), v = el.type === "checkbox" ? el.checked : el.value; if (!e) return;
  if (t === "n") e.n = v.trim() || "Event"; else if (t === "at") e.at = v.trim() === "" ? null : Math.max(0, pf(v) ?? 0); else if (t === "after") e.after = v; else if (t === "any" || t === "rep") e[t] = !!v; else if (t === "dly" || t === "hold") e[t] = Math.max(0, pf(v) ?? 0);
- else if (t === "c") { const c = e.when[i]; if (k === "x") c.x = pf(v) ?? c.x; else c[k] = v; if (k === "tag") { const P = pointsOf(byTag(D.fs, v)); if (!P.some(p => p.k === c.k)) c.k = P[0].k } }
+ else if (t === "c") { const c = e.when[i]; if (k === "x") c.x = pf(v) ?? c.x; else c[k] = v; if (k === "tag") { const P = pointsOf(byTag(D.fs, v), D.fs); if (!P.some(p => p.k === c.k)) c.k = P[0].k } }
  else if (t === "a") {
   const a = e.do[i], u0 = a.tag && byTag(D.fs, a.tag);
   if (k === "kind") e.do[i] = { ...blank(v), d: a.d };

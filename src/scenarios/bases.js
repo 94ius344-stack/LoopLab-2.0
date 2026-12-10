@@ -2,10 +2,11 @@
    LoopLab — Process Control Training & Simulation. */
 /* Base processes for lessons and exams. Most reuse the 13 examples; "cooler" is a pumped
    product-cooling line with level, flow and temperature loops, used for equipment faults;
-   "override" and "permit" belong to lessons 11 and 12; "neutral" is the dosing example. */
+   "override" and "permit" belong to lessons 11 and 12; "neutral" is the dosing example; the last four belong to lessons 15 to 19. */
 import { newSheet, addUnit, addStream, addSignal, settle } from "../engine.js";
 import { SCN } from "./examples.js";
 import { CHEM_SCN } from "./chem-examples.js";
+import { dilution, residence, coldReactor, selective } from "./reactor-plants.js";
 
 /** Product cooler: Supply → LV-1 → TK-1 → P-1 → FL-1 → FV-2 → E-1 → To storage.
     LIC-1 holds the tank level with the inlet valve, FIC-2 the product flow, TIC-3 the outlet temperature. */
@@ -54,11 +55,13 @@ function permit() {
  addSignal(f, l2, "out", i, "in"); addSignal(f, a, "rs", n, "a"); addSignal(f, i, "out", w, "a"); addSignal(f, w, "out", n, "b"); addSignal(f, n, "out", b, "run"); return f
 }
 
-const BASES = { cooler, override, permit, neutral: () => CHEM_SCN.find(s => s.id === "neutral").build() };
+const BASES = { cooler, override, permit, dilution, residence, coldReactor, selective, neutral: () => CHEM_SCN.find(s => s.id === "neutral").build() };
 /** Unsettled base process (for previews). */
 export function baseSheet(id) { return BASES[id] ? BASES[id]() : SCN.find(s => s.id === id).build() }
+/* a reactor filled with water needs several residence times until its contents are steady */
+const SETTLE = { residence: 2400, coldReactor: 4800, selective: 3600 };
 /** Build and settle a base process by id: an example id or one of BASES. Clock starts at 0. */
-export function buildBase(id, secs = 900) {
+export function buildBase(id, secs = SETTLE[id] || 900) {
  const f = BASES[id] ? BASES[id]() : SCN.find(s => s.id === id).build();
  settle(f, secs); f.ev = []; return f
 }

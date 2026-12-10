@@ -3,7 +3,8 @@
 /* Learn lessons: guided steps on the base processes. Each step has a check on the live process;
    `acts` are the buttons the lesson offers (disturbances, switches). `found(mem)` gives what was measured on the way,
    `leads` the assignments that use the method. `solve` is the scripted walkthrough used by the tests. */
-import { byTag, vmax, alarmSystem } from "../engine.js";
+import { byTag, vmax, alarmSystem, setFault, repair } from "../engine.js";
+import { reactionOf, quality } from "../core/reactions.js";
 
 const U = (fs, t) => byTag(fs, t);
 const lvl = (fs, t) => { const u = U(fs, t); return u.s.V / vmax(u) * 100 };
@@ -26,6 +27,11 @@ function travel(fs, c, k, ok) {
  const m = c.mem, op = U(fs, "AIC-201").p.op; if (!ok || U(fs, "AIC-201").p.mode !== "AUTO") { m[k] = null; return c.hold(false, 70) }
  if (!m[k]) m[k] = { t: c.el, op, sum: 0 }; if (c.el - m[k].t > 10) m[k].sum += Math.abs(op - m[k].op); m[k].op = op; return c.hold(true, 70)
 }
+
+/* lessons 16 to 19: conversion, yield and selectivity of the liquid in a reactor, % */
+const qual = (fs, t) => { const u = U(fs, t); return quality(reactionOf(u), u.s.cq || {}) };
+/* true once x has stayed within tol for secs; used where the step asks to wait until a value is steady */
+const steady = (c, k, x, tol, ok, secs) => { const m = c.mem; if (!ok || m[k] === undefined || Math.abs(x - m[k]) > tol) { m[k] = x; return c.hold(false, secs) } return c.hold(true, secs) };
 
 export const LESSONS = [
 { id: "l-man-auto", kind: "lesson", n: 1, base: "level", title: "Manual and automatic", leads: ["a-level"],
@@ -185,7 +191,63 @@ export const LESSONS = [
   { text: "Open Alarm settings. Set H back to 80 % and the deadband to at least 2 %. Then 2 min without a new alarm", check: (fs, c) => { const A = alarmsOf(fs), p = U(fs, "LT-101").p, n = A.stats().total, same = n === c.mem.last; c.mem.last = n; return c.hold(same && p.h >= 70 && p.h <= 90 && p.adb >= 2, 120) } }],
  found: m => [m.n >= 5 && `With the bad settings ${m.n} alarms came in ${Math.max(1, Math.round(m.s))} s.`],
  debrief: "Ack means: I have seen it. It does not repair anything, so the alarm stays until the level is normal. A limit belongs where you must act, with enough time left to do it, and not inside normal operation. The deadband keeps noise at the limit from giving a new alarm each time. A delay also helps, but the alarm then comes later.",
- solve(fs, task) { if (at(task, 0)) { once(task, "hi", () => fill(fs, "TK-101", 85)); alarmsOf(fs).ackAll() } if (at(task, 1)) alarmsOf(fs).ackAll(); if (at(task, 2)) once(task, "bad", () => task.def.acts[1].f(fs)); if (at(task, 3)) once(task, "ok", () => Object.assign(U(fs, "LT-101").p, { h: 80, adb: 2 })) } }
+ solve(fs, task) { if (at(task, 0)) { once(task, "hi", () => fill(fs, "TK-101", 85)); alarmsOf(fs).ackAll() } if (at(task, 1)) alarmsOf(fs).ackAll(); if (at(task, 2)) once(task, "bad", () => task.def.acts[1].f(fs)); if (at(task, 3)) once(task, "ok", () => Object.assign(U(fs, "LT-101").p, { h: 80, adb: 2 })) } },
+
+{ id: "l-dilution", kind: "lesson", n: 15, base: "dilution", title: "Concentration and dilution", leads: ["a-conc", "a-rratio"],
+ brief: "Concentration is the amount of a substance in one litre, in mol/L. Salt solution with 1 mol/L and pure water flow into TK-801. Water adds volume but no salt. AT-801 measures the salt in the tank.",
+ acts: [{ l: "Water 4 L/s", f: fs => setP(fs, "Water", "F", 4) }, { l: "Water 1 L/s", f: fs => setP(fs, "Water", "F", 1) }, { l: "Salt solution at half strength", f: fs => setP(fs, "Salt solution", "str", 50) }],
+ steps: [
+  { text: "Now 1 L/s salt solution and 3 L/s water give 0.25 mol/L. Press “Water 4 L/s” and wait until AT-801 shows 0.195–0.205 mol/L for 30 s", check: (fs, c) => c.hold(U(fs, "Water").p.F >= 3.9 && Math.abs(tv(fs, "AT-801") - 0.2) <= 0.005, 30) },
+  { text: "Press “Water 1 L/s”. Calculate the new concentration first, then wait until AT-801 has been steady for 1 min", check: (fs, c) => { const ok = Math.abs(U(fs, "Water").p.F - 1) < 0.05 && Math.abs(tv(fs, "AT-801") - 0.5) <= 0.01; if (ok) c.mem.one = tv(fs, "AT-801"); return c.hold(ok, 60) } },
+  { text: "Press “Salt solution at half strength”. Wait until AT-801 shows 0.24–0.26 mol/L for 30 s", check: (fs, c) => { const ok = U(fs, "Salt solution").p.str <= 51 && Math.abs(tv(fs, "AT-801") - 0.25) <= 0.01; if (ok) c.mem.half = tv(fs, "AT-801"); return c.hold(ok, 30) } }],
+ found: m => [m.one && `Equal flows of salt solution and water: ${m.one.toFixed(2)} mol/L.`, m.half && `The same flows with half the strength: ${m.half.toFixed(2)} mol/L.`],
+ debrief: "Salt in = salt out. 1 L/s with 1 mol/L brings 1 mol/s. Divide it by the total flow: 1 mol/s in 4 L/s is 0.25 mol/L. The tank needs time to show it, because the old contents must first be replaced. If the strength of the feed changes, the right flows alone no longer give the right product. Then the concentration must be measured.",
+ solve(fs, task) { if (at(task, 0)) setP(fs, "Water", "F", 4); if (at(task, 1)) setP(fs, "Water", "F", 1); if (at(task, 2)) setP(fs, "Salt solution", "str", 50) } },
+
+{ id: "l-residence", kind: "lesson", n: 16, base: "residence", title: "A reaction needs time", leads: [],
+ brief: "Ethyl acetate and caustic react in R-801. Conversion is the share of the ester that has reacted. The time the liquid stays in the reactor is volume divided by flow: the residence time. R-801 holds 500 L and gets 2 L/s, so it is 250 s.",
+ acts: [{ l: "Both feeds 2 L/s", f: fs => { setP(fs, "Ester", "F", 2); setP(fs, "Caustic", "F", 2) } }, { l: "Both feeds 1 L/s", f: fs => { setP(fs, "Ester", "F", 1); setP(fs, "Caustic", "F", 1) } }],
+ steps: [
+  { text: "Select R-801 and note the conversion. Press “Both feeds 2 L/s” and wait until the conversion is below 33 % for 1 min", check: (fs, c) => { const X = qual(fs, "R-801").conv, on = U(fs, "Ester").p.F >= 1.9 && U(fs, "Caustic").p.F >= 1.9; if (!on) c.mem.a = X; else c.mem.b = X; return c.hold(on && X < 33, 60) } },
+  { text: "Keep the feeds at 2 L/s. Set LIC-801 to SP 50 % and wait until the conversion is above 43 % for 1 min", check: (fs, c) => { const X = qual(fs, "R-801").conv; c.mem.d = X; return c.hold(U(fs, "Ester").p.F >= 1.9 && U(fs, "Caustic").p.F >= 1.9 && Math.abs(lvl(fs, "R-801") - 50) <= 2 && X > 43, 60) } },
+  { text: "Keep the level at 50 %. Press “Both feeds 1 L/s” and wait until the conversion is above 54 % for 1 min", check: (fs, c) => { const X = qual(fs, "R-801").conv; c.mem.e = X; return c.hold(U(fs, "Ester").p.F <= 1.1 && U(fs, "Caustic").p.F <= 1.1 && Math.abs(lvl(fs, "R-801") - 50) <= 2 && X > 54, 60) } }],
+ found: m => [m.b && `Residence time 250 s: ${m.a.toFixed(0)} % conversion. 125 s: ${m.b.toFixed(0)} %.`, m.e && `Twice the volume, 250 s again: ${m.d.toFixed(0)} %. 500 s: ${m.e.toFixed(0)} %.`],
+ debrief: "Twice the flow in the same volume halves the time, and less reacts. Twice the volume gives the time back, and the conversion with it. But twice the time is not twice the conversion: the more has reacted, the less is left to meet, and the slower it goes. A bigger flow still makes more product per hour, with more unreacted feed in it.",
+ solve(fs, task) { if (at(task, 0)) { setP(fs, "Ester", "F", 2); setP(fs, "Caustic", "F", 2) } if (at(task, 1)) setP(fs, "LIC-801", "sp", 50); if (at(task, 2)) { setP(fs, "Ester", "F", 1); setP(fs, "Caustic", "F", 1) } } },
+
+{ id: "l-rheat", kind: "lesson", n: 17, base: "coldReactor", title: "Temperature, reaction speed and generated heat", leads: ["a-rtemp"],
+ brief: "Thiosulfate and peroxide react in R-101 and make heat. TIC-104 holds 35 °C with cooling water through the jacket. Two questions: what does a higher temperature change, and what decides how much heat is made?",
+ acts: [{ l: "Feed 0.45 L/s", f: fs => setP(fs, "FIC-101", "sp", 0.45) }, { l: "Feed 0.3 L/s", f: fs => setP(fs, "FIC-101", "sp", 0.3) }],
+ steps: [
+  { text: "Select R-101 and note conversion and reaction heat. Set TIC-104 to SP 50 °C and wait until R-101 holds 49–51 °C for 3 min", check: (fs, c) => { const u = U(fs, "R-101"), X = qual(fs, "R-101").conv; if (U(fs, "TIC-104").p.sp <= 35.5) { c.mem.X1 = X; c.mem.Q1 = u.s.Qr } const ok = Math.abs(u.s.T - 50) <= 1; if (ok) { c.mem.X2 = X; c.mem.Q2 = u.s.Qr } return c.hold(ok, 180) } },
+  { text: "Press “Feed 0.45 L/s”; the peroxide follows by itself. Wait until R-101 holds 49–51 °C for 3 min", check: (fs, c) => { const u = U(fs, "R-101"), ok = tv(fs, "FT-101") >= 0.44 && Math.abs(u.s.T - 50) <= 1; if (ok) { c.mem.X3 = qual(fs, "R-101").conv; c.mem.Q3 = u.s.Qr; c.mem.op = U(fs, "TIC-104").p.op } return c.hold(ok, 180) } }],
+ found: m => [m.X2 && `35 °C: ${m.X1.toFixed(0)} % conversion, ${m.Q1.toFixed(0)} kW. 50 °C: ${m.X2.toFixed(0)} %, ${m.Q2.toFixed(0)} kW.`, m.Q3 && `Half as much feed again at 50 °C: ${m.X3.toFixed(0)} %, ${m.Q3.toFixed(0)} kW.`],
+ debrief: "From 35 to 50 °C this reaction becomes about 3.5 times as fast. Little was left to react, so the heat grew only a little. Once nearly everything reacts, the feed decides the heat: half as much feed again, half as much heat again. The jacket must be able to take that heat away before you raise the feed.",
+ solve(fs, task) { if (at(task, 0) && task.mem.X1) setP(fs, "TIC-104", "sp", 50); if (at(task, 1)) setP(fs, "FIC-101", "sp", 0.45) } },
+
+{ id: "l-runaway", kind: "lesson", n: 18, base: "coldReactor", title: "Cooling failure and thermal runaway", leads: ["a-rcool"],
+ brief: "R-101 runs at 35 °C. The reaction makes heat, the jacket takes it away. If the cooling fails, the contents get hotter, the reaction gets faster and makes more heat. That circle is a thermal runaway. Trip TSHH-106 closes both feeds at 65 °C.",
+ acts: [{ l: "Cooling water fails", f: fs => { if (!U(fs, "Cooling water").fault) setFault(U(fs, "Cooling water"), "supply", fs.t) } }, { l: "Cooling water returns", f: fs => repair(U(fs, "Cooling water")) }],
+ steps: [
+  { text: "Press “Cooling water fails”. Watch the temperature and the reaction heat of R-101 until the trip closes the feeds", check: (fs, c) => { const s = U(fs, "R-101").s, m = c.mem; if (!U(fs, "Cooling water").fault) m.Q0 = s.Qr; else m.Qm = Math.max(m.Qm || 0, s.Qr); if (!U(fs, "TSHH-106").s.tr) return false; m.Tt = s.T; m.Tp = s.T; return true } },
+  { text: "The feeds are closed. Watch the temperature for 3 more minutes", check: (fs, c) => { c.mem.Tp = Math.max(c.mem.Tp, U(fs, "R-101").s.T); return c.hold(U(fs, "TSHH-106").s.tr, 180) } },
+  { text: "Press “Cooling water returns” and wait until R-101 is below 40 °C", check: fs => !U(fs, "Cooling water").fault && U(fs, "R-101").s.T < 40 },
+  { text: "Select TSHH-106 and press Reset. Wait until R-101 holds 34–36 °C with both feeds open for 3 min", check: (fs, c) => c.hold(!U(fs, "TSHH-106").s.tr && tv(fs, "FT-101") > 0.28 && Math.abs(U(fs, "R-101").s.T - 35) <= 1, 180) },
+  { text: "Switch the bypass of TSHH-106 on and press “Cooling water fails” again. Without the trip the feeds stay open. Watch R-101 pass 75 °C", check: (fs, c) => { const on = U(fs, "TSHH-106").p.byp && !!U(fs, "Cooling water").fault, s = U(fs, "R-101").s; if (on) { c.mem.Tb = s.T; c.mem.dT = s.dT } return on && s.T > 75 } }],
+ found: m => [m.Qm && `Reaction heat with the same feed: ${m.Q0.toFixed(0)} kW before the failure, up to ${m.Qm.toFixed(0)} kW after it.`, m.Tp && `The trip came at ${m.Tt.toFixed(0)} °C. The temperature still rose to ${m.Tp.toFixed(0)} °C.`, m.Tb && `Without the trip it reached ${m.Tb.toFixed(0)} °C and still rose ${m.dT.toFixed(1)} °C per minute.`],
+ debrief: "Closing the feeds takes away the fuel, not the heat. What is already inside reacts on and makes the reactor hotter. So the trip limit must be well below the temperature that is dangerous. The more unreacted feed a reactor holds, the larger that rise. A cold reactor that reacts slowly can therefore be more dangerous than a hot one. The values above 60 °C are outside the measured data of this reaction.",
+ solve(fs, task) { const a = task.def.acts; if (at(task, 0) && task.mem.Q0) a[0].f(fs); if (at(task, 2)) a[1].f(fs); if (at(task, 3)) once(task, "rst", () => { U(fs, "TSHH-106").s.tr = false }); if (at(task, 4)) { setP(fs, "TSHH-106", "byp", true); a[0].f(fs) } } },
+
+{ id: "l-select", kind: "lesson", n: 19, base: "selective", title: "Conversion, yield and selectivity", leads: [],
+ brief: "R-810 makes cyclopentenol from cyclopentadiene. Part of the feed joins into a by-product, and part of the product reacts on. Conversion: share of the feed that reacted. Selectivity: share of that which became product. Yield: product per feed, so conversion times selectivity.",
+ acts: [{ l: "Feed 4 L/s", f: fs => setP(fs, "Feed", "F", 4) }, { l: "Feed 0.25 L/s", f: fs => setP(fs, "Feed", "F", 0.25) }, { l: "Feed 1.5 L/s", f: fs => setP(fs, "Feed", "F", 1.5) }],
+ steps: [
+  { text: "Select R-810. Press “Feed 4 L/s” and wait until the conversion has been steady for 2 min", check: (fs, c) => { const q = qual(fs, "R-810"), on = U(fs, "Feed").p.F >= 3.9; if (on) c.mem.f = q; return steady(c, "sf", q.conv, 0.3, on, 120) } },
+  { text: "Press “Feed 0.25 L/s”. The liquid now stays 16 times as long. Wait until the conversion is above 85 % and steady for 2 min", check: (fs, c) => { const q = qual(fs, "R-810"), on = U(fs, "Feed").p.F <= 0.3; if (on) c.mem.s = q; return steady(c, "ss", q.conv, 0.3, on && q.conv > 85, 120) } },
+  { text: "Press “Feed 1.5 L/s” and wait until the yield has been above 21 % for 5 min", check: (fs, c) => { const q = qual(fs, "R-810"), on = Math.abs(U(fs, "Feed").p.F - 1.5) < 0.55; if (on) c.mem.m = q; return c.hold(on && q.yld > 21, 300) } }],
+ found: m => [["f", "4 L/s"], ["s", "0.25 L/s"], ["m", "Feed in between"]].map(([k, l]) => m[k] && `${l}: conversion ${m[k].conv.toFixed(0)} %, selectivity ${m[k].sel.toFixed(0)} %, yield ${m[k].yld.toFixed(0)} %.`),
+ debrief: "A short time leaves much feed unreacted. A long time uses nearly all the feed, but then the product reacts on. The yield is best in between. High conversion alone is therefore no good target. What is best for the plant also depends on the price of the feed and on whether unreacted feed can be separated and used again.",
+ solve(fs, task) { if (at(task, 0)) setP(fs, "Feed", "F", 4); if (at(task, 1)) setP(fs, "Feed", "F", 0.25); if (at(task, 2)) setP(fs, "Feed", "F", 1.5) } }
 ];
 /** The lesson to take before an assignment. */
 export const lessonFor = id => LESSONS.find(l => (l.leads || []).includes(id)) || null;

@@ -9,7 +9,7 @@ import { toWorld } from "./edit.js";
 import { smartAdd, placeAt } from "./build.js";
 
 export function iconUnit(it){const I=ITEMS[it],t=I.t;const p={...TYPES[t].p,...(I.p||{})};return{id:"pal",type:t,x:0,y:0,tag:I.t==="tx"?(p.pre||p.k)+"-":(p.ico||""),p,s:{}}}
-export function palIcon(it){const u=iconUnit(it),b=TYPES[u.type].box,pad=4,top=u.p.style==="reactor"?-80:b[1]-(u.type==="psv"?4:0);
+export function palIcon(it){const u=iconUnit(it),b=TYPES[u.type].box,pad=4,top=u.p.style==="reactor"||u.type==="cstr"?-80:b[1]-(u.type==="psv"?4:0);
  return`<svg viewBox="${b[0]-pad} ${top-pad} ${b[2]-b[0]+2*pad} ${b[3]-top+2*pad}" aria-hidden="true">${unitSvg(u,false,true)}</svg>`}
 export function renderPal(){$("tabs").innerHTML=SHOWN.map(i=>`<button data-tab="${i}" class="${i===ui.palTab?"on":""}">${SECTIONS[i][0]}</button>`).join("");
  $("its").innerHTML=SECTIONS[ui.palTab][1].map(k=>`<button class="it" data-it="${k}" title="${ITEMS[k].l}">${palIcon(k)}<span>${ITEMS[k].l}</span></button>`).join("");$("its").scrollLeft=0;$("its").scrollTop=0}

@@ -56,13 +56,14 @@ export function crewHTML(u) {
 const lt = u => ui.fs.units.find(t => t.type === "tx" && t.p.tg === u.id && t.p.v === "L");
 /** Level to draw in a tank, %, or null when nothing measures it. */
 export const boardLevel = u => { const t = lt(u); return t && !t.s.bad && Number.isFinite(t.s.v) ? t.s.v : null };
-export const command = u => { const c = sig(ui.cmp, u, u.type === "valve" || u.type === "pump" || u.type === "comp" ? "op" : "q"); return c === undefined ? u.type === "valve" ? u.p.open : u.type === "pump" || u.type === "comp" ? u.p.spd ?? 100 : u.p.q : c };
+export const command = u => { const c = sig(ui.cmp, u, ["valve", "pump", "comp", "cstr"].includes(u.type) ? "op" : "q"); return c === undefined ? u.type === "valve" ? u.p.open : ["pump", "comp", "cstr"].includes(u.type) ? u.p.spd ?? 100 : u.p.q : c };
 /** Canvas text for process equipment in a scenario; undefined = use the normal text. */
 export function boardText(u) {
  const z = u.s;
  switch (u.type) {
   case "feed": return u.p.mode === "F" ? `${fmt(u.p.F, 2)} L/s · ${fmt(u.p.T, 0)}°C` : `${fmt(u.p.P, 1)} barg · ${fmt(u.p.T, 0)}°C`;
   case "tank": { const L = boardLevel(u); return L === null ? "" : `${fmt(L, 0)}%` }
+  case "cstr": { const L = boardLevel(u), w = z.trip ? "TRIP" : !u.p.on ? "STIRRER STOP" : ""; return [L === null ? "" : `${fmt(L, 0)}%`, w].filter(Boolean).join(" · ") }
   case "drum": return z.rup ? "RUPTURED" : "";
   case "valve": return z.trip ? "TRIP" : u.p.st === "check" || u.p.st === "orifice" ? "" : `${fmt(command(u), 0)}%`;
   case "pump": case "comp": return z.trip ? "TRIP" : !u.p.on ? "STOP" : z.run === false ? "STANDBY" : `${fmt(command(u), 0)}%`;
@@ -81,6 +82,7 @@ export function boardHero(u) {
   case "valve": return u.p.st === "check" || u.p.st === "orifice" ? [] : [["SIGNAL", z.trip ? "TRIP" : fmt(command(u), 0), "%"]];
   case "pump": case "comp": return [["STATE", z.trip ? "TRIP" : !u.p.on ? "STOP" : z.run === false ? "STANDBY" : "START", ""], ["SPEED SET", fmt(command(u), 0), "%"]];
   case "heater": case "furnace": case "cooler": return [["DEMAND", z.trip ? "TRIP" : fmt(command(u), 0), "%"]];
+  case "cstr": return [["STIRRER", z.trip ? "TRIP" : !u.p.on ? "STOP" : fmt(command(u), 0), z.trip || !u.p.on ? "" : "%"], ...R];
   case "tank": case "drum": case "mixer": case "splitter": return R;
   case "product": case "hx": case "filter": return []
  }

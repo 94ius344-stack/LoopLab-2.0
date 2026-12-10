@@ -51,6 +51,7 @@ function ctxOf(x) {
  if (u.type === "pid") return { id: "ctx", t: "Controller", groups: [g("Mode", L("ctl.man"), L("ctl.auto"), L("ctl.cas")), g("Set point", L("ctl.sp"), "ctl.op"), g("Tuning", L("ctl.tune"), "ctl.tuning", "ctl.reverse", "ctl.direct"), faultG("pid"), ITEM] };
  if (u.type === "valve") return { id: "ctx", t: "Valve", groups: [g("Characteristic", "v.lin", "v.eq"), g("Fail action", "v.fc", "v.fo"), g("Sizing", "v.size"), faultG("valve"), ITEM] };
  if (u.type === "pump" || u.type === "comp") return { id: "ctx", t: u.type === "pump" ? "Pump" : "Compressor", groups: [g("Operate", L("p.run"), "p.speed"), faultG(u.type), ITEM] };
+ if (u.type === "cstr") return { id: "ctx", t: "Reactor", groups: [g("Stirrer", L("p.run"), "p.speed"), faultG("cstr"), ITEM] };
  if (u.type === "tx") return { id: "ctx", t: "Transmitter", groups: [g("Trend", L("u.trend")), g("Configure", "u.range", "u.reattach"), faultG("tx"), ITEM] };
  if (u.type === "feed" || u.type === "product") return { id: "ctx", t: TYPES[u.type].n, groups: [g("Stream", L("u.spec")), ...(u.type === "feed" ? [faultG("feed")] : []), ITEM] };
  if (faultsFor(u.type).length) return { id: "ctx", t: TYPES[u.type].n, groups: [faultG(u.type), ITEM] };

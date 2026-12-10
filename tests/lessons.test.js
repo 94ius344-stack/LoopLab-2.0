@@ -6,7 +6,7 @@ import { E } from "./helpers.js";
 import { LESSONS } from "../src/scenarios/lessons.js";
 import { startTask, tickTask } from "../src/assessment/task.js";
 
-function play(def, solve, secs = 2400) {
+function play(def, solve, secs = 4800) {
  const { fs, task } = startTask(def); const c = E.compile(fs);
  for (let i = 0, n = Math.round(secs / 0.1); i < n && !task.done; i++) { E.step(fs, c, 0.1); tickTask(fs, task, 0.1); if (solve) def.solve(fs, task) }
  return { fs, task }

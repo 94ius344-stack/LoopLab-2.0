@@ -34,7 +34,7 @@ function portsSvg(){const c=ui.connecting,all=ui.ports||settings.get("ports")===
    if(!faint&&(!ok||good)){const a=Math.atan2(p.ny,p.nx)*180/Math.PI+(p.d==="in"?180:0),q=7*z,t=portLabel(u,p),tx=p.x+p.nx*(q*2+3),ty=p.y+p.ny*(q*2+3)+(p.ny>0?6:p.ny<0?0:2.8);
     h+=`<path class="pt ${p.k} ${p.d}${good||org?" ok":""}" transform="translate(${p.x+p.nx*q} ${p.y+p.ny*q}) rotate(${a}) scale(${z})" d="M-4.5 -4.5L5 0L-4.5 4.5Z"/>`;
     if(t)h+=`<text class="ptl${good||org?" ok":""}" x="${tx}" y="${ty}" text-anchor="${p.nx>0?"start":p.nx<0?"end":"middle"}">${esc(t)}</text>`}
-   h+=`<circle class="pth${nz?" nz":""}" data-pt="${u.id}|${p.n}" cx="${p.x+p.nx*o}" cy="${p.y+p.ny*o}" r="${faint||(ok&&!good)?Math.max(6,10/k):r}"><title>${esc(u.tag)} · ${p.k==="p"?(p.d==="out"?"outlet":"inlet"):`${esc(portLabel(u,p))} · ${p.d==="out"?"output":"input"}`}</title></circle>`}}
+   h+=`<circle class="pth${nz?" nz":""}" data-pt="${u.id}|${p.n}" cx="${p.x+p.nx*o}" cy="${p.y+p.ny*o}" r="${faint||(ok&&!good)?Math.max(6,10/k):r}"><title>${esc(u.tag)} · ${p.k==="p"?portLabel(u,p)||(p.d==="out"?"outlet":"inlet"):`${esc(portLabel(u,p))} · ${p.d==="out"?"output":"input"}`}</title></circle>`}}
  return h}
 export const candU=u=>ui.pick&&ui.pick.ok({u}),candS=s=>ui.pick&&ui.pick.ok({s});
 export function renderAll(){if(!ui.fs)return;let h=`<rect x="-8000" y="-8000" width="16000" height="16000" fill="url(#gp)"/>`;
@@ -66,6 +66,7 @@ export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=board();if(ui.fs.v
   case"product":t=`${fmt(sumF(io&&io.ins),2)} L/s`;break;
   case"tank":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100,lq=document.getElementById("lq-"+u.id);if(lq){const hh=clamp(L,0,100)*(u.p.style==="reactor"?1.18:1.08);lq.setAttribute("y",59-hh);lq.setAttribute("height",hh)}
    const ph=pHOf(z.c);t=`${fmt(L,0)}% · ${fmt(z.T,0)}°C`+(Math.abs(ph-7)>0.05?` · pH ${fmt(ph,1)}`:"");const hz=document.getElementById("hz-"+u.id);if(hz)hz.style.stroke=z.q>1?"var(--alarm)":"";break}
+  case"cstr":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100,lq=document.getElementById("lq-"+u.id);if(lq){const hh=clamp(L,0,100)*1.14;lq.setAttribute("y",54-hh);lq.setAttribute("height",hh)}setF("pb-"+u.id,(z.spd||0)>1);t=`${fmt(L,0)}% · ${fmt(z.T,1)}°C`+(z.trip?" · TRIP":!building()&&!((z.spd||0)>1)?" · stirrer off":"");break}
   case"drum":t=z.rup?"RUPTURED":`${fmt(z.P-PATM,2)} barg`;break;
   case"valve":setF("vb-"+u.id,(R?command(u):z.open)>0.5);t=z.trip?"TRIP":u.p.st==="check"||u.p.st==="orifice"?`${fmt(z.F,2)} L/s`:`${fmt(z.open,0)}%`;break;
   case"psv":setF("vb-"+u.id,z.open>0.5);t=z.burst?"BURST":z.open>0.5?(u.p.st==="prv"||u.p.st==="bpr"?`${fmt(z.open,0)}%`:"OPEN"):`${fmt(u.p.set,1)} barg`;break;

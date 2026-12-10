@@ -15,8 +15,9 @@
 import { newSheet, addUnit, addStream, addSignal, byTag } from "../engine.js";
 import { finalize, V3 } from "../exams/package.js";
 import { ser } from "../storage/import-export.js";
+import { fluid } from "./reactor-plants.js";
 
-export const STAGES = { 1: "One loop", 2: "Loops that work together", 3: "Conflicts and failures", 4: "Equipment problems" };
+export const STAGES = { 1: "One loop", 2: "Loops that work together", 3: "Conflicts and failures", 4: "Equipment problems", 5: "Mixing and reactions" };
 const OPS = ["sp", "mode", "op", "tune", "autotune", "valve", "pump", "heat", "safety", "alarm", "pause", "speed"];
 const M = 60, at = (id, n, min, ...acts) => ({ id, n, on: true, at: min * M, after: "", dly: 0, when: [], any: false, hold: 0, rep: false, do: acts });
 const set = (tag, f, v, r = 0) => ({ k: "set", tag, f, v, r, d: 0 }), fault = (tag, f, p = {}) => ({ k: "fault", tag, f, p, d: 0 });
@@ -359,7 +360,71 @@ export const ASSIGNMENTS = [
   trade: "A high limit cuts the fuel early and keeps the tubes cooler, but the burner may then stop during a pump change. A low limit or a delay avoids that, and costs temperature.",
   ask: ["Why is a fuel trip latched?", "The burner must not light again by itself when the flow returns. Somebody first checks the furnace and purges it with air."],
   solve(f) { const x = T(f, "XV-660"), a = T(f, "P-660A"), h = T(f, "HV-660"), t = addUnit(f, "splitter", 240, 300, {}, "TE-660"), b = addUnit(f, "pump", 330, 400, { head: 4, Fr: 25 }, "P-660B"), m = addUnit(f, "mixer", 420, 300, {}, "MX-660"), n = addUnit(f, "logic", 400, 470, { fn: "NOT" }, "UZ-660"); n.flip = true; cut(f, x, a); cut(f, a, h); addStream(f, x, "out", t, "in"); addStream(f, t, "out1", a, "in"); addStream(f, t, "out2", b, "in"); addStream(f, a, "out", m, "in1"); addStream(f, b, "out", m, "in2"); const q = addStream(f, m, "out", h, "in"); wire(f, a, "rs", n, "a"); wire(f, n, "out", b, "run");
-   const l = tx(f, 460, 190, "FT-660", "F", q, 0, 10), i = addUnit(f, "trip", 560, 190, { dir: "<", lim: 2, role: "ilk", latch: true }, "FSLL-660"); wire(f, l, "out", i, "in"); wire(f, i, "out", T(f, "H-660"), "ts") } }
+   const l = tx(f, 460, 190, "FT-660", "F", q, 0, 10), i = addUnit(f, "trip", 560, 190, { dir: "<", lim: 2, role: "ilk", latch: true }, "FSLL-660"); wire(f, l, "out", i, "in"); wire(f, i, "out", T(f, "H-660"), "ts") } },
+
+ { id: "a-conc", n: 21, stage: 5, title: "Hold the concentration of a mixed product", topic: "Concentration feedback",
+  goal: "Keep the salt concentration in TK-700 at 0.5 mol/L.",
+  given: "Salt solution flows into TK-700. Water through FV-701 dilutes it. LIC-702 holds the level. Nothing holds the concentration yet.",
+  task: "Build a loop that holds the concentration with the water valve FV-701.",
+  test: "The salt solution gets weaker, then its flow rises.",
+  want: ["Concentration stays between 0.44 and 0.56 mol/L", "Concentration ends between 0.49 and 0.51 mol/L", null],
+  plant(f) { const s = addUnit(f, "feed", 70, 110, fluid("salts", { mode: "F", F: 1 }), "Salt solution"), w = addUnit(f, "feed", 70, 270, fluid("water", { P: 3 }), "Water"), v = addUnit(f, "valve", 210, 270, { Gmax: 1.5, open: 39 }, "FV-701"), k = addUnit(f, "tank", 400, 220, { style: "reactor", heater: false, area: 0.4, height: 1.5, L0: 50 }, "TK-700"), l = addUnit(f, "valve", 560, 370, { Gmax: 30, open: 25 }, "LV-702"), p = addUnit(f, "product", 720, 370, {}, "Diluted salt"); pipe(f, s, [k, "in1", "out1"], l, p); pipe(f, w, v, [k, "in3"]); const t = tx(f, 530, 250, "LT-702", "L", k, 0, 100), c = pid(f, 650, 270, "LIC-702", { sp: 50, kc: 4, ti: 100, action: "direct", op: 25 }); wire(f, t, "out", c, "pv"); wire(f, c, "op", l, "op") },
+  lock: ["Salt solution", "Diluted salt"], limit: 35 * M, rules: [at("e1", "The salt solution gets weaker", 10, set("Salt solution", "str", 80, 120)), at("e2", "More salt solution", 20, set("Salt solution", "F", 1.3, 60))],
+  objectives: [req("TK-700", "c_nacl", "range", { lo: 0.44, hi: 0.56, need: 100, from: 5 * M }), req("TK-700", "c_nacl", "end", { lo: 0.49, hi: 0.51 }), SAFE],
+  say: ["The concentration moved too far. Check the controller action first, then raise Kc.", "The concentration did not end at 0.5 mol/L. Check the set point, AUTO and integral action.", "TK-700 overflowed. LIC-702 must stay in automatic."],
+  hints: ["The strength of the salt solution changes. So the right flows alone are not enough. What must be measured?", "Put an analyser (Conc.) for salt on TK-700. Wire it to PV of a PID, and OP of the PID to FV-701.", "More water makes it weaker. So a high concentration must open FV-701: direct action. Range 0 to 1 mol/L, SP 0.5, Kc 4, Ti 100 s."],
+  why: "Flow meters only see litres. They do not see that a litre holds less salt than before. The analyser measures what you want to keep, so the loop corrects every cause, also one that nobody thought of.",
+  trade: "A ratio of the two flows reacts at once when the flow changes, but it is blind to the strength. The analyser sees both, but later. Plants that need a tight product use the two together.",
+  ask: ["An analyser needs cleaning and calibration. What do you do while it is out of service?", "Put the loop in manual or in ratio control, take samples by hand, and correct with the laboratory value."],
+  solve(f) { const t = addUnit(f, "tx", 530, 120, { k: "AT", v: "c_nacl", tg: T(f, "TK-700").id, lo: 0, hi: 1 }, "AT-701"), c = pid(f, 300, 60, "AIC-701", { sp: 0.5, kc: 4, ti: 100, action: "direct", op: 39 }); c.flip = true; wire(f, t, "out", c, "pv"); wire(f, c, "op", T(f, "FV-701"), "op") } },
+
+ { id: "a-rtemp", n: 22, stage: 5, title: "Control the temperature of a reactor", topic: "Reactor cooling",
+  goal: "Keep the temperature of R-710 at 50 °C.",
+  given: "Thiosulfate and peroxide react in R-710 and make about 160 kW of heat. Cooling water flows through the jacket. TV-714 sets its flow, by hand only.",
+  task: "Build a temperature loop on R-710 that moves the cooling water valve TV-714.",
+  test: "The cooling water gets warmer. Then both feeds rise by a quarter.",
+  want: ["Temperature stays between 46 and 54 °C", "Temperature ends between 49 and 51 °C", null],
+  plant(f) { reactor(f, { UA: 8 }) },
+  lock: ["Thiosulfate", "Peroxide", "Cooling water", "Product", "Water return"], limit: 60 * M, rules: [at("e1", "Cooling water gets warmer", 15, set("Cooling water", "T", 21, 300)), at("e2", "More feed", 35, set("Thiosulfate", "F", 0.375, 120), set("Peroxide", "F", 0.375, 120))],
+  objectives: [req("R-710", "T", "range", { lo: 46, hi: 54, need: 100, from: 10 * M }), req("R-710", "T", "end", { lo: 49, hi: 51 }), SAFE],
+  say: ["The temperature moved too far. Check the controller action first, then raise Kc.", "The temperature did not end at 50 °C. Use integral action, or make Ti shorter.", "R-710 overflowed. LIC-713 must stay in automatic."],
+  hints: ["The reaction makes the heat. Only the cooling water can take more or less of it away.", "Put a temperature transmitter (TT) on R-710. Wire it to PV of a PID, and OP of the PID to TV-714.", "A hot reactor needs more water: direct action. Range 0 to 100 °C, SP 50 °C, Kc 8, Ti 300 s."],
+  why: "A reactor that makes heat helps every disturbance along: hotter means faster, faster means hotter. The loop must take the heat away faster than the reaction can add to it. A slow loop is therefore more dangerous here than at a tank that only heats water.",
+  trade: "A high Kc holds the temperature closer, but TV-714 then moves with every bit of noise. And when the valve is fully open, no tuning helps any more. Leave room in the valve for a bad day.",
+  ask: ["Why is the cooling water valve often fail open?", "Without air or power the valve then opens. The reactor gets too cold, not too hot, and that is the safer side."],
+  solve(f) { const t = tx(f, 640, 160, "TT-714", "T", T(f, "R-710"), 0, 100), c = pid(f, 390, 420, "TIC-714", { sp: 50, kc: 8, ti: 300, action: "direct", op: 43 }); c.flip = true; wire(f, t, "out", c, "pv"); wire(f, c, "op", T(f, "TV-714"), "op") } },
+
+ { id: "a-rratio", n: 23, stage: 5, title: "Feed two reactants in the correct ratio", topic: "Feed ratio",
+  goal: "Give R-710 as much peroxide as the thiosulfate needs, and not much more.",
+  given: "1 mol thiosulfate needs 2 mol peroxide. The solutions hold 1 and 2 mol/L, so the two flows must be equal. The thiosulfate flow changes; FV-712 sets the peroxide by hand only.",
+  task: "Make the peroxide follow the thiosulfate with FV-712.",
+  test: "The thiosulfate flow rises, then falls. Then the peroxide pressure drops.",
+  want: ["Thiosulfate in R-710 stays below 0.06 mol/L", "Peroxide in R-710 stays below 0.12 mol/L", null],
+  plant(f) { reactor(f, { tic: true, ratio: true }) },
+  lock: ["Thiosulfate", "Cooling water", "Product", "Water return"], limit: 70 * M, rules: [at("e1", "More thiosulfate", 15, set("Thiosulfate", "F", 0.38, 60)), at("e2", "Less thiosulfate", 35, set("Thiosulfate", "F", 0.22, 60)), at("e3", "Peroxide pressure drops", 50, set("Peroxide", "P", 2, 30))],
+  objectives: [req("R-710", "c_s2o3", "range", { hi: 0.06, need: 100, from: 10 * M }), req("R-710", "c_h2o2", "range", { hi: 0.12, need: 100, from: 10 * M }), SAFE],
+  say: ["Too much thiosulfate was left. The peroxide was short: it must rise together with the thiosulfate.", "Too much peroxide was left. It must also fall together with the thiosulfate.", "R-710 overflowed. LIC-713 must stay in automatic."],
+  hints: ["What is in excess cannot react and leaves with the product. Which flow must follow which?", "Measure both flows. A Ratio block makes the set point of the peroxide flow controller from the thiosulfate flow.", "Ratio 1. Peroxide PID: FT on PV, Ratio block on SP, mode CAS, reverse action, Kc 0.3, Ti 3 s, range 0 to 1 L/s, OP to FV-712."],
+  why: "Two reactants only use each other up in the ratio of the reaction equation. The one that is short decides how much product you get. The other one is paid for and then thrown away, or it must be separated later.",
+  trade: "A small excess of the cheap reactant uses up the expensive one better. But the excess stays in the product. Here both have a limit, so the ratio must be near 1.",
+  ask: ["The ratio counts litres. What happens when a tank is filled with a weaker solution?", "The litres are right and the moles are wrong. Measure the product and let that analyser correct the ratio slowly."],
+  solve(f) { const a = tx(f, 180, 50, "FT-711", "F", between(f, "Thiosulfate", "R-710"), 0, 1), b = tx(f, 170, 380, "FT-712", "F", between(f, "Peroxide", "FV-712"), 0, 1), r = addUnit(f, "ratio", 170, 215, { R: 1 }, "FFY-712"), c = pid(f, 280, 215, "FIC-712", { sp: 0.3, kc: 0.3, ti: 3, action: "reverse", mode: "CAS", op: 43 }); wire(f, a, "out", r, "in"); wire(f, r, "out", c, "sp"); wire(f, b, "out", c, "pv"); wire(f, c, "op", T(f, "FV-712"), "op") } },
+
+ { id: "a-rcool", n: 24, stage: 5, title: "Protect the reactor when the cooling water fails", topic: "Reactor trip",
+  goal: "Never let R-710 get hotter than 62 °C.",
+  given: "TIC-714 holds R-710 at 50 °C with cooling water. If the water fails, TIC-714 opens the valve fully, but no water comes. The reaction goes on and the reactor gets hotter.",
+  task: "Build a protection that stops both feeds in time. It must not stop them in normal operation.",
+  test: "The feeds rise for some minutes. Later the cooling water fails completely.",
+  want: ["R-710 never gets hotter than 62 °C", "Product flow is at least 0.5 L/s from minute 5 to 29", null],
+  plant(f) { reactor(f, { tic: true, valves: true }) },
+  lock: ["Thiosulfate", "Peroxide", "Cooling water", "Product", "Water return"], limit: 60 * M, rules: [at("e1", "More feed", 10, set("Thiosulfate", "P", 4, 60), set("Peroxide", "P", 4, 60)), at("e2", "Normal feed", 20, set("Thiosulfate", "P", 3, 60), set("Peroxide", "P", 3, 60)), at("e3", "Cooling water fails", 30, fault("Cooling water", "supply"))],
+  objectives: [req("R-710", "T", "range", { hi: 62, need: 100 }), req("Product", "F", "range", { lo: 0.5, need: 100, from: 5 * M, to: 29 * M }), SAFE],
+  say: ["The reactor got too hot. Stop the feeds earlier: the contents react on after the feeds are closed.", "The product flow was too low in normal operation. The protection stopped the feeds too early.", "R-710 overflowed. Both feeds must close, and LIC-713 must stay in automatic."],
+  hints: ["TIC-714 can do no more than open its valve. What else decides how much heat the reaction makes?", "Add an Interlock or a Trip block. Wire its output to the trip inputs of FV-711 and FV-712.", "It can look at the temperature: above 57 °C. Or at the water flow in the jacket: below 0.3 L/s. Use a transmitter of its own, and latch it."],
+  why: "Control holds the normal state. Protection acts when control can do no more. After the feeds close, the rest in the reactor still reacts and the temperature rises a little more. The limit needs room for that.",
+  trade: "A trip on the water flow acts first, before the reactor gets hot. But it sees only this one cause. A trip on the temperature acts later and covers every cause. Important reactors have both.",
+  ask: ["Why should the trip not use the transmitter of TIC-714?", "If that transmitter sticks at 50 °C, the controller and the trip are both blind at the same time."],
+  solve(f) { const t = tx(f, 640, 60, "TT-716", "T", T(f, "R-710"), 0, 100), i = addUnit(f, "trip", 480, 60, { dir: ">", lim: 57, latch: true }, "TSHH-716"); i.flip = true; wire(f, t, "out", i, "in"); wire(f, i, "out", T(f, "FV-711"), "ts"); wire(f, i, "out", T(f, "FV-712"), "ts") } }
 ];
 /* Removes the pipe between two units. */
 function cut(f, a, b) { f.streams = f.streams.filter(s => !(s.a[0] === a.id && s.b[0] === b.id)) }
@@ -368,6 +433,16 @@ function cut(f, a, b) { f.streams = f.streams.filter(s => !(s.a[0] === a.id && s
 function gas(f) {
  const s = addUnit(f, "feed", 80, 175, { mode: "F", F: 10, chem: "air", cp: 1.01 }, "Compressor"), d = addUnit(f, "drum", 330, 200, { C: 50, P0: 4.14, mawp: 6.6 }, "V-200"), v = addUnit(f, "valve", 590, 175, { Gmax: 6, open: 50 }, "PV-200"), p = addUnit(f, "product", 740, 175, { P: 0 }, "Users"), r = addUnit(f, "psv", 470, 300, { set: 6, Gmax: 20 }, "PSV-200"), x = addUnit(f, "product", 640, 300, { P: 0, dest: "Flare" }, "Flare");
  pipe(f, s, [d, "in1", "out1"], v, p); addStream(f, d, "out2", r, "in"); addStream(f, r, "out", x, "in")
+}
+/* thiosulfate + peroxide in a jacketed reactor, level loop included. tic: with temperature loop; ratio: the peroxide comes through a valve; valves: both feeds do */
+function reactor(f, o = {}) {
+ const va = o.valves, vb = o.valves || o.ratio, a = addUnit(f, "feed", 70, 130, fluid("thios", va ? { P: 3 } : { mode: "F", F: 0.3 }), "Thiosulfate"), b = addUnit(f, "feed", 70, 300, fluid("h2o2s", vb ? { P: 3 } : { mode: "F", F: 0.3 }), "Peroxide"), w = addUnit(f, "feed", 70, 480, fluid("coolw", { T: 15, P: 3 }), "Cooling water");
+ const r = addUnit(f, "cstr", 520, 300, { rx: "thio", T0: 50, L0: 67, UA: o.UA || 5 }, "R-710"), l = addUnit(f, "valve", 680, 440, { Gmax: 6, open: 40 }, "LV-713"), p = addUnit(f, "product", 880, 440, {}, "Product"), v = addUnit(f, "valve", 270, 480, { Gmax: o.UA ? 1.5 : 3, open: 43 }, "TV-714"), q = addUnit(f, "product", 880, 270, { dest: "header" }, "Water return");
+ if (va) pipe(f, a, addUnit(f, "valve", 270, 130, { Gmax: 0.4, open: 43 }, "FV-711"), [r, "in1"]); else pipe(f, a, [r, "in1"]);
+ if (vb) pipe(f, b, addUnit(f, "valve", 270, 300, { Gmax: 0.4, open: 43 }, "FV-712"), [r, "in3"]); else pipe(f, b, [r, "in3"]);
+ addStream(f, r, "out1", l, "in"); pipe(f, l, p); pipe(f, w, v, [r, "jin"]); addStream(f, r, "jout", q, "in");
+ const t = tx(f, 640, 350, "LT-713", "L", r, 0, 100), c = pid(f, 760, 350, "LIC-713", { sp: 67, kc: 4, ti: 300, action: "direct", op: 40 }); wire(f, t, "out", c, "pv"); wire(f, c, "op", l, "op");
+ if (o.tic) { const x = tx(f, 640, 160, "TT-714", "T", r, 0, 100), y = pid(f, 390, 420, "TIC-714", { sp: 50, kc: 8, ti: 300, action: "direct", op: 43 }); y.flip = true; wire(f, x, "out", y, "pv"); wire(f, y, "op", v, "op") }
 }
 function blend(f, a, b, P) {
  const s = addUnit(f, "feed", 80, 130, { mode: "F", F: 6, x: 0 }, a), c = addUnit(f, "feed", 80, 330, { mode: "P", P, x: 1 }, b), v = addUnit(f, "valve", 290, 330, { Gmax: 4, open: 37 }, "FV-402"), m = addUnit(f, "mixer", 470, 230, {}, "MX-401"), p = addUnit(f, "product", 700, 230, {}, "Blend");
