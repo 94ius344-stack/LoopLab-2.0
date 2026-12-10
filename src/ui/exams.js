@@ -2,6 +2,7 @@
    LoopLab — Process Control Training & Simulation. */
 /* Exams in the app: exam list, joining, the student's run in the shared workspace with its real-time clock, result files,
    and the instructor's grading and review. The builder is in exam-builder.js; engine side: src/exams/. */
+import { alarmTick } from "./alarm-ui.js";
 import { FAULTS, compile } from "../engine.js";
 import { esc } from "./symbols.js";
 import { ui, $, settings } from "./state.js";
@@ -193,7 +194,7 @@ export function offerResume() {
 export function examSteps(n) {
  const ex = ui.exam; if (ex.done || ex.finished) return; if (ex.live) { liveSteps(n); persist(false); return }
  const no = sync(); if (no.length) toast(no[0], "w");
- for (let i = 0; i < n && !ex.done; i++) { advance(ui.fs, ui.cmp, ex, l => mark(l)); if (ui.fs.t - ui.lastSample >= 0.499) { sample(); ui.lastSample = ui.fs.t } }
+ for (let i = 0; i < n && !ex.done; i++) { advance(ui.fs, ui.cmp, ex, l => mark(l)); alarmTick(); if (ui.fs.t - ui.lastSample >= 0.499) { sample(); ui.lastSample = ui.fs.t } }
  persist(false); if (ui.exam && ex.done) finish()
 }
 export function examFrame() { if (ui.exam) renderExamPanel(false) }

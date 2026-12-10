@@ -2,7 +2,8 @@
    LoopLab — Process Control Training & Simulation. */
 /* Active process alarms and safety events. sev: 1 low (H/L, bypass, boiling, bad PV, dry run),
    2 high (HH/LL, trip, overflow, relief lifting/burst), 3 critical (vessel rupture).
-   Phase 4 replaces this flat list with the ISA-18.2 state model (ack, return-to-normal, shelve). */
+   This is the bare list of conditions that scenarios are scored on. What the operator sees of it (acknowledge, shelve,
+   history) is in alarm-system.js. */
 export function alarms(fs) {
  const a = [];
  for (const u of fs.units) {

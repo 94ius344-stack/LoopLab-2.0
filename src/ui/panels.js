@@ -2,6 +2,7 @@
    LoopLab — Process Control Training & Simulation. */
 /* Docked panels added by the redesign: Project explorer, Performance, History (rewind and snapshots) and
    Simulation information. All read the live sheet; nothing here changes the engine. */
+import { moveAlarms } from "../safety/alarm-system.js";
 import { TYPES, VARS, unitBy, compile, srcOf, info, fromPct, FAULTS } from "../engine.js";
 import { takeSnapshot, restoreSnapshot } from "../core/snapshot.js";
 import { esc } from "./symbols.js";
@@ -84,7 +85,7 @@ export async function exportCSV() {
 export const rewindable = () => !!ui.fs && !building() && !ui.task && !ui.exam;
 export function takeSnap(label) { if (!rewindable()) return false; ui.snaps.push(takeSnapshot(ui.fs, label || `Snapshot ${ui.snaps.length + 1}`)); if (ui.snaps.length > 20) ui.snaps.shift(); renderHistory(); toast(`Snapshot taken at ${mmss(ui.fs.t)}`); poke(); return true }
 function restoreTo(fs2, t) {
- const sel = ui.sel; ui.fs = fs2; ui.cmp = compile(ui.fs); ui.hist = ui.hist.filter(p => p.t <= t + 1e-6); ui.lastSample = ui.fs.t; ui.alms = []; ui.bal = null;
+ const sel = ui.sel; moveAlarms(ui.fs, fs2, t); ui.fs = fs2; ui.cmp = compile(ui.fs); ui.hist = ui.hist.filter(p => p.t <= t + 1e-6); ui.lastSample = ui.fs.t; ui.alms = []; ui.bal = null;
  ui.sel = sel && sel.u && unitBy(ui.fs, sel.u) ? sel : null; ui.dirty = true; ui.mod = true; renderAll(); renderInsp(); drawTrend(); renderHistory(); poke()
 }
 export function rewindTo(i) { if (!rewindable() || !ui.rw) return false; const L = ui.rw.list(); const e = L[i]; if (!e) return false; const f = ui.rw.rewindTo(i); restoreTo(f, e.t); ui.fs.ev = (ui.fs.ev || []).concat({ t: ui.fs.t, l: `Rewound to ${mmss(e.t)}` }); toast(`Rewound to ${mmss(e.t)}`); return true }

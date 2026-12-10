@@ -20,6 +20,8 @@ import { inspAct, renderInsp } from "./inspector.js";
 import { trySim, setMode, stepSim, drawTrend, drawScore } from "./sim.js";
 import { renderAll } from "./canvas.js";
 import { checkIssues } from "./dock.js";
+import { ackAll, silence, alarmTable, showAlarmTab } from "./alarm-ui.js";
+import { alarmSystem } from "../safety/alarm-system.js";
 import { liveInsp, mark } from "./inspector.js";
 import { toggleRun, setSpeed } from "./toolbar.js";
 import { zoomBy, fit } from "./input.js";
@@ -150,7 +152,11 @@ add({ id: "ctl.direct", label: "Direct acting", group: "Controller", icon: "acti
 add({ id: "ctl.allAuto", label: "All loops to AUTO", group: "Control", icon: "auto", desc: "Every controller in Manual goes to Automatic.", run: () => { const A = ui.fs.units.filter(u => u.type === "pid" && u.p.mode === "MAN" && !setWhy(u, "mode")), L = A.filter(u => !noSp(u)), no = A.filter(noSp); L.forEach(u => { u.p.mode = "AUTO"; u.s.shed = false }); mark(`${L.length} loops to AUTO`); changed(true); toast(`${L.length} controller${L.length !== 1 ? "s" : ""} to AUTO${no.length ? `. No set point entered: ${no.map(u => u.tag).join(", ")}` : ""}`, no.length ? "w" : "") }, when: need(R.open, x => x.fs.units.some(u => u.type === "pid" && u.p.mode === "MAN" && !setWhy(u, "mode")) || "No controller in Manual can be switched") });
 add({ id: "safe.esd", label: "ESD", group: "Safety", icon: "esd", desc: "Activate or reset the emergency shutdown on the flowsheet.", run: () => { const e = ui.fs.units.find(u => u.type === "esd"); inspAct("esd", e) }, checked: x => !!x.fs && x.fs.units.some(u => u.type === "esd" && u.p.on), when: need(R.sim, x => x.fs.units.some(u => u.type === "esd") || "There is no ESD on this flowsheet", x => ask(setWhy(x.fs.units.find(u => u.type === "esd"), "on"))) });
 add({ id: "safe.resetTrips", label: "Reset trips", group: "Safety", icon: "reset", desc: "Reset latched trips whose cause has cleared.", run: () => { const L = ui.fs.units.filter(u => u.type === "trip" && u.s.tr && !u.s.hit && !setWhy(u, "tr", "s")); L.forEach(u => { u.s.tr = false }); mark(`Reset ${L.length} trip${L.length > 1 ? "s" : ""}`); changed(true); toast(L.length ? `${L.length} trip${L.length > 1 ? "s" : ""} reset` : "No trip can be reset yet") }, when: need(R.sim, x => x.fs.units.some(u => u.type === "trip" && u.s.tr) || "No trip is active", () => ask(opWhy("safety"))) });
-add({ id: "safe.alarms", label: "Alarms", group: "Safety", icon: "bell", run: () => shell.showPanel("alarms"), when: R.open });
+add({ id: "safe.alarms", label: "Alarm list", group: "Alarms", icon: "bell", desc: "Active, shelved and past alarms, and how often they come.", run: () => { shell.showPanel("alarms"); showAlarmTab("list") }, when: R.open });
+add({ id: "alm.ack", label: "Acknowledge", group: "Alarms", icon: "checks", keys: "F8", words: "alarm ack all", desc: "Acknowledge every new alarm.", run: () => { const n = ackAll(); toast(`${n} alarm${n === 1 ? "" : "s"} acknowledged`) }, when: need(R.sim, x => alarmSystem(x.fs).stats().waiting > 0 || "No new alarms") });
+add({ id: "alm.silence", label: "Silence horn", group: "Alarms", icon: "bell", words: "alarm mute sound", run: () => silence(), when: need(R.sim, x => (settings.get("alarmSound") && alarmSystem(x.fs).horn() > 0) || "The horn is quiet") });
+add({ id: "alm.horn", label: "Horn", group: "Alarms", icon: "bell", words: "alarm sound mute", desc: "Sound for new alarms, on or off.", run: () => { settings.set("alarmSound", !settings.get("alarmSound")); silence(); poke() }, checked: () => !!settings.get("alarmSound"), when: R.open });
+add({ id: "alm.set", label: "Alarm settings", group: "Alarms", icon: "settings", words: "limits priority delay deadband suppress", desc: "Limits, priorities, delays and instructions of all transmitters in one table.", run: x => alarmTable(x.type === "tx" ? x.unit.id : null), when: R.open });
 function focusField(k, sl) { shell.showPanel("properties"); setTimeout(() => { const d = document.querySelector(`#insp details`); if (d && !document.querySelector(`#insp [data-k="${k}"]`)?.offsetParent) d.open = true; const i = document.querySelector(`#insp [data-k="${k}"]`); if (i) { i.focus(); if (i.select && !sl) i.select() } }, 30) }
 
 /* ---------- contextual: selected unit ---------- */

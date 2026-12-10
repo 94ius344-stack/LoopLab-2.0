@@ -30,7 +30,7 @@ export const OPS = {
  heat: "Heater, furnace and cooler duty",
  feed: "Feed and product conditions",
  safety: "Trip bypass, trip reset and ESD",
- alarm: "Alarm limits",
+ alarm: "Alarm limits and settings",
  pause: "Pause the process",
  speed: "Simulation speed"
 };
@@ -51,7 +51,7 @@ const F = {
  ratio: { R: "sp" }, hic: { op: "op" }, valve: { open: "valve" }, pump: { on: "pump", spd: "pump" }, comp: { on: "pump", spd: "pump" },
  heater: { q: "heat" }, furnace: { q: "heat" }, cooler: { q: "heat" }, tank: { q: "heat", heater: "heat" },
  feed: { F: "feed", P: "feed", T: "feed" }, product: { P: "feed" }, trip: { byp: "safety" }, esd: { on: "safety" },
- tx: { hh: "alarm", h: "alarm", l: "alarm", ll: "alarm", damp: "tune" }
+ tx: { hh: "alarm", h: "alarm", l: "alarm", ll: "alarm", adb: "alarm", adl: "alarm", aof: "alarm", prh: "alarm", prhh: "alarm", act: "alarm", sup: "alarm", aos: "alarm", damp: "tune" }
 };
 const STATE_OP = { I: "op", shed: "mode", tr: "safety" };
 /** Operation key behind a parameter (w "p") or state field (w "s") of a unit type; null = design value. */

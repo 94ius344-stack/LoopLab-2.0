@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Right-hand panel: faceplate, operating controls, design settings. */
+import { alarmTable } from "./alarm-ui.js";
 import { TYPES, MANV, VARS, KINDS, PATM, clamp, pHOf, niceCeil, unitBy, vmax, initState, route, nearestOnPoly, sig, srcOf, info, fromPct, step, targetsFor } from "../engine.js";
 import { esc } from "./symbols.js";
 import { ITEMS } from "./library.js";
@@ -126,7 +127,7 @@ export function designHTML(u){/* build-only settings */
  case"cooler":return MORE(NUM("Coolant °C","Tcw",u,5)+NUM("Effectiveness","eff",u,0.05));
  case"filter":return MORE(NUM("Size L/s·bar","G",u,5)+NUM("Fouling","foul",u,0.5));
  case"tx":{const V=VARS[u.p.v];return`<div class="row"><label>On</label><b class="tune">${esc(targetName(u))}</b></div><div class="btns">${BT("reatt","Re-attach")}</div>`+
-  `<div class="sub">ALARMS ${esc(V.u)}</div>`+OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)+
+  `<div class="sub">ALARMS ${esc(V.u)}</div>`+OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)+`<div class="btns">${BT("alm","Alarm settings…")}</div>`+
   MORE(NUM("Range low","lo",u,stepOf(u.p.hi))+NUM("Range high","hi",u,stepOf(u.p.hi))+(KINDS[u.p.k].v.length>1?SEL("Measures","v",u,KINDS[u.p.k].v.map(v=>[v,VARS[v].n])):"")+`<div class="btns">${BT("arange","Auto range")}</div><div class="sub">SIGNAL</div>`+(scn()?"":SNUM("Noise % of range","noise",u,0.1)+SNUM("Dead time s","dead",u,5))+SNUM("Damping s","damp",u,1))}
  case"pid":return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",{...u,p:{...u.p,trk:u.p.trk!==false}}));
  case"logic":return SEL("Function","fn",u,[["AND","AND, both on"],["OR","OR, either on"],["NOT","NOT, opposite of A"],["LATCH","Latch, A sets, B resets"],["DLY","Delay of A"]])+NUM("On delay s","ton",u,1)+NUM("Off delay s","toff",u,1);
@@ -143,7 +144,7 @@ export function designHTML(u){/* build-only settings */
  return""}
 /** Settings an operator or engineer also changes while the plant runs: tuning and alarm limits. */
 export function runHTML(u){if(u.type==="pid")return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",{...u,p:{...u.p,trk:u.p.trk!==false}})).replace("More","Tuning");
- if(u.type==="tx")return SNUM("Damping s","damp",u,1)+MORE(OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)).replace("More",`Alarm limits ${esc(VARS[u.p.v].u)}`);return""}
+ if(u.type==="tx")return SNUM("Damping s","damp",u,1)+MORE(OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)+`<div class="btns">${BT("alm","Alarm settings…")}</div>`).replace("More",`Alarm limits ${esc(VARS[u.p.v].u)}`);return""}
 export function typeName(u){if(u.type==="logic")return"Logic";if(u.type==="trip")return u.p.role==="ilk"?"Interlock":"Trip";const it=Object.values(ITEMS).find(I=>I.t===u.type&&(I.p&&I.p.st?I.p.st===u.p.st:!u.p.st)&&(I.p&&I.p.style?I.p.style===u.p.style:!u.p.style));if(u.type==="tx")return u.p.sw?"Switch":u.p.ind?"Gauge":KINDS[u.p.k].n.replace(" transmitter","");return it?it.l:TYPES[u.type].n}
 export function renderInsp(){const el=$("insp");if(!ui.fs||!ui.sel){el.innerHTML="";return}const B=building();
  const nl=selectedLinks().length;if(ui.msel.length||ui.lsel.length){const L=selectedUnits(),N=L.length+nl;el.innerHTML=`<div class="ih"><span class="tg">${N} selected</span><span class="sp"></span><button class="ib" data-act="close" aria-label="Clear selection">×</button></div><div class="ib2"><div class="plist">${L.map(u=>`<div class="pr"><span></span><span class="t">${esc(u.tag)}</span><span class="v">${esc(typeName(u))}</span></div>`).join("")}${nl?`<div class="pr"><span></span><span class="t">${nl} connection${nl>1?"s":""}</span><span class="v"></span></div>`:""}</div>${B?`<p class="note mu">Build › Arrange aligns or spaces these units. Drag any of them to move all.</p><div class="btns">${BT("del",`Delete ${N}`,"bad")}</div>`:""}</div>`;return}
@@ -199,6 +200,7 @@ export function inspAct(a,u,d={}){
  else if(a==="rdnew"&&u){u.s.burst=false;changed(true)}
  else if(a==="repair"&&u){initState(u,true);changed(true)}
  else if(a==="spec"&&u)openSpec(u);
+ else if(a==="alm"&&u)alarmTable(u.id);
  else if(a==="dsgn"&&u){if(building())snap();toDesign(u);if(!building())mark(`${u.tag} back to design values`);changed(true)}
  else if(a==="clean"&&u){u.s.k=1;mark(`${u.tag} cleaned`);changed(true)}}
 export function mark(l){ui.fs.ev=ui.fs.ev||[];ui.fs.ev.push({t:ui.fs.t,l});if(ui.fs.ev.length>100)ui.fs.ev.shift();rec.record({t:ui.fs.t,label:l})}

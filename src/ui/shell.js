@@ -28,7 +28,7 @@ const RIBBON = [
  { id: "home", t: "Home", show: x => x.open && !x.exam, groups: [g("Project", L("file.new"), L("file.open"), L("file.save"), "file.saveAs", "file.export", "file.close"), g("Edit", "edit.undo", "edit.redo", "edit.delete", "edit.copy", "edit.paste", "edit.duplicate"), g("Mode", L("sim.build"), L("sim.runMode")), g("Problem", L("proj.brief"), L("sim.events")), g("Assignment", L("exam.create")), g("View", "view.fit", "view.zoomIn", "view.zoomOut")] },
  { id: "build", t: "Build", show: x => x.open && (x.build || editable()), groups: [g("Sheet", L("build.live"), "build.draw"), g("Equipment", ...SHOWN.map(i => `build.sec.${i}`)), g("Instruments & control", L("build.sensor"), L("build.pid"), L("build.trip")), g("Edit", "edit.copy", "edit.cut", "edit.paste", "edit.duplicate", "edit.flip", "edit.rename", "edit.selectAll", "edit.delete"), g("Arrange", "arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom", "arr.distH", "arr.distV"), g("Check", L("build.check"), L("build.clear"))] },
  { id: "sim", t: "Simulation", show: x => x.open && !x.draw, groups: [g("Mode", L("sim.build"), L("sim.runMode")), g("Run", L("sim.toggle"), "sim.step", "sim.restart"), g("Speed", "sim.speed1", "sim.speed5", "sim.speed20"), g("Events", L("sim.events"), L("sim.disturb"), L("sim.fault"), "sim.repairAll"), g("Utilities", "util.power", "util.air", "util.cw"), g("History", L("sim.snapshot"), "sim.history"), g("Model", L("sim.model"))] },
- { id: "control", t: "Control", show: x => x.sim || (x.build && x.type === "pid"), groups: [g("Controller", L("ctl.man"), L("ctl.auto"), L("ctl.cas"), "ctl.sp", "ctl.op"), g("Tuning", L("ctl.tune"), "ctl.tuning", "ctl.reverse", "ctl.direct"), g("Plant", L("ctl.allAuto")), g("Safety", L("safe.esd"), "safe.resetTrips", "safe.alarms")] },
+ { id: "control", t: "Control", show: x => x.sim || (x.build && x.type === "pid"), groups: [g("Controller", L("ctl.man"), L("ctl.auto"), L("ctl.cas"), "ctl.sp", "ctl.op"), g("Tuning", L("ctl.tune"), "ctl.tuning", "ctl.reverse", "ctl.direct"), g("Plant", L("ctl.allAuto")), g("Safety", L("safe.esd"), "safe.resetTrips"), g("Alarms", L("alm.ack"), "safe.alarms", "alm.set", "alm.horn")] },
  { id: "analysis", t: "Analysis", show: x => x.sim, groups: [g("Trends", L("an.trends"), "an.events", "an.clearTrend"), g("Trend window", "an.win120", "an.win300", "an.win600", "an.win1800"), g("Performance", L("an.metrics"), "an.pin", "an.unpin"), g("Data", L("an.csv"), "an.siminfo", "sim.history")] },
  { id: "learn", t: "Learning", show: x => x.task, groups: [g("Learn", L("learn.resume"), L("learn.lessons"), L("learn.asg")), g("Current lesson", "learn.task", "learn.debrief", "learn.restart"), g("Progress", "learn.reset")] },
  { id: "assign", t: "Assignment", show: x => x.asg && !x.exam, groups: [g("Test", L("asg.test"), L("asg.watch"), L("asg.result")), g("Help", L("asg.hint"), L("asg.sol")), g("Design", L("asg.project"), L("asg.copy"), "asg.reset"), g("Learn", L("learn.asg"), L("learn.lessons"))] },
@@ -233,6 +233,7 @@ export function renderPanels(force) {
 }
 
 /* ---------- status bar ---------- */
+$("sbAlm").addEventListener("click", () => { if (ui.fs) runCmd("safe.alarms") });
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 function setS(id, text, cls, title) { const e = $(id); if (e.textContent !== text) e.textContent = text; const c = "si" + (e.classList.contains("num") ? " num" : "") + (cls ? " " + cls : ""); if (e.className !== c) e.className = c; if (title !== undefined && e.title !== title) e.title = title }
 function status() {
@@ -245,8 +246,8 @@ function status() {
   setS("sbMode", x.draw ? "DIAGRAM" : x.build ? "BUILD" : x.running ? "▶ RUNNING" : "❚❚ PAUSED", x.build ? "" : x.running ? "run" : "pause");
   $("clk").className = "si num"; $("clk").title = "Process time";
   setS("sbSpeed", x.build ? "" : `${ui.speed}×${ui.behind ? " · behind" : ""}`);
-  const n = ui.alms.length, top = ui.alms.reduce((m, a) => Math.max(m, a.sev), 0);
-  setS("sbAlm", x.build ? "" : n ? `▲ ${n} alarm${n > 1 ? "s" : ""}` : "No alarms", n ? "a" + Math.min(2, top) : "");
+  const n = ui.alms.length, nu = x.build ? 0 : ui.almNew, top = ui.alms.reduce((m, a) => Math.min(m, a.pri), 3);
+  setS("sbAlm", x.build ? "" : n ? `▲ ${n} alarm${n > 1 ? "s" : ""}${nu ? ` · ${nu} new` : ""}` : nu ? `${nu} to acknowledge` : "No alarms", n ? "ap" + top : "");
   const e = (ui.issues || []).filter(i => i.l === "err").length, w = (ui.issues || []).filter(i => i.l === "warn").length;
   setS("sbChk", x.build && !x.draw ? (e ? `${e} error${e > 1 ? "s" : ""}` : w ? `${w} warning${w > 1 ? "s" : ""}` : "Checks OK") : "", e ? "e" : w ? "w" : "");
   const nS = x.msel.length + x.lsel.length + 1, S = nS > 1 ? `${nS} selected` : x.unit ? `${x.unit.tag}` : x.sel && x.sel.s ? "Pipe" : x.sel && x.sel.g ? "Signal" : "";

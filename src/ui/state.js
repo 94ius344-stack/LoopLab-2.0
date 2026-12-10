@@ -19,7 +19,7 @@ export const KEY="looplab.sheets.v1",BEST="looplab.best.v1";
     bal: running material balance
     mod: unsaved changes · file: where the project lives {kind, ref, name, recentId} · engErr: last engine error
     rw: rewind buffer · snaps: manual snapshots · ref: pinned performance figures · clip: copied units */
-export const ui={fs:null,cmp:null,mode:"build",running:false,speed:1,sel:null,pick:null,connecting:null,cam:{x:0,y:0,k:1},undoS:[],redoS:[],hist:[],dirty:true,issues:[],alms:[],marks:"",lastSample:0,palTab:0,score:null,task:null,exam:null,COL:[],psT:0,
+export const ui={fs:null,cmp:null,mode:"build",running:false,speed:1,sel:null,pick:null,connecting:null,cam:{x:0,y:0,k:1},undoS:[],redoS:[],hist:[],dirty:true,issues:[],alms:[],almNew:0,marks:"",lastSample:0,palTab:0,score:null,task:null,exam:null,COL:[],psT:0,
  msel:[],lsel:[],noz:null,bal:null,mod:false,file:null,engErr:null,rw:null,snaps:[],ref:null,clip:null};
 export const scnOf=()=>ui.fs&&SCN.find(s=>s.id===ui.fs.scn);
 export const rec=createRecorder();

@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Flowsheet SVG rendering and live value updates. */
+import { worst, almBadge } from "./alarm-ui.js";
 import { TYPES, VARS, PATM, clamp, pHOf, unitBy, vmax, ports, boxOf, route, nearestOnPoly, srcOf, info, fromPct, boxFor, hasNozzles } from "../engine.js";
 import { wants, openPorts, portLabel } from "../flowsheet/wiring.js";
 import { unitSvg, esc } from "./symbols.js";
@@ -37,7 +38,7 @@ function portsSvg(){const c=ui.connecting,all=ui.ports||settings.get("ports")===
  return h}
 export const candU=u=>ui.pick&&ui.pick.ok({u}),candS=s=>ui.pick&&ui.pick.ok({s});
 export function renderAll(){if(!ui.fs)return;let h=`<rect x="-8000" y="-8000" width="16000" height="16000" fill="url(#gp)"/>`;
- const badge={};if(building())ui.issues.forEach(i=>{if(i.id&&i.l!=="info")badge[i.id]=badge[i.id]==="err"?"err":i.l});const am={};if(!building())ui.alms.forEach(a=>{am[a.id]=Math.max(am[a.id]||0,a.sev)});
+ const badge={};if(building())ui.issues.forEach(i=>{if(i.id&&i.l!=="info")badge[i.id]=badge[i.id]==="err"?"err":i.l});const am=worst();
  const back=ui.fs.units.filter(u=>u.type==="area"),draw1=u=>{const b=boxFor(u),f=u.flip?-1:1,x0=Math.min(b[0]*f,b[2]*f),w=b[2]-b[0],cls=(ui.sel&&ui.sel.u===u.id?" sel":"")+(ui.msel.includes(u.id)?" msel":"");return`<g class="un bk${cls}" data-u="${u.id}" transform="translate(${u.x} ${u.y})"><rect class="hl" x="${x0-5}" y="${b[1]-5}" width="${w+10}" height="${b[3]-b[1]+10}" rx="4"/>${unitSvg(u,true,false,ui.fs)}</g>`};
  for(const u of back)h+=draw1(u);
  for(const s of ui.fs.streams){const p=route(ui.fs,s.a,s.b);s._p=p;if(p.length<2)continue;const d=pd(p),m=midOf(p);
@@ -48,7 +49,7 @@ export function renderAll(){if(!ui.fs)return;let h=`<rect x="-8000" y="-8000" wi
   h+=`<g class="un${cls}" data-u="${u.id}" transform="translate(${u.x} ${u.y})"><rect class="hl" x="${x0-7}" y="${b[1]-7}" width="${w+14}" height="${b[3]-b[1]+14}" rx="6"/>${unitSvg(u,true,false,ui.fs)}`;
   const bx=x0+w+3,by=b[1]-3;
   if(badge[u.id])h+=`<g class="badge" transform="translate(${bx} ${by})"><rect x="-7" y="-7" width="14" height="14" rx="2" class="${badge[u.id]==="err"?"f-crit":"bg-panel"}" style="stroke:var(--${badge[u.id]==="err"?"crit":"warn"});stroke-width:1.5"/><text y="4" text-anchor="middle" font-size="10" font-weight="800" style="fill:var(--${badge[u.id]==="err"?"bg-panel":"warn"})">!</text></g>`;
-  if(am[u.id])h+=am[u.id]>=2?`<g class="badge" transform="translate(${bx} ${by})"><path d="M0 -9L9 0L0 9L-9 0Z" class="f-crit"/><text y="3.5" text-anchor="middle" font-size="9" font-weight="800" class="f-ink">1</text></g>`:`<g class="badge" transform="translate(${bx} ${by})"><path d="M0 -9L9 7H-9Z" class="f-alarm"/><text y="5" text-anchor="middle" font-size="9" font-weight="800" class="f-ink">2</text></g>`;
+  if(am[u.id])h+=almBadge(am[u.id],bx,by);
   h+=`</g>`}
  if(editable()&&!ui.pick)h+=portsSvg();
  $("world").innerHTML=h;applyCam();ui.dirty=false;updateDyn()}

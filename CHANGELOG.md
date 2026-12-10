@@ -2,6 +2,16 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.10 (2026-12-10)
+
+- Alarm system. New alarms blink until they are acknowledged (Ack, or F8 for all). Alarms have three priorities, and the first one of a group is marked.
+- Shelve hides an alarm for 5, 15 or 60 min. Critical alarms cannot be shelved, and an alarm that becomes more serious comes back at once.
+- Alarm settings: limits, priorities, delays, deadband and what to do for all transmitters in one table. Low alarms can be suppressed while a pump stands still, and a transmitter's alarms can be taken out of service.
+- Alarm history with CSV export, and figures: alarms in 10 min, flood, chattering and standing alarms, time to acknowledge.
+- Horn for new alarms. It is off unless you switch it on.
+- Lesson 14, Alarms.
+- A pressure regulator that opens is no longer shown as an alarm. Trips, scoring and exam results are unchanged.
+
 ### Test release 2.0.0-beta.9 (2026-12-10)
 
 - Seven new assignments, 14 to 20: equipment problems. The plant itself is not good enough, so the student adds equipment: a relief valve, a second control valve, a spare pump, a recycle line for minimum flow, a second strainer, a separate shut-off valve, and a spare pump with a fuel trip for a furnace.

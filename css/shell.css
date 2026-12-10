@@ -114,8 +114,9 @@ kbd{font:var(--fs-xs) var(--font-num);color:var(--tx-3);border:1px solid var(--l
 .sbar .num{font-family:var(--font-num)}
 .sbar .si.run{background:var(--acc);color:var(--acc-tx);font-weight:var(--fw-bold)}
 .sbar .si.pause{color:var(--warn);font-weight:var(--fw-bold)}
-.sbar .si.a1{background:var(--alarm-bg);color:var(--alarm);font-weight:var(--fw-bold)}
-.sbar .si.a2{background:var(--crit-bg);color:var(--crit);font-weight:var(--fw-bold)}
+.sbar #sbAlm{cursor:pointer}.sbar .si.ap3{background:var(--warn-bg);color:var(--warn);font-weight:var(--fw-bold)}
+.sbar .si.ap2{background:var(--alarm-bg);color:var(--alarm);font-weight:var(--fw-bold)}
+.sbar .si.ap1{background:var(--crit-bg);color:var(--crit);font-weight:var(--fw-bold)}
 .sbar .si.w{color:var(--warn)}.sbar .si.e{color:var(--crit);font-weight:var(--fw-bold)}
 .sbar .si.mod{color:var(--warn)}
 .sbar button.si{border-radius:0;border:0;border-right:1px solid var(--line);background:transparent;min-height:0;font:inherit;color:inherit;cursor:pointer}

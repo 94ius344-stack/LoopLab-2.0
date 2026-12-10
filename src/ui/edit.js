@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Undo/redo, recompiling after edits, selection (single and multiple), view geometry. */
+import { moveAlarms } from "../safety/alarm-system.js";
 import { PATM, unitBy, initState, initAll, route, nearestOnPoly, compile, run, validate } from "../engine.js";
 import { serT } from "../storage/import-export.js";
 import { ui, $, mobile, building, cv } from "./state.js";
@@ -21,7 +22,7 @@ export function updUndo(){poke()}
 export function restore(json){const old=ui.fs,nf=JSON.parse(json);nf.t=old.t;nf.ev=old.ev;nf.scn=nf.scn||old.scn;
  for(const u of nf.units){const o=unitBy(old,u.id);u.s=o&&o.type===u.type?o.s:{};initState(u)}
  for(const s of nf.streams){const o=old.streams.find(x=>x.id===s.id);s.s=o?o.s:{F:0,T:20,c:0,x:0,P:PATM}}
- if(old.s)nf.s=old.s;ui.fs=nf;ui.sel=null;ui.msel=[];ui.lsel=[];ui.connecting=null;ui.pick=null;pill();openInsp(false);changed(true)}
+ if(old.s)nf.s=old.s;moveAlarms(old,nf);ui.fs=nf;ui.sel=null;ui.msel=[];ui.lsel=[];ui.connecting=null;ui.pick=null;pill();openInsp(false);changed(true)}
 export function undo(){if(!building()||!ui.undoS.length)return;ui.redoS.push(serT(ui.fs));restore(ui.undoS.pop());updUndo()}
 export function redo(){if(!building()||!ui.redoS.length)return;ui.undoS.push(serT(ui.fs));restore(ui.redoS.pop());updUndo()}
 export function feedRule(){let msg=null;for(const g of ui.cmp.segs){const a=g.a.u;if(a.type!=="feed"||a.p.mode!=="F"||isSpecified(a))continue;

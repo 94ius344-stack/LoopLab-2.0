@@ -12,6 +12,7 @@ import { pill } from "./build.js";
 import { renderInsp, liveInsp, mark } from "./inspector.js";
 import { fit } from "./input.js";
 import { checkIssues } from "./dock.js";
+import { alarmTick } from "./alarm-ui.js";
 import { toggleRun, chip } from "./toolbar.js";
 import { modal, toast } from "./sheets.js";
 import { createRewind } from "../core/snapshot.js";
@@ -85,7 +86,7 @@ export let last=performance.now(),acc=0,lastTr=0,lastPane=0,lastIss=0,lastAdv=pe
 const tripsOn=()=>ui.fs.units.filter(u=>(u.type==="trip"&&u.p.role!=="ilk"&&u.s.tr)||(u.type==="esd"&&u.p.on)).map(u=>u.tag);
 export function stepSim(n){if(ui.exam)return examSteps(n);const before=settings.get("pauseOnTrip")?tripsOn():null;
  const free=!ui.task&&!ui.exam;
- for(let i=0;i<n;i++){if(scn())sync();if(free){const L=fireRules(ui.fs,ui.cmp,0.1);if(L.length){for(const r of L)mark(`${r.e}: ${r.l}`);ui.dirty=true;const a=document.activeElement;if(!(a&&a.closest&&a.closest("#insp")))renderInsp()}if(!ui.bal)ui.bal=startBalance(ui.fs)}step(ui.fs,ui.cmp,0.1);if(free)tickBalance(ui.bal,ui.cmp,0.1);taskStep();tickScore(0.1);if(ui.fs.t-ui.lastSample>=0.499){sample();ui.lastSample=ui.fs.t}
+ for(let i=0;i<n;i++){if(scn())sync();if(free){const L=fireRules(ui.fs,ui.cmp,0.1);if(L.length){for(const r of L)mark(`${r.e}: ${r.l}`);ui.dirty=true;const a=document.activeElement;if(!(a&&a.closest&&a.closest("#insp")))renderInsp()}if(!ui.bal)ui.bal=startBalance(ui.fs)}step(ui.fs,ui.cmp,0.1);alarmTick();if(free)tickBalance(ui.bal,ui.cmp,0.1);taskStep();tickScore(0.1);if(ui.fs.t-ui.lastSample>=0.499){sample();ui.lastSample=ui.fs.t}
   if(!ui.task){if(!ui.rw)ui.rw=createRewind(30,10);ui.rw.tick(ui.fs)}}
  if(before&&ui.running){const now=tripsOn().filter(t=>!before.includes(t));if(now.length&&!opWhy("pause")){toggleRun(true);toast(`Paused: ${now.join(", ")} activated`,"w")}}}
 /** Stops the run and shows the error instead of failing silently. */

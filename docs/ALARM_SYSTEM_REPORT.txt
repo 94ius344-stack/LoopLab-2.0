@@ -1,0 +1,38 @@
+LOOPLAB 2.0.0-beta.10: ALARM SYSTEM
+© 2026 Nour Mustafa. All rights reserved.
+10 December 2026
+
+WHAT IT DOES
+- Each alarm is new, acknowledged, or normal again but not yet acknowledged. It leaves the list when it is normal and acknowledged.
+- Three priorities: 1 critical, 2 high, 3 low. Shape, number and colour show them on the flowsheet, in the tag list and in the panel.
+- H and HH of a transmitter are one alarm. Going from H to HH announces it again.
+- "First" marks the first alarm of a group.
+- Shelve hides an alarm for 5, 15 or 60 min of process time. Critical alarms cannot be shelved. An alarm that becomes more serious comes back at once.
+- Low alarms can be suppressed while a chosen pump or compressor stands still, and for 15 s after it starts.
+- A transmitter's alarms can be taken out of service.
+- Settings for each transmitter: limits, priorities, on delay, off delay, deadband, and what the operator should do.
+- History of every alarm and action, with export to CSV.
+- Figures: alarms in 10 min, time in flood, share of each priority, most frequent, chattering and standing alarms, time to acknowledge.
+- Horn, off unless the user switches it on.
+- Lesson 14, Alarms.
+
+WHAT IT DOES NOT CHANGE
+- Trips, interlocks, scoring and exam results use the alarm conditions directly, as before. Shelving or suppression does not reach them.
+- A transmitter without new settings behaves as before: 2 s on delay, no off delay, 1 % deadband.
+
+LIMITS
+- Equipment alarms (trip, overflow, stopped pump and others) have fixed priorities and texts.
+- A pressure regulator that opens is doing its job and is no longer shown as an alarm. It still counts in the alarm time of results, as before.
+- The history belongs to the run. It is not saved with the project.
+- A standing alarm is reported after 30 min. Plants usually use 24 h, which is too long for a training run.
+- The system follows common industry practice. It has not been checked against the text of a standard, and no conformity is claimed.
+
+CHECKED
+- 357 automatic tests pass, 19 of them new. One compares a run with and without the alarm system: the process is identical.
+- In the app: lesson 14 to the end, a pump failure on a furnace line, acknowledge, shelve, history, rewind, settings in Run and Build, undo, light and dark theme, and locked settings in an assignment. Some of these steps were driven by script, not by hand.
+- The horn was tested with a silent stand-in for the sound device. Nobody has listened to it yet.
+- CSV content has a test. Saving the file from the panel was not tried.
+
+SOURCES FOR THE ALARM STATES AND FIGURES (search summaries, mostly supplier papers)
+- Siemens, alarm management white papers: https://support.industry.siemens.com/cs/attachments/109772836/WP_Alarm_Management_ISA_18.pdf
+- Emerson, Alarm management by the numbers: https://d1-live.emerson.com/documents/automation/article-alarm-management-by-numbers-deltav-en-38292.pdf

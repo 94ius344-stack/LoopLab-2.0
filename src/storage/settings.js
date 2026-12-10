@@ -41,6 +41,7 @@ export const SCHEMA = {
  speed:       { def: 1, ok: [1, 5, 20], cat: "simulation" },
  trendWindow: { def: 600, ok: [120, 300, 600, 1800], cat: "simulation" },               // seconds shown in trends
  pauseOnTrip: { def: false, ok: [true, false], cat: "simulation" },                     // pause when a trip or ESD activates
+ alarmSound:  { def: false, ok: [true, false], cat: "simulation" },                     // horn for new alarms
  /* Engineering */
  units:       { def: "si", ok: ["si"], cat: "engineering" },                            // only SI for now (bar, °C, L/s)
  precision:   { def: 0, ok: [-1, 0, 1], cat: "engineering" },                           // decimals: fewer / standard / more

@@ -31,17 +31,17 @@ function sensed(u, R, tv, dt) {
  if (R.damp > 0) { s.dv = s.dv === undefined ? v : s.dv + (v - s.dv) * Math.min(1, dt / R.damp); v = s.dv } else delete s.dv;
  return v
 }
-/** Transmitter block: reading, HH/H/L/LL alarm (1 % span deadband on clear, 2 s on-delay), filtered % output. */
+/** Transmitter block: reading, HH/H/L/LL alarm (deadband on clear: adb, 1 % of span; on delay: adl, 2 s; off delay: aof, none), filtered % output. */
 export function evalTx(cmp, u, dt) {
  const s = u.s; const tv = measure(cmp, u); s.tv = tv; let v = tv, flt = null; const R = signalOf(cmp.model, u);
  if (R.noise > 0 || R.dead > 0 || R.damp > 0) { if (Number.isFinite(tv)) v = sensed(u, R, tv, dt); else delete s.sk } else if (s.sk) { delete s.sk; delete s.dq; delete s.dv }
  if (u.fault && s.fon) { flt = measuredOf(u, v); v = flt.v } s.v = v; s.oor = !!(flt && flt.oor); const P = u.p, span = Math.max(1e-6, P.hi - P.lo);
  if (v === undefined || !isFinite(v) || (flt && flt.bad)) { s.bad = true; s.alm = null; s.out = { out: undefined }; return } s.bad = false;
  {
-  const on = x => x !== null && x !== undefined && x !== "" && !isNaN(x), db = 0.01 * span, cur = s.alm, sev = a => a ? a.length : 0;
+  const on = x => x !== null && x !== undefined && x !== "" && !isNaN(x), db = (P.adb ?? 1) / 100 * span, cur = s.alm, sev = a => a ? a.length : 0;
   const hi = (lim, c) => on(lim) && v >= lim - (c ? db : 0), lo = (lim, c) => on(lim) && v <= lim + (c ? db : 0); let a = null;
   if (hi(P.hh, cur === "HH")) a = "HH"; else if (lo(P.ll, cur === "LL")) a = "LL"; else if (hi(P.h, cur === "H" || cur === "HH")) a = "H"; else if (lo(P.l, cur === "L" || cur === "LL")) a = "L";
-  if (a !== cur) { if (a && sev(a) >= sev(cur)) { s.pt = s.pend === a ? (s.pt || 0) + dt : dt; s.pend = a; if (s.pt >= 2) { s.alm = a; s.pend = null } } else { s.alm = a; s.pend = null } } else s.pend = null
+  if (a !== cur) { if (a && sev(a) >= sev(cur)) { s.pt = s.pend === a ? (s.pt || 0) + dt : dt; s.pend = a; if (s.pt >= (P.adl ?? 2)) { s.alm = a; s.pend = null } delete s.qt } else if (P.aof > 0 && (s.qt = (s.qt || 0) + dt) < P.aof) s.pend = null; else { s.alm = a; s.pend = null; delete s.qt } } else { s.pend = null; delete s.qt }
  }
  // output: % of range, clamped to −2.5…102.5 % (under/over-range), first-order filter τ = 0.6 s
  const pct = clamp((v - P.lo) / span * 100, -2.5, 102.5); s.f = s.f === undefined || !isFinite(s.f) ? pct : s.f + (pct - s.f) * Math.min(1, dt / 0.6); s.out = { out: P.sw ? (s.alm ? 100 : 0) : s.f }

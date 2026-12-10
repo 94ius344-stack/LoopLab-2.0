@@ -45,7 +45,8 @@ function body() {
    row("Layouts", "Choose a layout, or restore every layout to its default panels and sizes.", `<div class="btns" style="margin:0"><button data-cmd="lay.build">Build</button><button data-cmd="lay.simulation">Simulation</button><button data-cmd="lay.analysis">Analysis</button><button data-cmd="lay.learning">Learning</button><button data-sact="layreset">Reset all</button></div>`);
   case "simulation": return row("Speed when a project opens", "", SEG("speed", [[1, "1×"], [5, "5×"], [20, "20×"]])) +
    row("Trend window", "How much history the trend and the Performance panel cover.", SEG("trendWindow", [[120, "2 min"], [300, "5 min"], [600, "10 min"], [1800, "30 min"]])) +
-   row("Pause when a trip or ESD activates", "In Run mode, the clock stops so you can look at what happened.", SWT("pauseOnTrip"));
+   row("Pause when a trip or ESD activates", "In Run mode, the clock stops so you can look at what happened.", SWT("pauseOnTrip")) +
+   row("Alarm horn", "Sound while there are new alarms. Acknowledge or Silence stops it.", SWT("alarmSound"));
   case "engineering": return row("Units", "SI only: bar(g), °C, L/s, kW, %. Other unit systems are not available yet.", `<span class="sval">SI</span>`) +
    row("Displayed precision", `Decimals shown on the flowsheet, Properties, tags and trends. Example: ${["12.3", "12.35", "12.346"][settings.get("precision") + 1]} °C. Values typed in are kept exactly.`, SEG("precision", [[-1, "Fewer"], [0, "Standard"], [1, "More"]])) +
    row("Tag convention", "ISA-5.1 style, assigned automatically: measured variable + function + loop number (LT-101, LIC-101, LV-101). Rename any tag with F2.", `<span class="sval">ISA-5.1</span>`);

@@ -4,6 +4,7 @@
    judge "design". The plant on the screen is for experiments: nothing that happens in it is judged and it has no time
    limit. "Test my design" runs the standard test on a copy; "Watch the test" shows the same test in the plant.
    ui.exam is the run; ex.live marks this kind, ex.asg is the built-in assignment, ex.sol: the shown solution is open. */
+import { alarmTick } from "./alarm-ui.js";
 import { compile } from "../engine.js";
 import { initState } from "../core/model.js";
 import { cleanRules } from "../core/rules.js";
@@ -58,7 +59,7 @@ const same = ex => ({ asg: ex.asg, trial: ex.trial, student: ex.student, resumes
 /** Replaces the plain stepping. */
 export function liveSteps(n) {
  const ex = ui.exam, no = sync(); if (no.length) toast(no[0], "w"); if (ex.log.length > 4000) ex.log.length = 0;
- for (let i = 0; i < n; i++) { const end = liveStep(ui.fs, ui.cmp, ex, l => mark(l)); if (ui.fs.t - ui.lastSample >= 0.499) { sample(); ui.lastSample = ui.fs.t } if (end) { if (ui.running) toggleRun(true); mark("End of the test"); toast("End of the test. The plant is yours again"); renderLive(true); break } }
+ for (let i = 0; i < n; i++) { const end = liveStep(ui.fs, ui.cmp, ex, l => mark(l)); alarmTick(); if (ui.fs.t - ui.lastSample >= 0.499) { sample(); ui.lastSample = ui.fs.t } if (end) { if (ui.running) toggleRun(true); mark("End of the test"); toast("End of the test. The plant is yours again"); renderLive(true); break } }
 }
 let lastKeep = 0;
 /** Stores the design of a built-in assignment. */

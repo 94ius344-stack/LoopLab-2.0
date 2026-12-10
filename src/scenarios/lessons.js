@@ -3,13 +3,15 @@
 /* Learn lessons: guided steps on the base processes. Each step has a check on the live process;
    `acts` are the buttons the lesson offers (disturbances, switches). `found(mem)` gives what was measured on the way,
    `leads` the assignments that use the method. `solve` is the scripted walkthrough used by the tests. */
-import { byTag, vmax } from "../engine.js";
+import { byTag, vmax, alarmSystem } from "../engine.js";
 
 const U = (fs, t) => byTag(fs, t);
 const lvl = (fs, t) => { const u = U(fs, t); return u.s.V / vmax(u) * 100 };
 const tv = (fs, t) => U(fs, t).s.tv;
 const setP = (fs, tag, k, v) => { U(fs, tag).p[k] = v };
 const once = (task, k, f) => { if (!task.mem["s_" + k]) { task.mem["s_" + k] = true; f() } };
+/* the alarm system of the sheet, brought up to this moment */
+const alarmsOf = fs => { const A = alarmSystem(fs); A.tick(fs); return A };
 const at = (task, i) => task.cur === i;
 const fill = (fs, tag, pct) => { const u = U(fs, tag); u.s.V = vmax(u) * pct / 100 };
 /* lesson 10: outlet change in the first 30 s after the inlet step, and how far the level moved in 3 min */
@@ -171,7 +173,19 @@ export const LESSONS = [
   { text: "Set AIC-201 to Kc 1. Wait until the tank holds pH 6.9–7.1 for 2 min", check: (fs, c) => c.hold(U(fs, "AT-201").p.dead >= 80 && U(fs, "AIC-201").p.mode === "AUTO" && U(fs, "AIC-201").p.kc <= 1.5 && Math.abs(tv(fs, "AT-201") - 7) <= 0.1, 120) }],
  found: m => [m.raw && `Output movement with noise: ${m.raw.sum.toFixed(0)} % per min.`, m.damp && `With 5 s damping: ${m.damp.sum.toFixed(0)} % per min.`, m.hi > 7.5 && `With 90 s dead time and Kc 4 the pH swung between ${m.lo.toFixed(1)} and ${m.hi.toFixed(1)}.`],
  debrief: "The controller multiplies noise by Kc and passes it on to the pump. Damping removes most of it, but it also makes the reading a little late, so use only as much as you need. Dead time is worse: the controller acts on old values and keeps correcting an error that is already gone. No tuning removes dead time. A lower Kc keeps the loop stable, but it reacts more slowly. The better cure is a shorter sample line.",
- solve(fs, task) { if (at(task, 0)) setP(fs, "AT-201", "noise", 0.5); if (at(task, 1)) setP(fs, "AT-201", "damp", 5); if (at(task, 2)) { setP(fs, "AT-201", "dead", 90); setP(fs, "Acid waste", "pH", 3) } if (at(task, 3)) setP(fs, "AIC-201", "kc", 1) } }
+ solve(fs, task) { if (at(task, 0)) setP(fs, "AT-201", "noise", 0.5); if (at(task, 1)) setP(fs, "AT-201", "damp", 5); if (at(task, 2)) { setP(fs, "AT-201", "dead", 90); setP(fs, "Acid waste", "pH", 3) } if (at(task, 3)) setP(fs, "AIC-201", "kc", 1) } },
+
+{ id: "l-alarms", kind: "lesson", n: 14, base: "level", title: "Alarms", leads: [],
+ brief: "LT-101 gives a high alarm at 80 %. An alarm must tell you something you can act on. One that comes and goes all the time (chattering) hides the others. Open the Alarms panel.",
+ acts: [{ l: "Level 85 %", f: fs => { setP(fs, "LT-101", "h", 80); fill(fs, "TK-101", 85) } }, { l: "Bad alarm settings", f: fs => { fill(fs, "TK-101", 50); U(fs, "LIC-101").s.I = 11.34 * U(fs, "Inlet").p.F; U(fs, "LT-101").s.f = 50; /* at rest at 50 %: output and signal as if it had been there all the time */ Object.assign(U(fs, "LT-101").p, { h: 50.2, adb: 0, adl: 0, aof: 0, noise: 1.5, damp: 1 }) } }],
+ steps: [
+  { text: "Press “Level 85 %”. When the alarm of LT-101 comes, press Ack before the level is normal again", check: (fs, c) => { const A = alarmsOf(fs); c.mem.ack = c.mem.ack || A.list().some(r => r.tag === "LT-101" && r.k[0] === "H" && r.act && r.ack); return !!c.mem.ack } },
+  { text: "Wait until LIC-101 has brought the level back and the alarm leaves the list", check: fs => !alarmsOf(fs).list().some(r => r.tag === "LT-101") },
+  { text: "Press “Bad alarm settings”: the limit is close to the normal level, without delay and deadband. Wait for 5 alarms", check: (fs, c) => { const A = alarmsOf(fs); if (U(fs, "LT-101").p.adb !== 0) return false; c.mem.n0 = c.mem.n0 ?? A.stats().total; c.mem.n = A.stats().total - c.mem.n0; c.mem.s = c.mem.s === undefined ? 0 : c.mem.s + 0.1; return c.mem.n >= 5 } },
+  { text: "Open Alarm settings. Set H back to 80 % and the deadband to at least 2 %. Then 2 min without a new alarm", check: (fs, c) => { const A = alarmsOf(fs), p = U(fs, "LT-101").p, n = A.stats().total, same = n === c.mem.last; c.mem.last = n; return c.hold(same && p.h >= 70 && p.h <= 90 && p.adb >= 2, 120) } }],
+ found: m => [m.n >= 5 && `With the bad settings ${m.n} alarms came in ${Math.max(1, Math.round(m.s))} s.`],
+ debrief: "Ack means: I have seen it. It does not repair anything, so the alarm stays until the level is normal. A limit belongs where you must act, with enough time left to do it, and not inside normal operation. The deadband keeps noise at the limit from giving a new alarm each time. A delay also helps, but the alarm then comes later.",
+ solve(fs, task) { if (at(task, 0)) { once(task, "hi", () => fill(fs, "TK-101", 85)); alarmsOf(fs).ackAll() } if (at(task, 1)) alarmsOf(fs).ackAll(); if (at(task, 2)) once(task, "bad", () => task.def.acts[1].f(fs)); if (at(task, 3)) once(task, "ok", () => Object.assign(U(fs, "LT-101").p, { h: 80, adb: 2 })) } }
 ];
 /** The lesson to take before an assignment. */
 export const lessonFor = id => LESSONS.find(l => (l.leads || []).includes(id)) || null;

@@ -12,6 +12,7 @@ export { measure, evalTx, autoRange, targetsFor, defaultVar, attachNearest, lett
 export { evalSig } from "./control/signal-blocks.js";
 export { bumpTest, checkTune } from "./control/autotune.js";
 export { alarms } from "./safety/alarms.js";
+export { alarmSystem, moveAlarms } from "./safety/alarm-system.js";
 export { vchar } from "./physics/valves.js";
 export { UTILS, fireRules, resetRules, setUtil, utilOff, checkRules, cleanRules } from "./core/rules.js";
 export { pointsOf, pointOf, valueOf, valueAt, unitOf } from "./core/points.js";

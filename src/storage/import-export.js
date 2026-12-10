@@ -25,7 +25,7 @@ export const serT = f => JSON.stringify(f, function (k, v) { if (k === "_p" || k
 export const exportText = f => JSON.stringify({ format: FORMAT, app: "LoopLab", copyright: COPYRIGHT, ...JSON.parse(ser(f)) });
 
 /** Allowed ranges for numeric inputs (engineering units). */
-export const LIM = {area:[0.05,100],height:[0.1,50],C:[1,1e4],Gmax:[0.001,5000],Qmax:[0,1e5],UA:[0.1,1000],ti:[0,5000],kc:[0.01,100],td:[0,500],eff:[0,1],pH:[0,14],F:[0,1000],P:[0,100],T:[-50,600],set:[0.1,100],head:[0,100],Fr:[0.1,1000],Fpd:[0,1000],x:[0,1],op:[0,100],open:[0,100],q:[0,100],cp:[0.5,10],mawp:[0.1,200],spd:[0,100],k:[-100,100],R:[-100,100],lag:[0,1000],lead:[0,1000],foul:[0,100],ka:[-10,10],kb:[-10,10],b0:[-100,200],b:[-100,100],rlo:[-100,100],rhi:[-100,100],L0:[0,100],T0:[-50,350],P0:[0,100],Tcw:[-20,100],G:[0.01,5000],lim:[-1e6,1e6],stroke:[0.1,600],ramp:[0.1,600],vol:[1,1e5],noise:[0,10],dead:[0,300],damp:[0,300],ton:[0,3600],toff:[0,3600],w:[40,4000],h:[-1e6,1e6],size:[8,60],rot:[-360,360]};
+export const LIM = {area:[0.05,100],height:[0.1,50],C:[1,1e4],Gmax:[0.001,5000],Qmax:[0,1e5],UA:[0.1,1000],ti:[0,5000],kc:[0.01,100],td:[0,500],eff:[0,1],pH:[0,14],F:[0,1000],P:[0,100],T:[-50,600],set:[0.1,100],head:[0,100],Fr:[0.1,1000],Fpd:[0,1000],x:[0,1],op:[0,100],open:[0,100],q:[0,100],cp:[0.5,10],mawp:[0.1,200],spd:[0,100],k:[-100,100],R:[-100,100],lag:[0,1000],lead:[0,1000],foul:[0,100],ka:[-10,10],kb:[-10,10],b0:[-100,200],b:[-100,100],rlo:[-100,100],rhi:[-100,100],L0:[0,100],T0:[-50,350],P0:[0,100],Tcw:[-20,100],G:[0.01,5000],lim:[-1e6,1e6],stroke:[0.1,600],ramp:[0.1,600],vol:[1,1e5],noise:[0,10],dead:[0,300],damp:[0,300],adb:[0,20],adl:[0,300],aof:[0,300],prh:[1,3],prhh:[1,3],ton:[0,3600],toff:[0,3600],w:[40,4000],h:[-1e6,1e6],size:[8,60],rot:[-360,360]};
 /** Clamp a numeric input to its limits; transmitter range ends may not cross. Non-finite → null. */
 export function limit(u, k, v) {
  if (typeof v !== "number") return v; if (!isFinite(v)) return null; const L = LIM[k]; if (L) v = clamp(v, L[0], L[1]);
@@ -50,13 +50,17 @@ export function sanitize(raw, opts = {}) {
   for (const k of ["F", "P", "T"]) { const v = r.p && r.p["d" + k]; if ((r.type === "feed" || (r.type === "product" && k === "P")) && typeof v === "number" && isFinite(v)) p["d" + k] = limit({ type: r.type, p }, k, v) }   // design values (materials.js)
   for (const k of ["stroke", "ramp", "vol"]) { const v = r.p && r.p[k]; if (typeof v === "number" && isFinite(v)) p[k] = limit({ type: r.type, p }, k, v) }   // dynamic model (models.js)
   if (r.type === "tx") for (const k of ["noise", "dead", "damp"]) { const v = r.p && r.p[k]; if (typeof v === "number" && isFinite(v)) p[k] = limit({ type: r.type, p }, k, v) }   // real measurements (models.js)
+  if (r.type === "tx" && r.p) {   // alarm settings (safety/alarm-system.js); sup is checked below, when all units are known
+   for (const k of ["adb", "adl", "aof", "prh", "prhh"]) { const v = r.p[k]; if (typeof v === "number" && isFinite(v)) p[k] = limit({ type: r.type, p }, k, k[0] === "p" ? Math.round(v) : v) }
+   if (r.p.aos === true) p.aos = true; if (typeof r.p.act === "string" && r.p.act.trim()) p.act = r.p.act.slice(0, 200); if (typeof r.p.sup === "string" && r.p.sup) p.sup = r.p.sup.slice(0, 12)
+  }
   ids.add(r.id); const nu = { id: r.id, type: r.type, x: Math.round(+r.x), y: Math.round(+r.y), flip: !!r.flip, tag: String(r.tag || r.type).slice(0, 24), p, s: {} }; f.units.push(nu);
   if (r.np && typeof r.np === "object" && hasNozzles(nu)) { const np = {}, [x0, y0, x1, y1] = TYPES[r.type].box; for (const q of TYPES[r.type].ports) { const v = r.np[q[0]]; if (q[3] === "p" && Array.isArray(v) && isFinite(+v[0]) && isFinite(+v[1])) np[q[0]] = [clamp(+v[0], x0, x1), clamp(+v[1], y0, y1)] } if (Object.keys(np).length) nu.np = np }
  }
  const pOK = (id, n, k) => { const u = f.units.find(x => x.id === id); return u && TYPES[u.type].ports.some(q => q[0] === n && q[3] === k) }; const sids = new Set();
  for (const r of raw.streams) { if (!r || !/^s\d+$/.test(r.id) || !Array.isArray(r.a) || !Array.isArray(r.b) || !pOK(r.a[0], r.a[1], "p") || !pOK(r.b[0], r.b[1], "p")) { drop++; continue } sids.add(r.id); f.streams.push({ id: r.id, a: [r.a[0], r.a[1]], b: [r.b[0], r.b[1]], ...(typeof r.vol === "number" && isFinite(r.vol) ? { vol: clamp(r.vol, 0.5, 1e5) } : {}), s: { F: 0, T: 20, c: 0, x: 0, P: PATM } }) }
  for (const r of raw.signals || []) { if (!r || !/^g\d+$/.test(r.id) || !Array.isArray(r.a) || !Array.isArray(r.b) || !pOK(r.a[0], r.a[1], "s") || !pOK(r.b[0], r.b[1], "s")) { drop++; continue } f.signals.push({ id: r.id, a: [r.a[0], r.a[1]], b: [r.b[0], r.b[1]] }) }
- f.units.forEach(u => { if (u.type === "tx" && u.p.tg && !ids.has(u.p.tg) && !sids.has(u.p.tg)) u.p.tg = null; initState(u, true) });
+ f.units.forEach(u => { if (u.type === "tx" && u.p.tg && !ids.has(u.p.tg) && !sids.has(u.p.tg)) u.p.tg = null; if (u.p.sup !== undefined && !f.units.some(m => m.id === u.p.sup && (m.type === "pump" || m.type === "comp"))) delete u.p.sup; initState(u, true) });
  const all = [...f.units, ...f.streams, ...f.signals].map(o => +o.id.slice(1)); f.n = (all.length ? Math.max(...all) : 0) + 1;
  const ev = cleanRules(raw.events); if (ev.length) f.events = ev;
  if (typeof raw.brief === "string" && raw.brief.trim()) f.brief = raw.brief.slice(0, 4000); if (raw.view === "draw") f.view = "draw"; if (raw.start === "initial") f.start = "initial";
