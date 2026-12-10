@@ -1,14 +1,14 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Alarms, event log, design checks and the tag list (docked panels). */
-import { unitBy, alarms, validate } from "../engine.js";
+import { unitBy, alarms } from "../engine.js";
 import { esc } from "./symbols.js";
 import { ui, $, building } from "./state.js";
-import { select, ensureVisible } from "./edit.js";
+import { select, ensureVisible, check, drawing } from "./edit.js";
 import { chip } from "./toolbar.js";
 
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-export function checkIssues(){if(!ui.fs)return;if(building()){const n=validate(ui.fs,ui.cmp);const sg=n.map(i=>i.id+i.l).join();if(sg!==ui.marks){ui.marks=sg;ui.dirty=true}ui.issues=n;chip();renderChecks();if(ui.alms.length){ui.alms=[];renderDock()}return}
+export function checkIssues(){if(!ui.fs)return;if(building()){const n=check();const sg=n.map(i=>i.id+i.l).join();if(sg!==ui.marks){ui.marks=sg;ui.dirty=true}ui.issues=n;chip();renderChecks();if(ui.alms.length){ui.alms=[];renderDock()}return}
  ui.alms=alarms(ui.fs);const sg=ui.alms.map(a=>a.id+a.sev).join();if(sg!==ui.marks){ui.marks=sg;ui.dirty=true}
  renderDock();renderTags();renderEvents()}
 let lastA="",lastE="",lastC="";
@@ -19,7 +19,7 @@ export function renderEvents(){const ev=(ui.fs&&ui.fs.ev||[]).slice().reverse();
  const h=ev.length?ev.map(e=>`<div class="ar ev"><i></i><span class="tm">${mmss(e.t)}</span><span>${esc(e.l)}</span></div>`).join(""):`<div class="empty">No events yet. Operator actions, disturbances and faults are logged here.</div>`;
  if(h!==lastE){$("pEv").innerHTML=h;lastE=h}}
 export function renderChecks(){const L=ui.issues||[];
- const h=L.length?`<div class="ph"><span>${L.filter(i=>i.l==="err").length} errors · ${L.filter(i=>i.l==="warn").length} warnings</span></div>`+L.map(i=>`<div class="iss" data-id="${esc(i.id||"")}"><i class="${i.l==="err"?"e":i.l==="info"?"k":""}"></i>${esc(i.m)}</div>`).join(""):`<div class="empty">No problems found in the flowsheet.</div>`;
+ const h=L.length?`<div class="ph"><span>${L.filter(i=>i.l==="err").length} errors · ${L.filter(i=>i.l==="warn").length} warnings</span></div>`+L.map(i=>`<div class="iss" data-id="${esc(i.id||"")}"><i class="${i.l==="err"?"e":i.l==="info"?"k":""}"></i>${esc(i.m)}</div>`).join(""):`<div class="empty">${drawing()?"This is a drawing. Make it a simulation (Build tab) to have it checked.":"No problems found in the flowsheet."}</div>`;
  if(h!==lastC){$("pIss").innerHTML=h;lastC=h}}
 $("pIss").onclick=e=>{const d=e.target.closest("[data-id]");if(d&&d.dataset.id){select({u:d.dataset.id});const u=unitBy(ui.fs,d.dataset.id);if(u)ensureVisible(u)}};
 export const TG=[["Controllers",u=>u.type==="pid"||u.type==="hic"],["Measurements",u=>u.type==="tx"],["Safety",u=>u.type==="trip"||u.type==="esd"||u.type==="psv"],["Equipment",u=>["tank","drum","valve","pump","comp","hx","heater","furnace","cooler","filter"].includes(u.type)]];

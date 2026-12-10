@@ -49,7 +49,7 @@ export function sanitize(raw, opts = {}) {
   for (const k of ["hh", "h", "l", "ll", "lim", "Fpd", "spd", "cp"]) if (r.p && r.p[k] !== undefined && !(k in D)) p[k] = r.p[k] === null ? null : isFinite(+r.p[k]) ? +r.p[k] : null;
   for (const k of ["F", "P", "T"]) { const v = r.p && r.p["d" + k]; if ((r.type === "feed" || (r.type === "product" && k === "P")) && typeof v === "number" && isFinite(v)) p["d" + k] = limit({ type: r.type, p }, k, v) }   // design values (materials.js)
   for (const k of ["stroke", "ramp", "vol"]) { const v = r.p && r.p[k]; if (typeof v === "number" && isFinite(v)) p[k] = limit({ type: r.type, p }, k, v) }   // dynamic model (models.js)
-  ids.add(r.id); const nu = { id: r.id, type: r.type, x: snapG(+r.x), y: snapG(+r.y), flip: !!r.flip, tag: String(r.tag || r.type).slice(0, 24), p, s: {} }; f.units.push(nu);
+  ids.add(r.id); const nu = { id: r.id, type: r.type, x: Math.round(+r.x), y: Math.round(+r.y), flip: !!r.flip, tag: String(r.tag || r.type).slice(0, 24), p, s: {} }; f.units.push(nu);
   if (r.np && typeof r.np === "object" && hasNozzles(nu)) { const np = {}, [x0, y0, x1, y1] = TYPES[r.type].box; for (const q of TYPES[r.type].ports) { const v = r.np[q[0]]; if (q[3] === "p" && Array.isArray(v) && isFinite(+v[0]) && isFinite(+v[1])) np[q[0]] = [clamp(+v[0], x0, x1), clamp(+v[1], y0, y1)] } if (Object.keys(np).length) nu.np = np }
  }
  const pOK = (id, n, k) => { const u = f.units.find(x => x.id === id); return u && TYPES[u.type].ports.some(q => q[0] === n && q[3] === k) }; const sids = new Set();
@@ -58,6 +58,6 @@ export function sanitize(raw, opts = {}) {
  f.units.forEach(u => { if (u.type === "tx" && u.p.tg && !ids.has(u.p.tg) && !sids.has(u.p.tg)) u.p.tg = null; initState(u, true) });
  const all = [...f.units, ...f.streams, ...f.signals].map(o => +o.id.slice(1)); f.n = (all.length ? Math.max(...all) : 0) + 1;
  const ev = cleanRules(raw.events); if (ev.length) f.events = ev;
- if (typeof raw.brief === "string" && raw.brief.trim()) f.brief = raw.brief.slice(0, 4000); if (raw.view === "draw") f.view = "draw";
+ if (typeof raw.brief === "string" && raw.brief.trim()) f.brief = raw.brief.slice(0, 4000); if (raw.view === "draw") f.view = "draw"; if (raw.start === "initial") f.start = "initial";
  f.trend = (raw.trend || []).filter(id => ids.has(id)); if ((opts.scnIds || []).includes(raw.scn)) f.scn = raw.scn; return { f, drop }
 }

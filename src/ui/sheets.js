@@ -4,7 +4,7 @@
 import { holdDesign } from "../core/materials.js";
 import { PATM, newSheet, unitBy, initState, compile, settle } from "../engine.js";
 import { ALL_SCN as SCN } from "../scenarios/catalog.js";
-import { MODEL_NEW } from "../core/models.js";
+import { MODEL_NEW, modelOf } from "../core/models.js";
 import { esc } from "./symbols.js";
 import { exportText } from "../storage/import-export.js";
 import { ui, $, KEY, scnOf, rec, sanitize, settings } from "./state.js";
@@ -26,10 +26,11 @@ export function actsBar(){const ta=taskActs();if(ta!==null){$("acts").innerHTML=
 $("acts").onclick=e=>{const b=e.target.closest("[data-x]");if(!b)return;if(ui.task){taskAct(+b.dataset.x);return}const s=scnOf();if(!s)return;if(b.dataset.x==="r"){openScenario(ui.fs.scn);return}const x=s.lesson.exps[+b.dataset.x];const keep=holdDesign(ui.fs);x.f(ui.fs);keep();mark(x.l);changed(true);startScore(x.l);if(!ui.running)toggleRun()};
 /** Shows a sheet. Callers that know where it came from set ui.file afterwards. */
 export function openSheet(f,m,task){examLeaving();rec.clear();ui.task=task||null;ui.exam=null;document.documentElement.classList.toggle("tasking",!!ui.task);ui.fs=f;ui.fs.trend=ui.fs.trend||[];ui.fs.signals=ui.fs.signals||[];ui.fs.n=ui.fs.n||999;ui.fs.units.forEach(u=>initState(u));ui.fs.streams.forEach(s=>{s.s=s.s||{F:0,T:20,c:0,x:0,P:PATM}});
- ui.openN=(ui.openN||0)+1;ui.cmp=compile(ui.fs);ui.hist=[];ui.undoS=[];ui.redoS=[];ui.msel=[];ui.snaps=[];ui.ref=null;ui.engErr=null;ui.rw=null;ui.mod=false;ui.file=null;updUndo();ui.sel=null;ui.pick=null;ui.connecting=null;ui.lastSample=ui.fs.t;ui.speed=settings.get("speed");ui.score=null;$("score").classList.remove("on");$("ebar").classList.remove("on");
+ ui.openN=(ui.openN||0)+1;ui.cmp=compile(ui.fs);ui.hist=[];ui.undoS=[];ui.redoS=[];ui.msel=[];ui.lsel=[];ui.noz=null;ui.bal=null;ui.snaps=[];ui.ref=null;ui.engErr=null;ui.rw=null;ui.mod=false;ui.file=null;updUndo();ui.sel=null;ui.pick=null;ui.connecting=null;ui.lastSample=ui.fs.t;ui.speed=settings.get("speed");ui.score=null;$("score").classList.remove("on");$("ebar").classList.remove("on");
  $("nmI").value=ui.fs.name;show("sheet");openInsp(false);actsBar();renderTaskPanel(true);pill();setMode(m||"build");requestAnimationFrame(()=>{fit();renderAll()})}
-export function openScenario(id){const s=SCN.find(x=>x.id===id);if(!s)return goHome();const f=s.build();settle(f,900);f.scn=id;f.ev=[];openSheet(f,"sim");ui.file={kind:"example",ref:id,name:s.title};recents.touch({kind:"example",ref:id,name:s.title});poke();if(location.hash!=="#"+id)history.replaceState(null,"","#"+id)}
-export function newBlank(){const f=newSheet("New project");f.model={...MODEL_NEW};openSheet(f,"build");if(location.hash!=="#blank")history.replaceState(null,"","#blank")}
+export function openScenario(id){const s=SCN.find(x=>x.id===id);if(!s)return goHome();const f=s.build();f.model={...modelOf(f),dyn:true};settle(f,900);f.scn=id;f.ev=[];openSheet(f,"sim");ui.file={kind:"example",ref:id,name:s.title};recents.touch({kind:"example",ref:id,name:s.title});poke();if(location.hash!=="#"+id)history.replaceState(null,"","#"+id)}
+/** A new project. draw: start as a plain diagram (no checks, no values); it can become a simulation later. */
+export function newBlank(draw){const f=newSheet(draw===true?"New diagram":"New project");f.model={...MODEL_NEW};f.start="initial";if(draw===true)f.view="draw";openSheet(f,"build");if(location.hash!=="#blank")history.replaceState(null,"","#blank")}
 /** Back to the start screen (the project closes). */
 export function goHome(){examLeaving();if(ui.task||ui.exam)ui.mod=false;ui.exam=null;ui.task=null;ui.running=false;document.documentElement.classList.remove("tasking");show("home");renderStart();if(location.hash&&location.hash!=="#home")history.replaceState(null,"","#home")}
 /** Close the project, asking about unsaved work first. */

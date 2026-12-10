@@ -3,7 +3,7 @@
 /* The application shell: ribbon (with contextual tabs), File menu, quick-access bar, docked panels with
    resizable splitters and four layouts, status bar, tooltips, context menus, command palette and the
    central keyboard handler. Everything a button does is a command in the registry (cmds.js). */
-import { TYPES, FAULTS, unitBy } from "../engine.js";
+import { TYPES, FAULTS, unitBy, faultsFor } from "../engine.js";
 import { comboOf, TYPING_SAFE } from "../app/commands.js";
 import { PANELS, DOCKS, LIMITS, createLayouts, toggle as lToggle, show as lShow, move as lMove, front as lFront, resize as lResize, isShown, dockOf } from "../app/layout.js";
 import { ui, $, settings } from "./state.js";
@@ -22,34 +22,40 @@ import { scn, editable } from "./access.js";
 /* ---------- ribbon definition ---------- */
 const g = (t, ...items) => ({ t, items });
 const L = id => [id, "L"];
+/* Each tab shows only where its commands mean something: the start screen, a drawing, Build, Run, a lesson, an exam. */
 const RIBBON = [
- { id: "home", t: "Home", groups: [g("Project", L("file.new"), L("file.open"), L("file.save"), "file.saveAs", "file.export", "file.close"), g("Edit", "edit.undo", "edit.redo", "edit.delete", "edit.copy", "edit.paste", "edit.duplicate"), g("Mode", L("sim.build"), L("sim.runMode")), g("Run", L("sim.toggle"), "sim.step", "sim.restart", "sim.speed1", "sim.speed5", "sim.speed20"), g("View", "view.fit", "view.zoomIn", "view.zoomOut")] },
- { id: "build", t: "Build", groups: [g("Equipment", ...SECTIONS.map((_, i) => `build.sec.${i}`)), g("Instruments & control", L("build.sensor"), L("build.pid"), L("build.trip")), g("Edit", "edit.copy", "edit.cut", "edit.paste", "edit.duplicate", "edit.flip", "edit.rename", "edit.selectAll", "edit.delete"), g("Arrange", "arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom", "arr.distH", "arr.distV"), g("Check", L("build.check"), L("build.clear"))] },
- { id: "sim", t: "Simulation", groups: [g("Mode", L("sim.build"), L("sim.runMode")), g("Run", L("sim.toggle"), "sim.step", "sim.restart"), g("Speed", "sim.speed1", "sim.speed5", "sim.speed20"), g("Events", L("sim.disturb"), L("sim.fault"), "sim.repairAll"), g("History", L("sim.snapshot"), "sim.history"), g("Model", L("sim.model"))] },
- { id: "control", t: "Control", groups: [g("Controller", L("ctl.man"), L("ctl.auto"), L("ctl.cas"), "ctl.sp", "ctl.op"), g("Tuning", L("ctl.tune"), "ctl.tuning", "ctl.reverse", "ctl.direct"), g("Plant", L("ctl.allAuto")), g("Safety", L("safe.esd"), "safe.resetTrips", "safe.alarms")] },
- { id: "analysis", t: "Analysis", groups: [g("Trends", L("an.trends"), "an.events", "an.clearTrend"), g("Trend window", "an.win120", "an.win300", "an.win600", "an.win1800"), g("Performance", L("an.metrics"), "an.pin", "an.unpin"), g("Data", L("an.csv"), "an.siminfo", "sim.history")] },
- { id: "learn", t: "Learning", groups: [g("Learn", L("learn.resume"), L("learn.lessons"), L("learn.faults")), g("Current task", "learn.task", "learn.diagnose", "learn.debrief", "learn.restart"), g("Progress", "learn.reset")] },
- { id: "exams", t: "Exams", groups: [g("Student", L("exam.join"), "exam.diag", "exam.finish", "exam.result"), g("Instructor", L("exam.create"), L("exam.manage"), L("exam.grade")), g("Help", "help.exams")] },
- { id: "view", t: "View", groups: [g("Layout", L("lay.build"), L("lay.simulation"), L("lay.analysis"), L("lay.learning"), "lay.reset"), g("Panels", ...Object.keys(PANELS).map(p => `panel.${p}`)), g("Canvas", "view.zoomIn", "view.zoomOut", "view.fit", "view.grid"), g("Window", "view.theme", "view.ribbon", "view.full", "app.settings")] },
+ { id: "start", t: "Home", show: x => !x.open, groups: [g("Project", L("file.new"), L("file.newDraw"), L("file.open"), L("file.library"), "file.paste"), g("Learning", L("learn.resume"), L("learn.lessons"), L("learn.faults")), g("Student", L("exam.join")), g("Instructor", L("exam.create"), L("exam.manage"), L("exam.grade")), g("Window", "view.theme", "view.compact", "app.settings")] },
+ { id: "home", t: "Home", show: x => x.open && !x.exam, groups: [g("Project", L("file.new"), L("file.open"), L("file.save"), "file.saveAs", "file.export", "file.close"), g("Edit", "edit.undo", "edit.redo", "edit.delete", "edit.copy", "edit.paste", "edit.duplicate"), g("Mode", L("sim.build"), L("sim.runMode")), g("Problem", L("proj.brief"), L("sim.events")), g("Assignment", L("exam.create")), g("View", "view.fit", "view.zoomIn", "view.zoomOut")] },
+ { id: "build", t: "Build", show: x => x.open && (x.build || editable()), groups: [g("Sheet", L("build.live"), "build.draw"), g("Equipment", ...SECTIONS.map((_, i) => `build.sec.${i}`)), g("Instruments & control", L("build.sensor"), L("build.pid"), L("build.trip")), g("Edit", "edit.copy", "edit.cut", "edit.paste", "edit.duplicate", "edit.flip", "edit.rename", "edit.selectAll", "edit.delete"), g("Arrange", "arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom", "arr.distH", "arr.distV"), g("Check", L("build.check"), L("build.clear"))] },
+ { id: "sim", t: "Simulation", show: x => x.open && !x.draw, groups: [g("Mode", L("sim.build"), L("sim.runMode")), g("Run", L("sim.toggle"), "sim.step", "sim.restart"), g("Speed", "sim.speed1", "sim.speed5", "sim.speed20"), g("Events", L("sim.events"), L("sim.disturb"), L("sim.fault"), "sim.repairAll"), g("Utilities", "util.power", "util.air", "util.cw"), g("History", L("sim.snapshot"), "sim.history"), g("Model", L("sim.model"))] },
+ { id: "control", t: "Control", show: x => x.sim || (x.build && x.type === "pid"), groups: [g("Controller", L("ctl.man"), L("ctl.auto"), L("ctl.cas"), "ctl.sp", "ctl.op"), g("Tuning", L("ctl.tune"), "ctl.tuning", "ctl.reverse", "ctl.direct"), g("Plant", L("ctl.allAuto")), g("Safety", L("safe.esd"), "safe.resetTrips", "safe.alarms")] },
+ { id: "analysis", t: "Analysis", show: x => x.sim, groups: [g("Trends", L("an.trends"), "an.events", "an.clearTrend"), g("Trend window", "an.win120", "an.win300", "an.win600", "an.win1800"), g("Performance", L("an.metrics"), "an.pin", "an.unpin"), g("Data", L("an.csv"), "an.siminfo", "sim.history")] },
+ { id: "learn", t: "Learning", show: x => x.task, groups: [g("Learn", L("learn.resume"), L("learn.lessons"), L("learn.faults")), g("Current task", "learn.task", "learn.diagnose", "learn.debrief", "learn.restart"), g("Progress", "learn.reset")] },
+ { id: "exams", t: "Exam", show: x => x.exam, groups: [g("Exam", L("exam.finish"), L("exam.result")), g("Field crew", L("exam.diag")), g("Help", "help.exams")] },
+ { id: "view", t: "View", show: x => x.open, groups: [g("Layout", L("lay.build"), L("lay.simulation"), L("lay.analysis"), L("lay.learning"), "lay.reset"), g("Panels", ...Object.keys(PANELS).map(p => `panel.${p}`)), g("Canvas", "view.zoomIn", "view.zoomOut", "view.fit", "view.grid", "view.snap", "view.guides", "view.ports"), g("Labels", "view.tags", "view.values", "view.flows", "view.fluids"), g("Window", "view.compact", "view.theme", "view.ribbon", "view.full", "app.settings")] },
  { id: "help", t: "Help", groups: [g("Help", L("help.docs"), L("help.start"), "help.keys", "help.equipment", "help.control", "help.exams"), g("Settings", L("app.settings"), L("app.keys")), g("About", L("help.about"))] }
 ];
+/** Tab to open when the current one no longer applies. */
+const usual = x => !x.open ? "start" : x.exam ? "exams" : x.task ? "learn" : x.build ? "build" : "sim";
+const place = x => !x.open ? "start" : x.exam ? "exam" : x.task ? "task" : x.draw ? "draw" : x.build ? "build" : "run";
+const tabsFor = x => RIBBON.filter(T => !T.show || T.show(x));
 const ITEM = g("Item", "u.props", "edit.rename", "edit.flip", "edit.duplicate", "edit.delete");
 const faultG = type => scn() ? g("Field crew", L("learn.diagnose")) : g("Faults", ...Object.entries(FAULTS).filter(([, f]) => f.on === type).map(([k]) => `fault.${k}`), "fault.repair");
 /** Contextual tab for the current selection, or null. */
 function ctxTab(x) {
  if (x.msel.length) return { id: "ctx", t: `Arrange (${x.msel.length + 1})`, groups: [g("Align", "arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom"), g("Space", "arr.distH", "arr.distV"), g("Edit", "edit.copy", "edit.duplicate", "edit.flip", "edit.delete")] };
  const u = x.unit; if (!u) return null;
- if (u.type === "pid") return { id: "ctx", t: "Controller", groups: [g("Mode", L("ctl.man"), L("ctl.auto"), L("ctl.cas")), g("Set point", L("ctl.sp"), "ctl.op"), g("Tuning", L("ctl.tune"), "ctl.tuning", "ctl.reverse", "ctl.direct"), ITEM] };
+ if (u.type === "pid") return { id: "ctx", t: "Controller", groups: [g("Mode", L("ctl.man"), L("ctl.auto"), L("ctl.cas")), g("Set point", L("ctl.sp"), "ctl.op"), g("Tuning", L("ctl.tune"), "ctl.tuning", "ctl.reverse", "ctl.direct"), faultG("pid"), ITEM] };
  if (u.type === "valve") return { id: "ctx", t: "Valve", groups: [g("Characteristic", "v.lin", "v.eq"), g("Fail action", "v.fc", "v.fo"), g("Sizing", "v.size"), faultG("valve"), ITEM] };
- if (u.type === "pump" || u.type === "comp") return { id: "ctx", t: u.type === "pump" ? "Pump" : "Compressor", groups: [g("Operate", L("p.run"), "p.speed"), ...(u.type === "pump" ? [faultG("pump")] : []), ITEM] };
+ if (u.type === "pump" || u.type === "comp") return { id: "ctx", t: u.type === "pump" ? "Pump" : "Compressor", groups: [g("Operate", L("p.run"), "p.speed"), faultG(u.type), ITEM] };
  if (u.type === "tx") return { id: "ctx", t: "Transmitter", groups: [g("Trend", L("u.trend")), g("Configure", "u.range", "u.reattach"), faultG("tx"), ITEM] };
- if (u.type === "feed" || u.type === "product") return { id: "ctx", t: TYPES[u.type].n, groups: [g("Stream", L("u.spec")), ITEM] };
- if (["filter", "cooler", "hx"].includes(u.type)) return { id: "ctx", t: TYPES[u.type].n, groups: [faultG(u.type), ITEM] };
+ if (u.type === "feed" || u.type === "product") return { id: "ctx", t: TYPES[u.type].n, groups: [g("Stream", L("u.spec")), ...(u.type === "feed" ? [faultG("feed")] : []), ITEM] };
+ if (faultsFor(u.type).length) return { id: "ctx", t: TYPES[u.type].n, groups: [faultG(u.type), ITEM] };
  return { id: "ctx", t: TYPES[u.type] ? TYPES[u.type].n : "Selection", groups: [ITEM] }
 }
 
 /* ---------- ribbon ---------- */
-let tab = "home", lastCtx = "";
+let tab = "start", lastCtx = "", lastPlace = "";
 function btn(id, size) {
  const c = C.get(id); if (!c) { console.warn("ribbon: unknown command", id); return "" }
  return `<button class="rb ${size || "S"}" data-cmd="${id}">${ico(c.icon || "more")}<span>${esc(shortLabel(c))}</span></button>`
@@ -61,12 +67,18 @@ function groupHTML(G) {
  for (const it of G.items) { if (Array.isArray(it)) { flush(); h += btn(it[0], "L") } else { col.push(btn(it)); if (col.length === 3) flush() } }
  flush(); return `<div class="rg"><div class="rgb">${h}</div><div class="rgl">${esc(G.t)}</div></div>`
 }
+/* The ribbon scrolls sideways with the wheel; its edge fades while there is more to the right. */
+function moreRibbon() { const b = $("rbody"); b.classList.toggle("more", b.scrollLeft + b.clientWidth < b.scrollWidth - 4) }
+$("rbody").addEventListener("wheel", e => { if (!e.deltaX && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) { e.preventDefault(); e.currentTarget.scrollLeft += e.deltaY } }, { passive: false });
+$("rbody").addEventListener("scroll", moreRibbon); window.addEventListener("resize", moreRibbon);
+const key = (x, sig) => `${place(x)}|${tabsFor(x).map(T => T.id)}|${sig}`;
 function renderRibbon() {
  const x = ctx(), ct = ctxTab(x), sig = ct ? ct.t + "|" + ct.groups.map(G => G.items.join()).join("/") : "";
- if (!ct && tab === "ctx") tab = "home";
- $("rtabs").innerHTML = RIBBON.map(T => `<button role="tab" data-tab="${T.id}" class="${tab === T.id ? "on" : ""}" aria-selected="${tab === T.id}">${T.t}</button>`).join("") + (ct ? `<button role="tab" data-tab="ctx" class="ctx${tab === "ctx" ? " on" : ""}" aria-selected="${tab === "ctx"}">${esc(ct.t)}</button>` : "") + `<button class="rmin" data-cmd="view.ribbon" title="Collapse the ribbon (Ctrl+F1)">${ico(settings.get("ribbonMin") ? "ribbon" : "ribbon")}</button>`;
+ const vis = tabsFor(x), p = place(x); if (p !== lastPlace) { if (lastPlace && tab !== "view" && tab !== "help" && !(tab === "home" && x.open && lastPlace !== "start")) tab = usual(x); lastPlace = p }
+ if ((!ct && tab === "ctx") || (tab !== "ctx" && !vis.some(T => T.id === tab))) tab = usual(x);
+ $("rtabs").innerHTML = vis.map(T => `<button role="tab" data-tab="${T.id}" class="${tab === T.id ? "on" : ""}" aria-selected="${tab === T.id}">${T.t}</button>`).join("") + (ct ? `<button role="tab" data-tab="ctx" class="ctx${tab === "ctx" ? " on" : ""}" aria-selected="${tab === "ctx"}">${esc(ct.t)}</button>` : "") + `<button class="rmin" data-cmd="view.ribbon" title="Collapse the ribbon (Ctrl+F1)">${ico(settings.get("ribbonMin") ? "ribbon" : "ribbon")}</button>`;
  const T = tab === "ctx" ? ct : RIBBON.find(t => t.id === tab);
- $("rbody").innerHTML = T.groups.map(groupHTML).join(""); lastCtx = sig; refresh()
+ $("rbody").innerHTML = T.groups.map(groupHTML).join(""); lastCtx = key(x, sig); refresh(); moreRibbon()
 }
 $("rtabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (!b) return; if (settings.get("ribbonMin") && tab === b.dataset.tab) { settings.set("ribbonMin", false) } tab = b.dataset.tab; renderRibbon() });
 $("rtabs").addEventListener("dblclick", e => { if (e.target.closest("[data-tab]")) settings.set("ribbonMin", !settings.get("ribbonMin")) });
@@ -74,7 +86,7 @@ $("rtabs").addEventListener("dblclick", e => { if (e.target.closest("[data-tab]"
 /** Updates enabled / checked state of every command button on screen. Cheap; runs often. */
 export function refresh() {
  const x = ctx(), ct = ctxTab(x), sig = ct ? ct.t + "|" + ct.groups.map(G => G.items.join()).join("/") : "";
- if (sig !== lastCtx) { lastCtx = sig; if (!ct && tab === "ctx") tab = "home"; renderRibbon(); return }
+ if (key(x, sig) !== lastCtx) { renderRibbon(); return }
  document.querySelectorAll("[data-cmd]").forEach(b => {
   const id = b.dataset.cmd, s = C.state(id, x); const dis = !s.enabled;
   if (b.getAttribute("aria-disabled") !== String(dis)) { b.setAttribute("aria-disabled", String(dis)); b.classList.toggle("dis", dis) }
@@ -117,7 +129,7 @@ const renderQA = () => { $("qa").innerHTML = ["file.save", "edit.undo", "edit.re
 const mi = id => { const c = C.get(id); if (!c) return ""; const k = C.keyOf(id); return `<button class="mi" data-cmd="${id}" role="menuitem">${ico(c.icon || "more")}<span>${esc(c.label)}</span>${k ? `<kbd>${k}</kbd>` : "<span></span>"}</button>` };
 export function openAppMenu() {
  const R = recents.list().slice(0, 6);
- $("menu").innerHTML = ["file.new", "file.open", "file.library"].map(mi).join("") + (R.length ? `<div class="mh">Recent</div>` + R.map(e => `<button class="mi" data-recm="${esc(e.id)}" role="menuitem">${ico(e.pinned ? "pin" : "open")}<span>${esc(e.name)}</span><span class="mrec">${esc(e.kind)}</span></button>`).join("") : "") +
+ $("menu").innerHTML = ["file.new", "file.newDraw", "file.open", "file.library"].map(mi).join("") + (R.length ? `<div class="mh">Recent</div>` + R.map(e => `<button class="mi" data-recm="${esc(e.id)}" role="menuitem">${ico(e.pinned ? "pin" : "open")}<span>${esc(e.name)}</span><span class="mrec">${esc(e.kind)}</span></button>`).join("") : "") +
   "<hr>" + ["file.save", "file.saveAs", "file.saveLib", "file.export"].map(mi).join("") + "<hr>" + ["file.copyText", "file.paste"].map(mi).join("") + "<hr>" + ["file.close"].map(mi).join("") + "<hr>" + ["app.settings", "help.docs", "help.about"].map(mi).join("");
  $("appB").classList.add("on"); popAt($("menu"), $("appB")); refresh(); const f = $("menu").querySelector(".mi"); if (f) f.focus()
 }
@@ -148,7 +160,7 @@ $("cv").addEventListener("contextmenu", e => {
    else if (u && FAULTS && Object.values(FAULTS).some(f => f.on === u.type) && x.sim) ids = [...ids, "|", ...Object.entries(FAULTS).filter(([, f]) => f.on === u.type).map(([k]) => `fault.${k}`), "fault.repair"];
    if (x.msel.length) ids = ["arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom", "arr.distH", "arr.distV", "|", "edit.copy", "edit.duplicate", "edit.delete"] }
   else if (st || sg) ids = ["u.props", "edit.delete"];
-  else ids = ["edit.paste", "edit.selectAll", "|", "view.fit", "view.zoomIn", "view.zoomOut", "|", "sim.disturb", "sim.fault", "|", "view.grid"];
+  else ids = ["edit.paste", "edit.selectAll", "|", "view.fit", "view.zoomIn", "view.zoomOut", "|", "sim.events", "sim.disturb", "sim.fault", "|", "view.grid"];
   $("ctx").innerHTML = ids.map(id => id === "|" ? "<hr>" : mi(id)).join("").replace(/^(<hr>)+|(<hr>)+$/g, "");
   popAt($("ctx"), { x: e.clientX, y: e.clientY }); refresh()
  }, 0)
@@ -159,6 +171,8 @@ const layouts = createLayouts(localStorage); let preset = (() => { try { return 
 if (!["build", "simulation", "analysis", "learning"].includes(preset)) preset = "build";
 export const curPreset = () => preset;
 const panelEl = p => document.querySelector(`.pn[data-panel="${p}"]`);
+/** Panels are narrower in compact density; the stored size is the standard one. */
+const pk = () => settings.get("density") === "compact" ? 0.8 : 1;
 export function applyLayout() {
  const lay = layouts.get(preset), root = document.documentElement.style;
  for (const p of Object.keys(PANELS)) if (!dockOf(lay, p)) $("pstore").appendChild(panelEl(p));
@@ -167,7 +181,7 @@ export function applyLayout() {
   el.querySelector(".dtabs").innerHTML = list.map(p => `<button data-ptab="${p}" data-dock="${d}" class="${lay.front[d] === p ? "on" : ""}" title="${esc(PANELS[p].title)} · right-click to move or hide">${esc(PANELS[p].title)}${p === "alarms" ? `<span class="cnt" id="almCnt" hidden></span>` : ""}</button>`).join("") + (list.length ? `<button class="dm" data-dmenu="${d}" title="Panel options" aria-label="Panel options">${ico("more")}</button>` : "");
   for (const p of list) { const pe = panelEl(p); if (pe.parentElement !== body) body.appendChild(pe); pe.classList.toggle("on", lay.front[d] === p) }
   const empty = !list.length; el.classList.toggle("off", empty); document.querySelector(`.split[data-split="${d}"]`).classList.toggle("off", empty);
-  const v = { left: "--wl", right: "--wr", bottom: "--wb", side: "--wsd" }[d]; root.setProperty(v, empty ? "0px" : lay.size[d] + "px")
+  const v = { left: "--wl", right: "--wr", bottom: "--wb", side: "--wsd" }[d]; root.setProperty(v, empty ? "0px" : Math.round(lay.size[d] * pk()) + "px")
  }
  const bothBottomEmpty = !lay.docks.bottom.length && !lay.docks.side.length;
  $("bot").style.display = bothBottomEmpty ? "none" : ""; document.querySelector('.split[data-split="bottom"]').classList.toggle("off", bothBottomEmpty);
@@ -198,10 +212,10 @@ document.querySelectorAll(".split").forEach(s => s.addEventListener("pointerdown
  const d = s.dataset.split, lay = layouts.get(preset); sp = { d, s, x: e.clientX, y: e.clientY, size: lay.size[d] }; s.classList.add("drag"); s.setPointerCapture(e.pointerId); e.preventDefault()
 }));
 document.addEventListener("pointermove", e => {
- if (!sp) return; const z = parseFloat(document.documentElement.style.zoom) || 1, dx = (e.clientX - sp.x) / z, dy = (e.clientY - sp.y) / z;
+ if (!sp) return; const z = parseFloat(document.documentElement.style.zoom) || 1, dx = (e.clientX - sp.x) / z / pk(), dy = (e.clientY - sp.y) / z / pk();
  const v = sp.d === "left" ? sp.size + dx : sp.d === "right" ? sp.size - dx : sp.d === "bottom" ? sp.size - dy : sp.size - dx;
  sp.now = Math.round(Math.min(LIMITS[sp.d][1], Math.max(LIMITS[sp.d][0], v)));
- document.documentElement.style.setProperty({ left: "--wl", right: "--wr", bottom: "--wb", side: "--wsd" }[sp.d], sp.now + "px"); drawTrend()
+ document.documentElement.style.setProperty({ left: "--wl", right: "--wr", bottom: "--wb", side: "--wsd" }[sp.d], Math.round(sp.now * pk()) + "px"); drawTrend()
 });
 document.addEventListener("pointerup", () => { if (!sp) return; const s = sp; sp = null; s.s.classList.remove("drag"); if (s.now) layouts.set(preset, lResize(layouts.get(preset), s.d, s.now, preset)) });
 document.querySelectorAll(".split").forEach(s => s.addEventListener("dblclick", () => { const d = s.dataset.split; setLay(lResize(layouts.get(preset), d, (layouts.reset(preset), layouts.get(preset)).size[d], preset)) }));
@@ -226,14 +240,14 @@ function status() {
   const kind = ui.file ? { file: "File", library: "Library", example: "Example", task: ui.task && ui.task.run ? "Troubleshooting" : "Lesson", exam: "Exam", download: "Downloaded", upload: "Opened copy" }[ui.file.kind] || "" : "Not saved yet";
   setS("sbProj", `${f.name}`, "", `Project: ${f.name}${ui.file && ui.file.name ? " · " + ui.file.name : ""}`);
   setS("sbSave", ui.task || ui.exam ? kind : ui.mod ? "● Unsaved changes" : ui.file && ui.file.kind === "example" ? "Example · not saved" : ui.file ? `Saved · ${kind}` : "Not saved yet", ui.mod && !ui.task && !ui.exam ? "mod" : "", autosavedAt && ui.mod ? `Autosaved ${new Date(autosavedAt).toLocaleTimeString()}` : "");
-  setS("sbMode", x.build ? "BUILD" : x.running ? "▶ RUNNING" : "❚❚ PAUSED", x.build ? "" : x.running ? "run" : "pause");
+  setS("sbMode", x.draw ? "DIAGRAM" : x.build ? "BUILD" : x.running ? "▶ RUNNING" : "❚❚ PAUSED", x.build ? "" : x.running ? "run" : "pause");
   $("clk").className = "si num"; $("clk").title = "Process time";
   setS("sbSpeed", x.build ? "" : `${ui.speed}×${ui.behind ? " · behind" : ""}`);
   const n = ui.alms.length, top = ui.alms.reduce((m, a) => Math.max(m, a.sev), 0);
   setS("sbAlm", x.build ? "" : n ? `▲ ${n} alarm${n > 1 ? "s" : ""}` : "No alarms", n ? "a" + Math.min(2, top) : "");
   const e = (ui.issues || []).filter(i => i.l === "err").length, w = (ui.issues || []).filter(i => i.l === "warn").length;
-  setS("sbChk", x.build ? (e ? `${e} error${e > 1 ? "s" : ""}` : w ? `${w} warning${w > 1 ? "s" : ""}` : "Checks OK") : "", e ? "e" : w ? "w" : "");
-  const S = x.msel.length ? `${x.msel.length + 1} selected` : x.unit ? `${x.unit.tag}` : x.sel && x.sel.s ? "Pipe" : x.sel && x.sel.g ? "Signal" : "";
+  setS("sbChk", x.build && !x.draw ? (e ? `${e} error${e > 1 ? "s" : ""}` : w ? `${w} warning${w > 1 ? "s" : ""}` : "Checks OK") : "", e ? "e" : w ? "w" : "");
+  const nS = x.msel.length + x.lsel.length + 1, S = nS > 1 ? `${nS} selected` : x.unit ? `${x.unit.tag}` : x.sel && x.sel.s ? "Pipe" : x.sel && x.sel.g ? "Signal" : "";
   setS("sbSel", S || (editable() && !ui.connecting && !ui.pick ? "Hold Ctrl to show ports" : ""), S ? "" : "hint"); setS("sbZoom", `${Math.round(ui.cam.k * 100)}%`);
   setS("sbEng", ui.engErr ? "Engine stopped" : f.units.some(u => u.fault) && !ui.task && !ui.exam ? `Engine OK · ${f.units.filter(u => u.fault).length} fault(s) injected` : "Engine OK", ui.engErr ? "e" : "", ui.engErr || "Pressure–flow network solver, fixed 0.1 s step");
   const c = $("almCnt"); if (c) { c.hidden = !n; c.textContent = n }
@@ -299,5 +313,5 @@ function tick() {
  if (want && want !== preset) { preset = want; try { localStorage.setItem("looplab.layout.cur", want) } catch (_) { /* not kept */ } applyLayout() }
 }
 setInterval(() => poke(), 500);
-settings.subscribe(() => { renderRibbon(); poke() });
+settings.subscribe(k => { renderRibbon(); if (k === "density" || k === null) { applyLayout(); if (ctx().open) requestAnimationFrame(() => runCmd("view.fit")) } poke() });
 export function initShell() { renderQA(); renderRibbon(); applyLayout(); status() }

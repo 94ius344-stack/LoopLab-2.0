@@ -59,7 +59,7 @@ export function boardText(u) {
   case "tank": { const L = boardLevel(u); return L === null ? "" : `${fmt(L, 0)}%` }
   case "drum": return z.rup ? "RUPTURED" : "";
   case "valve": return z.trip ? "TRIP" : u.p.st === "check" || u.p.st === "orifice" ? "" : `${fmt(command(u), 0)}%`;
-  case "pump": case "comp": return z.trip ? "TRIP" : !u.p.on ? "STOP" : `${fmt(command(u), 0)}%`;
+  case "pump": case "comp": return z.trip ? "TRIP" : !u.p.on ? "STOP" : z.run === false ? "STANDBY" : `${fmt(command(u), 0)}%`;
   case "heater": case "furnace": return z.trip ? "TRIP" : `${fmt(command(u), 0)}%`;
   case "cooler": return `${fmt(command(u), 0)}%`;
   case "product": case "hx": case "filter": return ""
@@ -73,7 +73,7 @@ export function boardHero(u) {
  switch (u.type) {
   case "feed": return [u.p.mode === "F" ? ["FLOW SET", fmt(u.p.F, 2), "L/s"] : ["SUPPLY", fmt(u.p.P, 1), "barg"], ["TEMP", fmt(u.p.T, 0), "°C"]];
   case "valve": return u.p.st === "check" || u.p.st === "orifice" ? [] : [["SIGNAL", z.trip ? "TRIP" : fmt(command(u), 0), "%"]];
-  case "pump": case "comp": return [["STATE", z.trip ? "TRIP" : u.p.on ? "START" : "STOP", ""], ["SPEED SET", fmt(command(u), 0), "%"]];
+  case "pump": case "comp": return [["STATE", z.trip ? "TRIP" : !u.p.on ? "STOP" : z.run === false ? "STANDBY" : "START", ""], ["SPEED SET", fmt(command(u), 0), "%"]];
   case "heater": case "furnace": case "cooler": return [["DEMAND", z.trip ? "TRIP" : fmt(command(u), 0), "%"]];
   case "tank": case "drum": case "mixer": case "splitter": return R;
   case "product": case "hx": case "filter": return []

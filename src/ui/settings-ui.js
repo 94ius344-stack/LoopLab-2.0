@@ -26,11 +26,20 @@ function body() {
    row("Confirm before deleting", "Ask before deleting several units, clearing the flowsheet, or removing saved items.", SWT("confirmDelete"));
   case "appearance": return row("Theme", "System follows Windows.", SEG("theme", [["system", "System"], ["light", "Light"], ["dark", "Dark"]])) +
    row("Interface size", "Scales the whole window.", SEG("uiScale", [[90, "90%"], [100, "100%"], [110, "110%"], [125, "125%"]])) +
-   row("Density", "Compact fits more on smaller screens.", SEG("density", [["standard", "Standard"], ["compact", "Compact"]])) +
+   row("Density", "Compact uses a one-row ribbon, smaller text and narrower panels, so more of the window is flowsheet.", SEG("density", [["standard", "Standard"], ["compact", "Compact"]])) +
    row("Typeface", "IBM Plex (bundled) or the Windows system fonts.", SEG("font", [["plex", "IBM Plex"], ["system", "System"]])) +
    row("Reduce motion", "Stops blinking and animated highlights.", SEG("reduceMotion", [["system", "System"], ["on", "On"], ["off", "Off"]]));
   case "workspace": return row("Drawing grid", "Dots on the flowsheet in Build mode.", SWT("grid")) +
-   row("Switch layout with the mode", "Build mode uses the Build layout, Run mode the Simulation layout, lessons and exams the Learning layout.", SWT("autoLayout")) +
+   row("Grid spacing", "", SEG("gridStep", [[10, "Fine"], [20, "Normal"], [40, "Wide"]])) +
+   row("Snap when moving", "Equipment moves in steps of this many units.", SEG("snapStep", [[1, "Off"], [5, "5"], [10, "10"], [20, "20"]])) +
+   row("Alignment guides", "Lines appear when equipment you move is level with other equipment.", SWT("guides")) +
+   row("Connection points", "Free ports show while Ctrl is held, or always in Build mode.", SEG("ports", [["ctrl", "While Ctrl is held"], ["always", "Always"]])) +
+   row("Dragging on empty canvas", "Draws a selection rectangle, or moves the view. The middle and right buttons always move the view; Shift+drag always selects.", SEG("canvasDrag", [["select", "Selects"], ["pan", "Moves the view"]])) +
+   row("Equipment tags", "", SWT("showTags")) +
+   row("Live values at equipment", "", SWT("showValues")) +
+   row("Flow on pipes", "", SWT("showFlows")) +
+   row("Fluid and destination names", "", SWT("showFluids")) +
+      row("Switch layout with the mode", "Build mode uses the Build layout, Run mode the Simulation layout, lessons and exams the Learning layout.", SWT("autoLayout")) +
    row("Collapse the ribbon", "Show only the ribbon tabs; click a tab to open it.", SWT("ribbonMin")) +
    row("Mouse wheel", "Zoom with Ctrl+wheel (wheel scrolls the view), or zoom with the wheel alone.", SEG("wheelZoom", [["ctrl", "Ctrl+wheel zooms"], ["always", "Wheel zooms"]])) +
    row("Layouts", "Choose a layout, or restore every layout to its default panels and sizes.", `<div class="btns" style="margin:0"><button data-cmd="lay.build">Build</button><button data-cmd="lay.simulation">Simulation</button><button data-cmd="lay.analysis">Analysis</button><button data-cmd="lay.learning">Learning</button><button data-sact="layreset">Reset all</button></div>`);
@@ -142,6 +151,8 @@ export function bindPageSettings(doc = document, win = window) {
   root.classList.toggle("nogrid", !settings.get("grid"));
   root.classList.toggle("rm", rm === "on" || (rm === "system" && !!(win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches)));
   root.classList.toggle("compact", settings.get("density") === "compact");
+  for (const [c, k] of [["no-tag", "showTags"], ["no-val", "showValues"], ["no-flow", "showFlows"], ["no-mat", "showFluids"]]) root.classList.toggle(c, !settings.get(k));
+  const gp = doc.getElementById("gp"), gs = settings.get("gridStep"); if (gp) { gp.setAttribute("width", gs); gp.setAttribute("height", gs) }
   root.classList.toggle("sysfont", settings.get("font") === "system");
   const z = settings.get("uiScale") / 100; root.style.zoom = z === 1 ? "" : String(z);
  };

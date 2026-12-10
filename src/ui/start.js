@@ -35,7 +35,7 @@ export function renderStart() {
  const L = recents.list(), R = [...L.filter(e => e.pinned), ...L.filter(e => !e.pinned)], rc = recovery.load(), P = learnProgress(), nx = examCount(), M = loadMine();
  $("home").innerHTML = `<div class="start">
 <section class="s1"><div class="sbrand"><span class="brand"><i></i>LoopLab</span><span class="v">2.0</span></div>
-<div class="sbig">${act("file.new", "new", "New project", "Blank flowsheet")}${act("file.open", "open", "Open…", "Project file")}${act("file.paste", "import", "Paste project text")}</div>
+<div class="sbig">${act("file.new", "new", "New project", "Build and simulate a process")}${act("file.newDraw", "rename", "New diagram", "Draw only; simulate later if you like")}${act("file.open", "open", "Open…", "Project file")}${act("file.paste", "import", "Paste project text")}</div>
 <h2>Exams</h2><div class="sbig">${act("exam.join", "join", "Join exam", "Code and exam file")}${act("exam.create", "exam", "Create exam", "For instructors")}${nx ? act("exam.manage", "table", `Manage exams (${nx})`, "Files, results, review") : ""}</div>
 <h2>Help</h2><div class="sbig">${act("help.start", "book", "Getting started")}${act("help.docs", "help", "Documentation")}${act("help.about", "info", "About")}</div>
 <div class="sfoot">© 2026 Nour Mustafa. All rights reserved.<br>LoopLab — Process Control Training &amp; Simulation.</div></section>

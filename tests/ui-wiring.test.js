@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { PANELS, PRESETS } from "../src/app/layout.js";
 import { ALIGN } from "../src/app/arrange.js";
 import { FAULTS } from "../src/core/faults.js";
+import { UTILS } from "../src/core/rules.js";
 import { SECTIONS } from "../src/ui/library.js";
 import { normCombo, RESERVED } from "../src/app/commands.js";
 
@@ -22,10 +23,11 @@ function registered() {
  for (const p in PRESETS) ids.add(`lay.${p}`);
  for (const p in PANELS) ids.add(`panel.${p}`);
  for (const k in FAULTS) ids.add(`fault.${k}`);
+ for (const k in UTILS) ids.add(`util.${k}`);
  for (const m of ["man", "auto", "cas"]) ids.add(`ctl.${m}`);
  return ids
 }
-const ID = /^(file|edit|build|arr|sim|ctl|safe|u|v|p|fault|an|learn|exam|lay|panel|view|app|help)\.[A-Za-z0-9.]+$/;
+const ID = /^(file|edit|build|arr|sim|ctl|safe|u|v|p|fault|an|learn|exam|lay|panel|view|app|help|proj|util)\.[A-Za-z0-9.]+$/;
 
 test("every command id used by the shell, start screen, help and settings is registered", () => {
  const ids = registered(), used = new Set();

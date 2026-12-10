@@ -24,14 +24,18 @@ export const ITEMS={
  lsw:{t:"tx",p:{k:"LT",sw:true,pre:"LSH",h:80},l:"Lvl switch"},psw:{t:"tx",p:{k:"PT",sw:true,pre:"PSH"},l:"Prs switch"},tsw:{t:"tx",p:{k:"TT",sw:true,pre:"TSH"},l:"Tmp switch"},fsw:{t:"tx",p:{k:"FT",sw:true,pre:"FSL"},l:"Flow switch"},
  pg:{t:"tx",p:{k:"PT",ind:true,pre:"PI"},l:"P gauge"},tg:{t:"tx",p:{k:"TT",ind:true,pre:"TI"},l:"T gauge"},lg:{t:"tx",p:{k:"LT",ind:true,pre:"LG"},l:"Lvl glass"},
  pid:{t:"pid",l:"PID"},hic:{t:"hic",l:"Hand st."},ratio:{t:"ratio",l:"Ratio"},sum:{t:"sum",l:"Sum/bias"},gain:{t:"gain",l:"Gain"},split:{t:"split",l:"Split rng"},
- hs:{t:"sel",p:{fn:"HS"},l:"High sel."},ls:{t:"sel",p:{fn:"LS"},l:"Low sel."},ll:{t:"ll",l:"Lead-lag"},diff:{t:"diff",l:"Diff."}};
+ hs:{t:"sel",p:{fn:"HS"},l:"High sel."},ls:{t:"sel",p:{fn:"LS"},l:"Low sel."},ll:{t:"ll",l:"Lead-lag"},diff:{t:"diff",l:"Diff."},
+ /* process logic: an interlock compares a measurement with a limit, logic blocks combine on/off signals */
+ ilk:{t:"trip",p:{role:"ilk",latch:false,dir:"<",lim:20,pre:"IS"},l:"Interlock"},and:{t:"logic",p:{fn:"AND"},l:"AND"},or:{t:"logic",p:{fn:"OR"},l:"OR"},not:{t:"logic",p:{fn:"NOT"},l:"NOT"},latch:{t:"logic",p:{fn:"LATCH"},l:"Latch"},delay:{t:"logic",p:{fn:"DLY",ton:5},l:"Delay"},
+ /* drawing only */
+ note:{t:"note",l:"Text"},area:{t:"area",l:"Area"},arrow:{t:"arrow",l:"Arrow"},gen:{t:"gen",l:"Other equipment"}};
 /* sources by fluid (src/core/chemicals.js), dosing pump, mix tank, pH controller */
 for(const[k,c]of Object.entries(CHEMICALS))ITEMS["chem:"+k]={t:"feed",p:{mode:"P",P:3,pH:c.pH,cp:c.cp,T:c.T,chem:k,pre:c.pre,ico:c.ico},l:c.s};
 Object.assign(ITEMS,{dose:{t:"pump",p:{st:"pd",Fpd:2,pre:"P"},l:"Dosing pump"},mixtank:{t:"tank",p:{style:"reactor",heater:false,pre:"TK"},l:"Mix tank"},phc:{t:"pid",p:{sp:7,pre:"AIC"},l:"pH ctrl"}});
 export const SECTIONS=[["STREAMS",["feed","product","flare","drain"]],["VESSELS",["tank","reactor","mixtank","drum","bullet","sphere","mixer","splitter"]],
  ["VALVES",["valve","bfly","xv","globe","gate","ball","plug","diaph","needle","check","orifice","filter"]],["MOVERS",["pump","pdpump","dose","comp","blower"]],
  ["HEAT",["hx","plate","heater","steamh","cooler","aircool","furnace"]],["SAFETY",["psv","rd","bpr","prv","trip","esd"]],
- ["SENSORS",["tx:FT","tx:LT","tx:PT","tx:TT","tx:pH","tx:x","lsw","psw","tsw","fsw","pg","tg","lg"]],["CONTROL",["pid","phc","hic","ratio","sum","gain","split","hs","ls","ll","diff"]]];
+ ["SENSORS",["tx:FT","tx:LT","tx:PT","tx:TT","tx:pH","tx:x","lsw","psw","tsw","fsw","pg","tg","lg"]],["CONTROL",["pid","phc","hic","ratio","sum","gain","split","hs","ls","ll","diff","ilk","and","or","not","latch","delay"]],["DRAWING",["note","area","arrow","gen"]]];
 /* add-next buttons, by unit type: [label, action] */
 const DOWN=[["Product","it:product"],["Tank","it:tank"],["Valve","it:valve"],["Pump","it:pump"],["Flow","it:tx:FT"],["Temp.","it:tx:TT"]];
 export const NEXT={

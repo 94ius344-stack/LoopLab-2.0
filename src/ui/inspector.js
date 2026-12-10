@@ -8,17 +8,37 @@ import { limit } from "../storage/import-export.js";
 import { tuneAsync } from "../control/tune-client.js";
 import { ui, $, fmt, pd, rec, building } from "./state.js";
 import { midOf, sumF, outS } from "./canvas.js";
-import { snap, changed, select, selectedUnits } from "./edit.js";
+import { snap, changed, select, selectedUnits, selectedLinks, drawing } from "./edit.js";
 import { freshRange, targetName, startPick, done, addSensor, del } from "./build.js";
 import { toast } from "./sheets.js";
 import { materialOf, destOf, DESTS, setDesign, designOf, offDesign, toDesign, holdDesign, isStream, mixText, isEdited, PROPS } from "../core/materials.js";
 import { openSpec } from "./stream-spec.js";
-import { modelOf } from "../core/models.js";
+import { modelOf, DYN, eOfPH } from "../core/models.js";
+import { sourcesOf } from "../core/materials.js";
+import { hasNozzles } from "../engine.js";
+import { renameInRules } from "../core/rules.js";
 import { scn, mine, setWhy, opWhy, editWhy, addWhy, crewHTML, crewTo, crewLine, boardHero, boardLevel } from "./access.js";
 import { opOf } from "../scenarios/policy.js";
 const szL=()=>ui.fs&&modelOf(ui.fs).hyd==="sqrt"?"Size L/s at 1 bar":"Size L/s per bar";
 /* Build mode changes the design; while the plant runs only the operating value moves and the design is remembered. */
 function put(u,k,v){if(!isStream(u)||scn()){u.p[k]=v;return}if(building()){if(["F","P","T"].includes(k))setDesign(u,k,v);else u.p[k]=v;return}const keep=holdDesign(ui.fs);u.p[k]=v;keep()}
+/* dynamic equipment: value shown and stepped from when the unit has none of its own */
+const dynV=(u,k)=>k==="vol"?DYN[u.type]:DYN[k],isDyn=()=>!!modelOf(ui.fs).dyn;
+const DNUM=(l,k,u,st)=>isDyn()?NUM(l,k,{...u,p:{...u.p,[k]:u.p[k]??dynV(u,k)}},st):"";
+/** pH means something only where a source with a pH reaches this place. */
+const hasPH=id=>{const S=sourcesOf(ui.fs,id);return!S.length||S.some(x=>!materialOf(x).noPH)};
+/** Excess acid or base of a pH, mmol/L. Only the strong acid/base model has real amounts. */
+const acid=pH=>{const e=eOfPH(pH)*1000;return Math.abs(e)<5e-4?["neutral",""]:[`${+Math.abs(e).toPrecision(3)} mmol/L`,e<0?"acid":"base"]};
+/** What is in a vessel: only values the engine calculates. */
+export function contents(u){const z=u.s,R=[],ad=(l,v)=>R.push(`<tr><td>${l}</td><td class="n">${v}</td></tr>`),mix=mixText(ui.fs,u.id),pn=pHOf(z.c),net=(z.Fin||0)-(z.Fout||0),dur=s=>s<90?`${fmt(s,0)} s`:s<5400?`${fmt(s/60,0)} min`:`${fmt(s/3600,1)} h`;
+ if(mix)ad("Fed by",esc(mix));
+ if(u.type==="tank"){const Vm=vmax(u);ad("Volume",`${fmt(z.V,0)} of ${fmt(Vm,0)} L`);
+  if(hasPH(u.id)&&z.V>0.5){ad("pH",fmt(pn,2));if(modelOf(ui.fs).pH==="strong"){const[a,b]=acid(pn);ad(b?`Excess ${b}`:"Acid and base",b?`${a}, ${+(Math.abs(eOfPH(pn))*z.V).toPrecision(3)} mol`:"neutral")}}
+  if(z.x>1e-4)ad("Composition tracer",`${fmt(z.x*100,1)} %, ${fmt(z.x*z.V,0)} L`);
+  if(!building()&&Math.abs(net)>0.005){const s=net>0?(Vm-z.V)/net:z.V/-net;if(s<14400)ad(net>0?"Full in":"Empty in",dur(s))}
+  for(const[k,l]of[["spill","Overflowed"],["leak","Leaked"],["evap","Boiled off"]])if(z[k]>0.05)ad(l,`${fmt(z[k],0)} L`)}
+ else{ad("Temperature",`${fmt(z.T,1)} °C`);ad("Gas held, at 1 bar",`${fmt(u.p.C*z.P,0)} L`);if(z.vent>0.05)ad("Lost from the burst shell",`${fmt(z.vent,0)} L`)}
+ return`<div class="sub">CONTENTS</div><table class="kv ct">${R.join("")}</table>`}
 const UN={F:"L/s",P:"barg",T:"°C"};
 const dsgHTML=u=>{const L=offDesign(u);return L.length?`<div class="dsg"><span>Design ${L.map(k=>`${fmt(designOf(u,k),k==="T"?0:2)} ${UN[k]}`).join(" · ")}</span>${BT("dsgn","Use design","",L.some(k=>setWhy(u,k)))}</div>`:""};
 function matHTML(u){const b=`<div class="btns">${BT("spec","Specification…")}</div>`;
@@ -29,16 +49,16 @@ export const H=(l,v,u,c)=>`<div${c?` class="${c}"`:""}><span>${l}</span><b>${v}<
 export const bar=(pct,cls,mark)=>`<div class="bar${cls?" "+cls:""}"><i style="width:${clamp(pct||0,0,100)}%"></i>${mark!==undefined?`<em style="left:${clamp(mark,0,100)}%"></em>`:""}</div>`;
 const boardH=L=>L.length?`<div class="hero">${L.map(([l,v,u])=>H(esc(l),v,u)).join("")}</div>`:`<p class="note mu">No instrument here.</p>`;
 export function heroHTML(){if(!ui.sel||!ui.fs)return"";
- if(ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s);if(!s)return"";if(scn())return boardH(boardHero(s));const z=s.s;return`<div class="hero">${H("FLOW",fmt(z.F,2),"L/s")+H("TEMP",fmt(z.T,1),"°C")+H("PRESS",fmt(z.P-PATM,2),"barg")+H("pH",fmt(pHOf(z.c),2))}</div>`}
+ if(ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s);if(!s)return"";if(scn())return boardH(boardHero(s));const z=s.s;return`<div class="hero">${H("FLOW",fmt(z.F,2),"L/s")+H("TEMP",fmt(z.T,1),"°C")+H("PRESS",fmt(z.P-PATM,2),"barg")+(hasPH(s.id)?H("pH",fmt(pHOf(z.c),2)):"")}</div>`+(modelOf(ui.fs).pH==="strong"&&hasPH(s.id)&&Math.abs(pHOf(z.c)-7)>0.05?`<p class="note mu">Carries ${acid(pHOf(z.c)).join(" excess ")}</p>`:"")}
  if(ui.sel.g)return"";const u=unitBy(ui.fs,ui.sel.u);if(!u)return"";if(scn()){const b=boardHero(u);if(b)return boardH(b)+(u.type==="tank"&&boardLevel(u)!==null?bar(boardLevel(u),"pv"):"")}const z=u.s,io=ui.cmp.io[u.id]||{},o=outS(u);let h="";
  switch(u.type){
  case"feed":h=H("FLOW",fmt(sumF(io.outs),2),"L/s")+H("TEMP",fmt(u.p.T,0),"°C")+(o?H("PRESS",fmt(o.s.P-PATM,2),"barg"):"")+(materialOf(u).noPH?"":H("pH",fmt(u.p.pH,1),""));break;
  case"product":{const s=ui.fs.streams.find(x=>x.b[0]===u.id);h=H("FLOW",fmt(sumF(io.ins),2),"L/s")+(s?H("TEMP",fmt(s.s.T,1),"°C"):"");break}
- case"tank":{const L=z.V/vmax(u)*100;return`<div class="hero">${H("LEVEL",fmt(L,1),"%")+H("TEMP",fmt(z.T,1),"°C")+H("IN",fmt(z.Fin,2),"L/s")+H("OUT",fmt(z.Fout,2),"L/s")}</div>${bar(L,"pv")}`}
- case"drum":h=H("PRESS",z.rup?"RUPT":fmt(z.P-PATM,2),"barg")+H("IN",fmt(z.Fin,2),"L/s")+H("OUT",fmt(z.Fout,2),"L/s");break;
+ case"tank":{const L=z.V/vmax(u)*100;return`<div class="hero">${H("LEVEL",fmt(L,1),"%")+H("TEMP",fmt(z.T,1),"°C")+H("IN",fmt(z.Fin,2),"L/s")+H("OUT",fmt(z.Fout,2),"L/s")}</div>${bar(L,"pv")}${contents(u)}`}
+ case"drum":return`<div class="hero">${H("PRESS",z.rup?"RUPT":fmt(z.P-PATM,2),"barg")+H("IN",fmt(z.Fin,2),"L/s")+H("OUT",fmt(z.Fout,2),"L/s")}</div>${contents(u)}`;
  case"valve":return`<div class="hero">${H("OPEN",z.trip?"TRIP":fmt(z.open,0),"%")+H("FLOW",fmt(z.F,2),"L/s")+H("ΔP",fmt(z.dP,2),"bar")}</div>${bar(z.open)}`;
  case"psv":h=H("STATE",z.burst?"BURST":z.open>0.5?"OPEN":"SHUT")+H("FLOW",fmt(z.F,2),"L/s")+H("SET",fmt(u.p.set,1),"barg");break;
- case"pump":case"comp":h=H("STATE",z.trip?"TRIP":u.p.on?"RUN":"STOP")+H("FLOW",fmt(z.F,2),"L/s")+H("SPEED",fmt(z.spd??100,0),"%");break;
+ case"pump":case"comp":h=H("STATE",z.trip?"TRIP":!u.p.on?"STOP":z.run===false?"STANDBY":"RUN")+H("FLOW",fmt(z.F,2),"L/s")+H("SPEED",fmt(z.spd??100,0),"%");break;
  case"hx":h=H("DUTY",fmt(Math.abs(z.Q||0),0),"kW")+H("TUBE OUT",fmt(z.tO,1),"°C")+H("SHELL OUT",fmt(z.sO,1),"°C");break;
  case"heater":case"furnace":h=H("DUTY",fmt(z.Q,0),"kW")+(o?H("OUT",fmt(o.s.T,1),"°C"):"");break;
  case"cooler":h=o?H("OUT",fmt(o.s.T,1),"°C"):"";break;
@@ -47,7 +67,8 @@ export function heroHTML(){if(!ui.sel||!ui.fs)return"";
  case"pid":{const inf=info(ui.cmp,srcOf(ui.cmp,u,"pv"));const pv=z.pv===undefined?undefined:fromPct(inf,z.pv);
   return`<div class="hero">${H("PV",fmt(pv,inf.d),esc(inf.u),"pv")+H("SP",fmt(u.p.sp,inf.d),esc(inf.u))+H("OP",fmt(u.p.op,0),"%","op")}</div>${bar(z.pv,"pv",z.spP)}${bar(u.p.op)}`}
  case"hic":h=H("OP",fmt(u.p.op,0),"%","op");break;
- case"trip":return`<div class="st0${z.tr?" t":""}">${z.tr?"TRIPPED":"NORMAL"}${u.p.byp?" · BYPASSED":""}</div>`;
+ case"logic":return`<div class="st0">${z.q?"ON":"OFF"}</div>`;
+ case"trip":if(u.p.role==="ilk")return`<div class="st0">${z.tr?"ON":"OFF"}${u.p.byp?" · BYPASSED":""}</div>`;return`<div class="st0${z.tr?" t":""}">${z.tr?"TRIPPED":"NORMAL"}${u.p.byp?" · BYPASSED":""}</div>`;
  case"esd":return`<div class="st0${u.p.on?" t":""}">${u.p.on?"ESD ACTIVE":"ARMED"}</div>`;
  case"sum":case"gain":case"sel":case"ll":h=H("OUT",fmt(z.out&&z.out.out,1),"%");break;
  case"ratio":h=H("RATIO",fmt(z.R,3))+H("OUT",fmt(z.out&&z.out.out,1),"%");break;
@@ -93,19 +114,24 @@ export function designHTML(u){/* build-only settings */
  switch(u.type){
  case"tank":return MORE(NUM("Area m²","area",u,0.5)+NUM("Height m","height",u,0.5)+NUM("Start level %","L0",u,5)+(u.p.heater?NUM("Heat max kW","Qmax",u,100):""));
  case"drum":return MORE(NUM("Capacity L/bar","C",u,10)+NUM("MAWP barg","mawp",u,0.5));
- case"valve":return(u.p.st==="check"?"":MORE(NUM(szL(),"Gmax",u,stepOf(u.p.Gmax))+(MANV.has(u.p.st)?"":SEL("Trim","ch",u,[["lin","Linear"],["eq","Equal %"]])+SEL("Fail","fail",u,[["FC","Fail closed"],["FO","Fail open"]]))));
+ case"valve":return(u.p.st==="check"?"":MORE(NUM(szL(),"Gmax",u,stepOf(u.p.Gmax))+(MANV.has(u.p.st)?"":SEL("Trim","ch",u,[["lin","Linear"],["eq","Equal %"]])+SEL("Fail","fail",u,[["FC","Fail closed"],["FO","Fail open"]]))+(u.p.st==="orifice"?"":DNUM("Stroke time s","stroke",u,1))));
  case"psv":return NUM(u.p.st==="prv"?"Outlet barg":"Set barg","set",u,0.5)+MORE(NUM(szL(),"Gmax",u,1));
- case"pump":return MORE(u.p.st==="pd"?NUM("Rate L/s","Fpd",u,0.5):NUM("Head bar","head",u,0.5)+NUM("Max flow L/s","Fr",u,1));
- case"comp":return MORE(NUM("Head bar","head",u,0.5)+NUM("Max flow L/s","Fr",u,5));
+ case"pump":return MORE(u.p.st==="pd"?NUM("Rate L/s","Fpd",u,0.5):NUM("Head bar","head",u,0.5)+NUM("Max flow L/s","Fr",u,1)).replace("</details>",DNUM("Run-up time s","ramp",u,1)+"</details>");
+ case"comp":return MORE(NUM("Head bar","head",u,0.5)+NUM("Max flow L/s","Fr",u,5)+DNUM("Run-up time s","ramp",u,1));
  case"hx":return MORE(NUM("UA kW/K","UA",u,1));
- case"heater":case"furnace":return MORE(NUM("Max kW","Qmax",u,100));
+ case"heater":case"furnace":return MORE(NUM("Max kW","Qmax",u,100)+DNUM("Liquid held L","vol",u,10));
  case"cooler":return MORE(NUM("Coolant °C","Tcw",u,5)+NUM("Effectiveness","eff",u,0.05));
  case"filter":return MORE(NUM("Size L/s·bar","G",u,5)+NUM("Fouling","foul",u,0.5));
  case"tx":{const V=VARS[u.p.v];return`<div class="row"><label>On</label><b class="tune">${esc(targetName(u))}</b></div><div class="btns">${BT("reatt","Re-attach")}</div>`+
   `<div class="sub">ALARMS ${esc(V.u)}</div>`+OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)+
   MORE(NUM("Range low","lo",u,stepOf(u.p.hi))+NUM("Range high","hi",u,stepOf(u.p.hi))+(KINDS[u.p.k].v.length>1?SEL("Measures","v",u,KINDS[u.p.k].v.map(v=>[v,VARS[v].n])):"")+`<div class="btns">${BT("arange","Auto range")}</div>`)}
  case"pid":return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",u));
- case"trip":return SEL("Trips when","dir",u,[[">","above"],["<","below"]])+NUM("Limit","lim",u,stepOf(u.p.lim))+SW("Latch","latch",u);
+ case"logic":return SEL("Function","fn",u,[["AND","AND, both on"],["OR","OR, either on"],["NOT","NOT, opposite of A"],["LATCH","Latch, A sets, B resets"],["DLY","Delay of A"]])+NUM("On delay s","ton",u,1)+NUM("Off delay s","toff",u,1);
+ case"note":return`<div class="sub">TEXT</div><textarea data-k="txt" class="tx" rows="4" maxlength="600">${esc(u.p.txt)}</textarea>`+NUM("Size","size",u,1);
+ case"gen":return`<label class="mf"><span>Name in the symbol</span><input data-k="txt" maxlength="40" value="${esc(u.p.txt)}"></label><p class="note mu">Drawing only. Nothing flows through it.</p>`;
+ case"area":return`<label class="mf"><span>Title</span><input data-k="txt" maxlength="60" value="${esc(u.p.txt)}"></label>`+NUM("Width","w",u,20)+NUM("Height","h",u,20);
+ case"arrow":return`<label class="mf"><span>Label</span><input data-k="txt" maxlength="60" value="${esc(u.p.txt)}"></label>`+NUM("Length","w",u,10)+NUM("Turn °","rot",u,15);
+ case"trip":return SEL("Used as","role",{...u,p:{...u.p,role:u.p.role||""}},[["","Safety trip"],["ilk","Process interlock"]])+SEL(u.p.role==="ilk"?"On when":"Trips when","dir",u,[[">","above"],["<","below"]])+NUM("Limit","lim",u,stepOf(u.p.lim))+SW("Latch","latch",u);
  case"sum":return MORE(NUM("ka","ka",u,0.1)+NUM("kb","kb",u,0.1)+NUM("b0 %","b0",u,1)+`<div class="btns">${BT("zero","Zero b0")}</div>`);
  case"gain":return NUM("k","k",u,0.1)+NUM("Bias %","b",u,1);
  case"ratio":return MORE(NUM("R @ 0%","rlo",u,0.1)+NUM("R @ 100%","rhi",u,0.1));
@@ -115,34 +141,34 @@ export function designHTML(u){/* build-only settings */
 /** Settings an operator or engineer also changes while the plant runs: tuning and alarm limits. */
 export function runHTML(u){if(u.type==="pid")return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",u)).replace("More","Tuning");
  if(u.type==="tx")return MORE(OPT("HH","hh",u)+OPT("H","h",u)+OPT("L","l",u)+OPT("LL","ll",u)).replace("More",`Alarm limits ${esc(VARS[u.p.v].u)}`);return""}
-export function typeName(u){const it=Object.values(ITEMS).find(I=>I.t===u.type&&(I.p&&I.p.st?I.p.st===u.p.st:!u.p.st)&&(I.p&&I.p.style?I.p.style===u.p.style:!u.p.style));if(u.type==="tx")return u.p.sw?"Switch":u.p.ind?"Gauge":KINDS[u.p.k].n.replace(" transmitter","");return it?it.l:TYPES[u.type].n}
+export function typeName(u){if(u.type==="logic")return"Logic";if(u.type==="trip")return u.p.role==="ilk"?"Interlock":"Trip";const it=Object.values(ITEMS).find(I=>I.t===u.type&&(I.p&&I.p.st?I.p.st===u.p.st:!u.p.st)&&(I.p&&I.p.style?I.p.style===u.p.style:!u.p.style));if(u.type==="tx")return u.p.sw?"Switch":u.p.ind?"Gauge":KINDS[u.p.k].n.replace(" transmitter","");return it?it.l:TYPES[u.type].n}
 export function renderInsp(){const el=$("insp");if(!ui.fs||!ui.sel){el.innerHTML="";return}const B=building();
- if(ui.msel.length){const L=selectedUnits();el.innerHTML=`<div class="ih"><span class="tg">${L.length} selected</span><span class="sp"></span><button class="ib" data-act="close" aria-label="Clear selection">×</button></div><div class="ib2"><div class="plist">${L.map(u=>`<div class="pr"><span></span><span class="t">${esc(u.tag)}</span><span class="v">${esc(typeName(u))}</span></div>`).join("")}</div>${B?`<p class="note mu">Build › Arrange aligns or spaces these units. Drag any of them to move all.</p><div class="btns">${BT("del",`Delete ${L.length}`,"bad")}</div>`:""}</div>`;return}
+ const nl=selectedLinks().length;if(ui.msel.length||ui.lsel.length){const L=selectedUnits(),N=L.length+nl;el.innerHTML=`<div class="ih"><span class="tg">${N} selected</span><span class="sp"></span><button class="ib" data-act="close" aria-label="Clear selection">×</button></div><div class="ib2"><div class="plist">${L.map(u=>`<div class="pr"><span></span><span class="t">${esc(u.tag)}</span><span class="v">${esc(typeName(u))}</span></div>`).join("")}${nl?`<div class="pr"><span></span><span class="t">${nl} connection${nl>1?"s":""}</span><span class="v"></span></div>`:""}</div>${B?`<p class="note mu">Build › Arrange aligns or spaces these units. Drag any of them to move all.</p><div class="btns">${BT("del",`Delete ${N}`,"bad")}</div>`:""}</div>`;return}
  const head=(t,ty,ed)=>`<div class="ih">${ed?`<input class="tg" data-k="tag" value="${esc(t)}" aria-label="Tag"${B?"":" readonly"}>`:`<span class="tg">${esc(t)}</span>`}<span class="sp"></span><span class="ty">${esc(ty)}</span><button class="ib" data-act="close" aria-label="Close">×</button></div>`;
  if(ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s);if(!s){el.innerHTML="";return}const a=unitBy(ui.fs,s.a[0]),b=unitBy(ui.fs,s.b[0]);
-  el.innerHTML=head(`${a&&a.tag} → ${b&&b.tag}`,"Stream")+`<div class="ib2"><div id="live">${heroHTML()}</div>`+(B||!addWhy("tx:FT")?`${mixText(ui.fs,s.id)?`<p class="note mu">From ${esc(mixText(ui.fs,s.id))}</p>`:""}<div class="sub">MEASURE</div><div class="nx">${[["Flow","tx:FT"],["Temp.","tx:TT"],["Press.","tx:PT"]].map(([l,i])=>`<button data-sen="${i}">+ ${l}</button>`).join("")}</div>${B||!editWhy(s)?`<div class="btns">${BT("del","Delete","bad")}</div>`:""}`:"")+`</div>`;return}
+  el.innerHTML=head(`${a&&a.tag} → ${b&&b.tag}`,"Stream")+`<div class="ib2"><div id="live">${drawing()?"":heroHTML()}</div>`+(B&&isDyn()&&!drawing()?`<div class="row"><label>Pipe volume L</label><input class="num" inputmode="decimal" data-vol value="${s.vol??DYN.pipe}"></div>`:"")+(B||!addWhy("tx:FT")?`${mixText(ui.fs,s.id)?`<p class="note mu">From ${esc(mixText(ui.fs,s.id))}</p>`:""}<div class="sub">MEASURE</div><div class="nx">${[["Flow","tx:FT"],["Temp.","tx:TT"],["Press.","tx:PT"]].map(([l,i])=>`<button data-sen="${i}">+ ${l}</button>`).join("")}</div>${B||!editWhy(s)?`<div class="btns">${BT("del","Delete","bad")}</div>`:""}`:"")+`</div>`;return}
  if(ui.sel.g){const g=ui.fs.signals.find(x=>x.id===ui.sel.g);if(!g){el.innerHTML="";return}const a=unitBy(ui.fs,g.a[0]),b=unitBy(ui.fs,g.b[0]);
   el.innerHTML=head(`${a&&a.tag} → ${b&&b.tag}`,"Signal")+`<div class="ib2">${B||!editWhy(g)?`<div class="btns">${BT("del","Delete","bad")}</div>`:""}</div>`;return}
  const u=unitBy(ui.fs,ui.sel.u);if(!u){el.innerHTML="";return}
- el.innerHTML=head(u.tag,typeName(u),true)+`<div class="ib2"><div id="live">${heroHTML()}</div>`+
-  opHTML(u)+(B||(mine(u)&&!editWhy(u))?designHTML(u)+`<div class="btns">${BT("flip","⇋ Flip")}${BT("del","Delete","bad")}</div>`:runHTML(u))+(scn()?crewHTML(u):"")+`</div>`}
+ el.innerHTML=head(u.tag,typeName(u),true)+`<div class="ib2"><div id="live">${drawing()||TYPES[u.type].draw?"":heroHTML()}</div>`+
+  (drawing()||TYPES[u.type].draw?"":opHTML(u))+(B||(mine(u)&&!editWhy(u))?(drawing()&&!TYPES[u.type].draw?`<p class="note mu">Part of a drawing. Make it a simulation in the Build tab to give it values.</p>`:designHTML(u))+(hasNozzles(u)?`<div class="sub">NOZZLES</div><p class="note mu">Release a pipe anywhere on the shell, or move a nozzle by dragging it.</p><div class="btns">${BT("noz",ui.noz===u.id?"Done":"Move nozzles",ui.noz===u.id?"on":"")}${u.np?BT("noz0","Reset positions"):""}</div>`:"")+`<div class="btns">${BT("flip","⇋ Flip")}${BT("del","Delete","bad")}</div>`:runHTML(u))+(scn()?crewHTML(u):"")+`</div>`}
 let crewSig="";
 export function liveInsp(){const r=scn();if(r){const s=(r.crew?r.crew.tag+r.crew.until:"")+r.reports.length;if(s!==crewSig){crewSig=s;const a=document.activeElement;if(!(a&&a.closest&&a.closest("#insp")&&a.tagName==="INPUT"))renderInsp();else crewSig=""}const c=$("crewS");if(c)c.textContent=crewLine()}
  if(!ui.sel)return;const e=$("live");if(e)e.innerHTML=heroHTML();const u=ui.sel.u&&unitBy(ui.fs,ui.sel.u);if(u&&u.type==="trip"){const r=document.querySelector('#insp [data-act="reset"]');if(r)r.disabled=!u.s.tr||u.s.hit}}
 export const ins=$("insp");
 ins.addEventListener("pointerdown",e=>{if(e.target.type==="range"&&building())snap()});
 ins.addEventListener("input",e=>{const el=e.target;if(el.type!=="range"||!ui.sel||!ui.sel.u)return;const u=unitBy(ui.fs,ui.sel.u),v=+el.value;if(setWhy(u,el.dataset.k))return;u.p[el.dataset.k]=v;if(u.type==="pid"&&el.dataset.k==="op")u.s.I=v-(u.p.kc*(u.s.e||0));const b=el.nextElementSibling;if(b)b.textContent=v});
-ins.addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(!k||!ui.fs||!ui.sel||!ui.sel.u)return;const u=unitBy(ui.fs,ui.sel.u);if(!u)return;{const w=k==="tag"?(building()?"":"Tags are changed in Build mode"):!building()&&!mine(u)&&!opOf(u.type,k)?"Switch to Build mode to change the design":setWhy(u,k);if(w){toast(w,"w");renderInsp();return}}
+ins.addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(el.dataset.vol!==undefined&&building()&&ui.sel&&ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s),v=parseFloat(el.value);if(s&&isFinite(v)){snap();s.vol=clamp(v,0.5,1e5);changed(true)}else renderInsp();return}if(!k||!ui.fs||!ui.sel||!ui.sel.u)return;const u=unitBy(ui.fs,ui.sel.u);if(!u)return;{const w=k==="tag"?(building()?"":"Tags are changed in Build mode"):!building()&&!mine(u)&&!opOf(u.type,k)?"Switch to Build mode to change the design":setWhy(u,k);if(w){toast(w,"w");renderInsp();return}}
  if(el.type==="range"){if(!building())mark(`${u.tag} ${k} ${el.value}`);changed(true);return}
- if(k==="tag"){const t=el.value.trim().slice(0,24);if(!t){el.value=u.tag;return}if(ui.fs.units.some(x=>x!==u&&x.tag===t)){el.classList.add("err");toast("Tag in use","w");return}snap();u.tag=t;el.classList.remove("err");changed(true);return}
+ if(k==="tag"){const t=el.value.trim().slice(0,24);if(!t){el.value=u.tag;return}if(ui.fs.units.some(x=>x!==u&&x.tag===t)){el.classList.add("err");toast("Tag in use","w");return}snap();renameInRules(ui.fs.events,u.tag,t);u.tag=t;el.classList.remove("err");changed(true);return}
  if(building())snap();let v;
- if(el.tagName==="SELECT")v=el.value;else if(el.dataset.opt&&el.value.trim()==="")v=null;else{v=parseFloat(el.value);if(isNaN(v)){renderInsp();return}v=limit(u,k,v)}
+ if(el.tagName==="SELECT"||k==="txt")v=el.value;else if(el.dataset.opt&&el.value.trim()==="")v=null;else{v=parseFloat(el.value);if(isNaN(v)){renderInsp();return}v=limit(u,k,v)}
  put(u,k,v);if(u.type==="tx"&&k==="v")freshRange(u);if(!building())mark(`${u.tag} ${k} ${fmt(v,2)}`);changed(true)});
 ins.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!ui.fs)return;const u=ui.sel&&ui.sel.u?unitBy(ui.fs,ui.sel.u):null;
  if(b.dataset.sen&&ui.sel&&ui.sel.s)return addSensor(b.dataset.sen,null,ui.fs.streams.find(x=>x.id===ui.sel.s));
  if(b.dataset.crew!==undefined&&u){const w=crewTo(u,b.dataset.crew||null,l=>mark(l));if(w)toast(w,"w");renderInsp();return}
  {const f=b.dataset.st||b.dataset.sw;if(f&&u){const w=setWhy(u,f);if(w){toast(w,"w");return}}}
- if(b.dataset.st&&u){if(building())snap();const k=b.dataset.st;let v=limit(u,k,+((+u.p[k]||0)+(+b.dataset.d)).toFixed(4));put(u,k,v);if(!building())mark(`${u.tag} ${k} ${fmt(v,2)}`);changed(true);return}
+ if(b.dataset.st&&u){if(building())snap();const k=b.dataset.st;let v=limit(u,k,+((+(u.p[k]??dynV(u,k))||0)+(+b.dataset.d)).toFixed(4));put(u,k,v);if(!building())mark(`${u.tag} ${k} ${fmt(v,2)}`);changed(true);return}
  if(b.dataset.sw&&u){if(building())snap();const k=b.dataset.sw;u.p[k]=!u.p[k];if(u.type==="tank"&&k==="heater"&&!u.p.heater&&!scn())ui.fs.signals=ui.fs.signals.filter(g=>!(g.b[0]===u.id&&g.b[1]==="q"));if(!building())mark(`${u.tag} ${k} ${u.p[k]?"on":"off"}`);changed(true);return}
  const a=b.dataset.act;if(!a)return;inspAct(a,u,b.dataset)});
 /** Actions on the selected item. Used by the Properties panel buttons and by ribbon commands (one implementation). */
@@ -153,6 +179,8 @@ export function inspAct(a,u,d={}){
  {const w=actWhy(a,u,d);if(w){toast(w,"w");return}}
  if(a==="close")select(null);
  else if(a==="del")del();
+ else if(a==="noz"&&u){ui.noz=ui.noz===u.id?null:u.id;ui.dirty=true;renderInsp()}
+ else if(a==="noz0"&&u){snap();delete u.np;changed(true)}
  else if(a==="flip"&&u){snap();u.flip=!u.flip;changed(true)}
  else if(a==="trend"&&u){ui.fs.trend=ui.fs.trend||[];const i=ui.fs.trend.indexOf(u.id);i>=0?ui.fs.trend.splice(i,1):ui.fs.trend.push(u.id);ui.mod=true;renderInsp()}
  else if(a==="mode"&&u){u.p.mode=d.m;u.s.shed=false;mark(`${u.tag} ${u.p.mode}`);changed(true)}
@@ -169,6 +197,6 @@ export function inspAct(a,u,d={}){
  else if(a==="spec"&&u)openSpec(u);
  else if(a==="dsgn"&&u){if(building())snap();toDesign(u);if(!building())mark(`${u.tag} back to design values`);changed(true)}
  else if(a==="clean"&&u){u.s.k=1;mark(`${u.tag} cleaned`);changed(true)}}
-export function mark(l){ui.fs.ev=ui.fs.ev||[];ui.fs.ev.push({t:ui.fs.t,l});if(ui.fs.ev.length>30)ui.fs.ev.shift();rec.record({t:ui.fs.t,label:l})}
+export function mark(l){ui.fs.ev=ui.fs.ev||[];ui.fs.ev.push({t:ui.fs.t,l});if(ui.fs.ev.length>100)ui.fs.ev.shift();rec.record({t:ui.fs.t,label:l})}
 
 /* ---------- palette ---------- */

@@ -8,14 +8,14 @@ import { snapG } from "../storage/import-export.js";
 import { tuneAsync } from "../control/tune-client.js";
 import { ui, $, pd, building } from "./state.js";
 import { isFree, compatible, whyNot, midOf } from "./canvas.js";
-import { snap, feedRule, changed, select, openInsp, viewCenter, ensureVisible, streamAt, selectedUnits } from "./edit.js";
+import { snap, feedRule, changed, select, openInsp, viewCenter, ensureVisible, streamAt, selectedUnits, selectedLinks, drawing } from "./edit.js";
 import { toast } from "./sheets.js";
 import { openSpec } from "./stream-spec.js";
 import { scn, editable, editWhy, addWhy, linkWhy } from "./access.js";
 
 export function mk(it,x,y){const I=ITEMS[it];const p={...(I.p||{})};if(I.t==="tx"){p.v=p.v||KINDS[p.k].v[0]}if(I.t==="pid")p.cm=false;return addUnit(ui.fs,I.t,snapG(x),snapG(y),p)}
 export function findFree(type,x,y){const b=TYPES[type].box;const segs=[];for(const s of ui.fs.streams){const p=s._p||route(ui.fs,s.a,s.b);for(let i=0;i<p.length-1;i++)segs.push([p[i],p[i+1]])}
- const hits=(cx,cy)=>{const B=[cx+b[0]-8,cy+b[1]-8,cx+b[2]+8,cy+b[3]+8];return ui.fs.units.some(o=>{const O=boxOf(o,18);return B[0]<O[2]&&B[2]>O[0]&&B[1]<O[3]&&B[3]>O[1]})||segs.some(([A,C])=>segHits(A.x,A.y,C.x,C.y,B))};
+ const hits=(cx,cy)=>{const B=[cx+b[0]-8,cy+b[1]-8,cx+b[2]+8,cy+b[3]+8];return ui.fs.units.some(o=>{if(type==="area"||o.type==="area")return false;const O=boxOf(o,18);return B[0]<O[2]&&B[2]>O[0]&&B[1]<O[3]&&B[3]>O[1]})||segs.some(([A,C])=>segHits(A.x,A.y,C.x,C.y,B))};
  const offs=[[0,0],[0,90],[0,-90],[100,0],[0,180],[0,-180],[100,90],[100,-90],[200,0],[-100,90],[0,270],[200,180],[-100,-90]];for(const[dx,dy]of offs)if(!hits(x+dx,y+dy))return{x:snapG(x+dx),y:snapG(y+dy)};return{x:snapG(x),y:snapG(y+300)}}
 export function flowsNow(){const f2=structuredClone(ui.fs),c2=compile(f2);f2.units.forEach(x=>initState(x));run(f2,c2,1);return f2}
 export function insertInline(it,hit){const p=hit.s._p,A=p[hit.n.i],B=p[hit.n.i+1],hz=A.y===B.y;
@@ -67,7 +67,7 @@ export function smartAdd(it){if(!ui.fs)return;const I=ITEMS[it];if(!I)return;{co
  if(I.t==="tx"){u.p.tg=null;toast(`${u.tag} placed · drag it onto the equipment or pipe it measures`)}
  done(u);specNew(u)}
 /** A new source is specified at once. */
-const specNew=u=>{if(u&&u.type==="feed"&&unitBy(ui.fs,u.id))openSpec(unitBy(ui.fs,u.id),true)};
+const specNew=u=>{if(drawing())return;if(u&&u.type==="feed"&&unitBy(ui.fs,u.id))openSpec(unitBy(ui.fs,u.id),true)};
 /** Ends a dragged pipe on empty canvas: an outlet gets a product there, an inlet gets a feed. */
 export function dropOpen(x,y){const c=ui.connecting;if(!c||c.k!=="p")return false;const from=unitBy(ui.fs,c.u);if(!from)return false;const out=c.d==="out";{const w=addWhy(out?"product":"feed");if(w){toast(w,"w");return false}}
  snap();const z=findFree(out?"product":"feed",x+(out?30:-30),y),u=mk(out?"product":"feed",z.x,z.y);
@@ -112,16 +112,15 @@ export function handlePort(uid,pn){const u=unitBy(ui.fs,uid),p=portOf(u,pn);if(!
  if(ui.connecting.u===uid&&ui.connecting.n===pn){ui.connecting=null;ui.dirty=true;pill();return}
  {const why=whyNot(ui.connecting,u,p);if(why){toast(why,"w");return}}
  const c=ui.connecting,A=c.d==="out"?{u:c.u,n:c.n}:{u:uid,n:pn},B=c.d==="out"?{u:uid,n:pn}:{u:c.u,n:c.n};{const w=linkWhy(p.k,[A.u,A.n],[B.u,B.n]);if(w){toast(w,"w");return}}snap();const ua=unitBy(ui.fs,A.u),ub=unitBy(ui.fs,B.u);
- if(p.k==="p")addStream(ui.fs,ua,A.n,ub,B.n);
+ if(p.k==="p")addStream(ui.fs,ua,A.n,ub,B.n);else if(drawing())addSignal(ui.fs,ua,A.n,ub,B.n);
  else{addSignal(ui.fs,ua,A.n,ub,B.n);for(const q of[ua,ub])if(q.type==="pid"&&q.p.cm===false){ui.cmp=compile(ui.fs);if(srcOf(ui.cmp,q,"pv")&&ui.fs.signals.some(g=>g.a[0]===q.id&&g.a[1]==="op"))commission(q)}}
  ui.connecting=null;changed();pill()}
-export function del(){if(!editable())return;const us=selectedUnits();if(!ui.sel&&!us.length)return;{const no=[...us,...(ui.sel&&(ui.sel.s||ui.sel.g)?[{id:ui.sel.s||ui.sel.g}]:[])].map(editWhy).find(w=>w);if(no){toast(no,"w");return}}snap();
+export function del(){if(!editable())return;const us=selectedUnits();const ls=new Set(selectedLinks());if(!ui.sel&&!us.length)return;{const no=[...us,...[...ls].map(id=>({id}))].map(editWhy).find(w=>w);if(no){toast(no,"w");return}}snap();
  for(const u of us){
   if(TYPES[u.type].inline){const si=ui.fs.streams.find(s=>s.b[0]===u.id&&s.b[1]==="in"),so=ui.fs.streams.find(s=>s.a[0]===u.id&&s.a[1]==="out");if(si&&so){si.b=so.b.slice();ui.fs.units.forEach(t=>{if(t.type==="tx"&&t.p.tg===so.id)t.p.tg=si.id});ui.fs.streams=ui.fs.streams.filter(s=>s!==so)}}
   ui.fs.streams=ui.fs.streams.filter(s=>s.a[0]!==u.id&&s.b[0]!==u.id);ui.fs.signals=ui.fs.signals.filter(g=>g.a[0]!==u.id&&g.b[0]!==u.id);ui.fs.units=ui.fs.units.filter(x=>x!==u)}
- if(ui.sel&&ui.sel.s)ui.fs.streams=ui.fs.streams.filter(s=>s.id!==ui.sel.s);
- if(ui.sel&&ui.sel.g)ui.fs.signals=ui.fs.signals.filter(g=>g.id!==ui.sel.g);
+ ui.fs.streams=ui.fs.streams.filter(s=>!ls.has(s.id));ui.fs.signals=ui.fs.signals.filter(g=>!ls.has(g.id));
  const sid=new Set(ui.fs.streams.map(s=>s.id)),uid=new Set(ui.fs.units.map(u=>u.id));ui.fs.units.forEach(t=>{if(t.type==="tx"&&t.p.tg&&!sid.has(t.p.tg)&&!uid.has(t.p.tg))t.p.tg=null});
- ui.fs.trend=(ui.fs.trend||[]).filter(id=>uid.has(id));ui.sel=null;ui.msel=[];openInsp(false);changed(true)}
+ ui.fs.trend=(ui.fs.trend||[]).filter(id=>uid.has(id));ui.sel=null;ui.msel=[];ui.lsel=[];openInsp(false);changed(true)}
 
 /* ---------- inspector ---------- */

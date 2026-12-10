@@ -19,9 +19,10 @@ export const onPoke = f => listeners.add(f);
 export function ctx() {
  const open = !!ui.fs && $("sheet").classList.contains("on");
  const u = open && ui.sel && ui.sel.u ? unitBy(ui.fs, ui.sel.u) : null;
+ const lsel = open ? ui.lsel || [] : [];
  const msel = open ? (ui.msel || []).filter(id => unitBy(ui.fs, id)) : [];
  return {
-  open, fs: ui.fs, unit: u, type: u ? u.type : null, sel: open ? ui.sel : null, msel,
+  open, fs: ui.fs, unit: u, type: u ? u.type : null, sel: open ? ui.sel : null, msel, lsel, draw: open && ui.fs.view === "draw",
   build: open && ui.mode === "build", sim: open && ui.mode === "sim", running: open && ui.running,
   task: !!ui.task, exam: !!ui.exam, guided: !!(ui.task || ui.exam), page: $("page").classList.contains("on")
  }

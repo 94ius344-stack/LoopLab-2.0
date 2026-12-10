@@ -21,24 +21,31 @@ export function updUndo(){poke()}
 export function restore(json){const old=ui.fs,nf=JSON.parse(json);nf.t=old.t;nf.ev=old.ev;nf.scn=nf.scn||old.scn;
  for(const u of nf.units){const o=unitBy(old,u.id);u.s=o&&o.type===u.type?o.s:{};initState(u)}
  for(const s of nf.streams){const o=old.streams.find(x=>x.id===s.id);s.s=o?o.s:{F:0,T:20,c:0,x:0,P:PATM}}
- ui.fs=nf;ui.sel=null;ui.msel=[];ui.connecting=null;ui.pick=null;pill();openInsp(false);changed(true)}
+ if(old.s)nf.s=old.s;ui.fs=nf;ui.sel=null;ui.msel=[];ui.lsel=[];ui.connecting=null;ui.pick=null;pill();openInsp(false);changed(true)}
 export function undo(){if(!building()||!ui.undoS.length)return;ui.redoS.push(serT(ui.fs));restore(ui.undoS.pop());updUndo()}
 export function redo(){if(!building()||!ui.redoS.length)return;ui.undoS.push(serT(ui.fs));restore(ui.redoS.pop());updUndo()}
 export function feedRule(){let msg=null;for(const g of ui.cmp.segs){const a=g.a.u;if(a.type!=="feed"||a.p.mode!=="F"||isSpecified(a))continue;
   const els=g.items.filter(i=>i.el).map(i=>i.el),v=els.find(e=>e.type==="valve"&&e.p.st!=="check"&&e.p.st!=="orifice"),pm=els.find(e=>e.type==="pump"||e.type==="comp");
   if(!v&&!pm&&!els.some(e=>e.type==="psv"))continue;const F=a.p.F;a.p.mode="P";a.p.P=pm&&!v?0.5:3;ui.cmp=compile(ui.fs);if(v)sizeValve(v,F);msg=`${a.tag} → ${a.p.P} barg`}
  if(msg){ui.cmp=compile(ui.fs);toast(msg)}}
-function preSolve(){if(!ui.fs||!building()||!ui.fs.units.length)return;initAll(ui.fs);ui.cmp=compile(ui.fs);run(ui.fs,ui.cmp,600);ui.fs.t=0;ui.fs.ev=[];ui.hist=[];ui.lastSample=0;if(ui.rw)ui.rw.clear();ui.issues=validate(ui.fs,ui.cmp);chip();ui.dirty=true;liveInsp()}
+export const drawing=()=>!!ui.fs&&ui.fs.view==="draw";
+/** Design checks; a plain drawing has none. */
+export const check=()=>drawing()?[]:validate(ui.fs,ui.cmp);
+function preSolve(){if(!ui.fs||!building()||!ui.fs.units.length||drawing())return;initAll(ui.fs);ui.cmp=compile(ui.fs);run(ui.fs,ui.cmp,ui.fs.start==="initial"?3:600);ui.fs.t=0;ui.fs.ev=[];ui.hist=[];ui.lastSample=0;if(ui.rw)ui.rw.clear();ui.issues=check();chip();ui.dirty=true;liveInsp()}
 /** After any change to the sheet. In a scenario the change is checked at once and put back if it is not allowed. */
-export function changed(quiet){if(scn()){quiet=true;const no=sync();if(no.length)toast(no[0],"w")}ui.cmp=compile(ui.fs);ui.fs.units.forEach(u=>initState(u));if(!quiet)feedRule();ui.mod=true;ui.dirty=true;ui.issues=validate(ui.fs,ui.cmp);chip();renderInsp();if(building()){clearTimeout(ui.psT);ui.psT=setTimeout(preSolve,250)}}
+export function changed(quiet){if(scn()){quiet=true;const no=sync();if(no.length)toast(no[0],"w")}ui.cmp=compile(ui.fs);ui.fs.units.forEach(u=>initState(u));if(!quiet&&!drawing())feedRule();ui.mod=true;ui.dirty=true;ui.issues=check();chip();renderInsp();if(building()){clearTimeout(ui.psT);ui.psT=setTimeout(preSolve,250)}}
 /** Selects one item (or nothing). The multi-selection is cleared unless keep is true. */
-export function select(o,keep){ui.sel=o;if(!keep)ui.msel=[];ui.connecting=null;ui.dirty=true;renderInsp();if(!building())renderTags();poke();if(o&&mobile())setTimeout(()=>{const u=o.u?unitBy(ui.fs,o.u):null;if(u)ensureVisible(u)},60)}
+export function select(o,keep){ui.sel=o;if(!keep){ui.msel=[];ui.lsel=[]}ui.noz=null;ui.connecting=null;ui.dirty=true;renderInsp();if(!building())renderTags();poke();if(o&&mobile())setTimeout(()=>{const u=o.u?unitBy(ui.fs,o.u):null;if(u)ensureVisible(u)},60)}
 /** Units in the selection (primary + multi), in sheet order. */
 export function selectedUnits(){if(!ui.fs)return[];const ids=new Set(ui.msel);if(ui.sel&&ui.sel.u)ids.add(ui.sel.u);return ui.fs.units.filter(u=>ids.has(u.id))}
 /** Adds or removes a unit from the multi-selection (Ctrl/Shift+click). */
-export function toggleSel(id){const all=new Set(selectedUnits().map(u=>u.id));if(all.has(id))all.delete(id);else all.add(id);setSel([...all],all.has(id)?id:null)}
-/** Sets the whole selection; the primary is `primary` or the last id. */
-export function setSel(ids,primary){ids=ids.filter(id=>unitBy(ui.fs,id));const p=primary&&ids.includes(primary)?primary:ids[ids.length-1];ui.msel=ids.filter(id=>id!==p);ui.sel=p?{u:p}:null;ui.connecting=null;ui.dirty=true;renderInsp();if(!building())renderTags();poke()}
+export function toggleSel(id){const all=new Set(selectedUnits().map(u=>u.id));if(all.has(id))all.delete(id);else all.add(id);setSel([...all],all.has(id)?id:null,selectedLinks())}
+/** Adds or removes a pipe or signal. */
+export function toggleLink(id){const L=new Set(selectedLinks());if(L.has(id))L.delete(id);else L.add(id);setSel(selectedUnits().map(u=>u.id),ui.sel&&ui.sel.u,[...L])}
+/** Ids of the selected pipes and signals. */
+export function selectedLinks(){if(!ui.fs)return[];const ids=new Set(ui.lsel);if(ui.sel&&(ui.sel.s||ui.sel.g))ids.add(ui.sel.s||ui.sel.g);return[...ui.fs.streams,...ui.fs.signals].filter(x=>ids.has(x.id)).map(x=>x.id)}
+/** Sets the whole selection; the primary is `primary` or the last unit, or the last link when no unit is selected. */
+export function setSel(ids,primary,links=[]){ui.noz=null;ids=ids.filter(id=>unitBy(ui.fs,id));const p=primary&&ids.includes(primary)?primary:ids[ids.length-1];ui.msel=ids.filter(id=>id!==p);const q=p?null:links[links.length-1];ui.lsel=links.filter(id=>id!==q);ui.sel=p?{u:p}:q?{[q[0]]:q}:null;ui.connecting=null;ui.dirty=true;renderInsp();if(!building())renderTags();poke()}
 export function openInsp(on){if(!on)ui.sel=null;poke();setTimeout(()=>{if(ui.fs)drawTrend()},60)}
 export const toWorld=(cx,cy)=>{const r=cv.getBoundingClientRect();return{x:(cx-r.left-ui.cam.x)/ui.cam.k,y:(cy-r.top-ui.cam.y)/ui.cam.k}};
 export function viewCenter(){const r=cv.getBoundingClientRect();return toWorld(r.left+r.width/2,r.top+r.height/2)}

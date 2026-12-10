@@ -42,10 +42,12 @@ function perform(fs, a) {
  if (a.k === "fault") { const F = FAULTS[a.f]; if (!F || F.on !== u.type) return null; setFault(u, a.f, fs.t, a.p); if (!S.flt.includes(u.id)) S.flt.push(u.id); return { l: `${u.tag}: ${F.l.toLowerCase()}`, fault: { tag: u.tag, k: a.f } } }
  if (a.k === "fix") { if (!u.fault) return null; repair(u); return { l: `${u.tag} repaired`, fixed: u.tag } }
  if (a.k === "set") {
-  if (!settable(u).includes(a.f)) return null; keep(S, u, a.f); S.rmp = S.rmp.filter(r => r.id !== u.id || r.f !== a.f);
+  if (!settable(u).includes(a.f)) return null; keep(S, u, a.f);
+  if ((u.type === "feed" && ["F", "P", "T"].includes(a.f)) || (u.type === "product" && a.f === "P")) { const d = "d" + a.f; if (!isFinite(u.p[d])) { keep(S, u, d); u.p[d] = u.p[a.f] } }   // the design value stays visible (materials.js)
+  S.rmp = S.rmp.filter(r => r.id !== u.id || r.f !== a.f);
   if (a.r > 0 && typeof a.v === "number" && typeof u.p[a.f] === "number") S.rmp.push({ id: u.id, f: a.f, v0: u.p[a.f], v1: a.v, t0: fs.t, t1: fs.t + a.r });
   else { u.p[a.f] = a.v; if (a.f === "mode") u.s.shed = false }
-  return { l: `${u.tag} ${a.f} ${typeof a.v === "boolean" ? (a.v ? "on" : "off") : a.v}${a.r > 0 ? ` over ${a.r} s` : ""}`, set: true }
+  return { l: `${u.tag} ${WORD[a.f] || a.f} ${typeof a.v === "boolean" ? (a.v ? "on" : "off") : a.v}${a.r > 0 ? ` over ${a.r} s` : ""}`, set: true }
  }
  return null
 }
@@ -71,6 +73,10 @@ export function fireRules(fs, cmp, dt = 0.1) {
  if (S.rmp.length) S.rmp = S.rmp.filter(r => { const u = unitBy(fs, r.id); if (!u) return false; const f = Math.min(1, (fs.t + dt - r.t0) / (r.t1 - r.t0)); u.p[r.f] = r.v0 + (r.v1 - r.v0) * f; return f < 1 });
  return out
 }
+/* operating values as they read in the event log */
+const WORD = { F: "flow", P: "pressure", T: "temperature", q: "duty", open: "opening", on: "running", spd: "speed", sp: "set point", op: "output", byp: "bypass", R: "ratio", x: "composition", cp: "heat capacity", Tcw: "coolant temperature", kc: "gain", ti: "integral time", td: "derivative time" };
+/** Makes an event happen at the next step, whatever its conditions. */
+export function triggerRule(fs, e) { const S = stateOf(fs); S.ev[e.id] = { n: 1 + (S.ev[e.id]?.n || 0), t: fs.t, h: 0, arm: false }; for (const a of e.do || []) S.q.push({ t: fs.t + (a.d || 0), a, e: e.id, n: e.n }) }
 /** Undoes everything events did: values, faults, utilities, and their history. */
 export function resetRules(fs) {
  const S = fs.s; if (!S) return;

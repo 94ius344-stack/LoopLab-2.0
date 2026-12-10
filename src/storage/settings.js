@@ -25,6 +25,15 @@ export const SCHEMA = {
  reduceMotion:{ def: "system", ok: ["system", "on", "off"], cat: "appearance" },
  /* Workspace */
  grid:        { def: true, ok: [true, false], cat: "workspace" },                       // drawing grid in Build
+ gridStep:    { def: 20, ok: [10, 20, 40], cat: "workspace" },                           // dot spacing
+ snapStep:    { def: 10, ok: [1, 5, 10, 20], cat: "workspace" },                        // units move in steps of this; 1 = free
+ guides:      { def: true, ok: [true, false], cat: "workspace" },                       // alignment lines while moving
+ ports:       { def: "ctrl", ok: ["ctrl", "always"], cat: "workspace" },                // when free ports show
+ canvasDrag:  { def: "select", ok: ["select", "pan"], cat: "workspace" },               // left-drag on empty canvas
+ showTags:    { def: true, ok: [true, false], cat: "workspace" },                       // equipment tags on the flowsheet
+ showValues:  { def: true, ok: [true, false], cat: "workspace" },                       // live values under equipment
+ showFlows:   { def: true, ok: [true, false], cat: "workspace" },                       // flow on pipes
+ showFluids:  { def: true, ok: [true, false], cat: "workspace" },                       // fluid name at sources, destination at products
  autoLayout:  { def: true, ok: [true, false], cat: "workspace" },                       // switch Build/Simulation layout with the mode
  ribbonMin:   { def: false, ok: [true, false], cat: "workspace" },                      // ribbon collapsed to its tabs
  wheelZoom:   { def: "ctrl", ok: ["ctrl", "always"], cat: "workspace" },                // mouse wheel zooms with Ctrl, or always

@@ -3,13 +3,15 @@
 /* Free-sandbox tools for Run mode: step disturbances on operating values, and fault injection / repair using
    the same fault models as the troubleshooting scenarios (core/faults.js). Not offered in lessons or exams. */
 import { holdDesign } from "../core/materials.js";
-import { FAULTS, faultsFor, setFault, repair, unitBy } from "../engine.js";
+import { FAULTS, faultsFor, setFault, repair, unitBy, setUtil, utilOff, UTILS } from "../engine.js";
+import { triggerRule } from "../core/rules.js";
+import { openRules } from "./rules-ui.js";
 import { OPERATING } from "../core/types.js";
 import { limit } from "../storage/import-export.js";
 import { esc } from "./symbols.js";
 import { ui, $ } from "./state.js";
 import { mark } from "./inspector.js";
-import { changed } from "./edit.js";
+import { changed, snap } from "./edit.js";
 import { modal, toast } from "./sheets.js";
 import { poke } from "./registry.js";
 
@@ -17,6 +19,14 @@ const FL = { F: "Flow (L/s)", P: "Pressure (barg)", T: "Temperature (°C)", q: "
 const BOOL = ["on", "byp", "heater"];
 const NUMBER = k => !BOOL.includes(k) && k !== "mode";
 export const sandbox = () => !!ui.fs && ui.mode === "sim" && !ui.task && !ui.exam;
+
+/* ---------- events and utilities ---------- */
+/** Event builder for the open project. */
+export function eventsM() {
+ if (!ui.fs || ui.task || ui.exam) return; const same = r => JSON.stringify(r) === JSON.stringify(ui.fs.events || []);
+ openRules({ fs: ui.fs, rules: ui.fs.events, title: "Events", done: r => { if (same(r)) return; if (ui.mode === "build") snap(); if (r.length) ui.fs.events = r; else delete ui.fs.events; ui.mod = true; poke(); toast(r.length ? `${r.filter(e => e.on).length} of ${r.length} event${r.length > 1 ? "s" : ""} in use. They happen while the plant runs` : "No events") }, trigger: sandbox() ? e => { triggerRule(ui.fs, e); poke(); toast(ui.running ? `${e.n} triggered` : `${e.n} happens when you run the plant`) } : null })
+}
+export function toggleUtil(k) { if (!sandbox()) return; const on = utilOff(ui.fs, k); setUtil(ui.fs, k, on); mark(`${UTILS[k]} ${on ? "restored" : "lost"}`); ui.dirty = true; poke(); toast(`${UTILS[k]} ${on ? "restored" : "lost"}`, on ? "" : "w") }
 
 /* ---------- disturbances ---------- */
 export function disturbM(preTag) {
@@ -53,7 +63,7 @@ export function inject(u, k) {
 export function fix(u) { if (!sandbox() || !u || !u.fault) return false; const l = FAULTS[u.fault.k].l; repair(u); mark(`Repaired: ${u.tag} (${l.toLowerCase()})`); ui.dirty = true; poke(); toast(`${u.tag} repaired`); return true }
 export function fixAll() { if (!sandbox()) return 0; const L = ui.fs ? ui.fs.units.filter(u => u.fault) : []; L.forEach(u => repair(u)); if (L.length) { mark(`Repaired all faults (${L.length})`); ui.dirty = true; poke(); toast(`${L.length} fault${L.length > 1 ? "s" : ""} repaired`) } return L.length }
 export function faultM() {
- const U = ui.fs.units.filter(faultable).sort((a, b) => a.tag.localeCompare(b.tag)); if (!U.length) { toast("No equipment on this sheet can fail (add a transmitter, valve, pump, strainer, cooler or exchanger)", "w"); return }
+ const U = ui.fs.units.filter(faultable).sort((a, b) => a.tag.localeCompare(b.tag)); if (!U.length) { toast("No equipment on this sheet can fail (add a transmitter, valve, pump or other equipment)", "w"); return }
  const sel = ui.sel && ui.sel.u && U.find(u => u.id === ui.sel.u) || U[0];
  modal(`<h3>Inject a fault</h3><p class="msg">The fault starts now, using the same models as the troubleshooting scenarios. Repair it from the Simulation tab or the unit's ribbon tab.</p>
 <div class="row"><label>Unit</label><select id="fiU">${U.map(u => `<option value="${u.id}"${u === sel ? " selected" : ""}>${esc(u.tag)}${u.fault ? " (faulted)" : ""}</option>`).join("")}</select></div>

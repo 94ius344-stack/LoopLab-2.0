@@ -2,12 +2,14 @@
    LoopLab — Process Control Training & Simulation. */
 /* Run mode: pre-run checks, mode switch, score, trend, main loop. */
 import { isSpecified, materialOf } from "../core/materials.js";
-import { VARS, clamp, unitBy, initState, compile, srcOf, info, fromPct, step, validate } from "../engine.js";
+import { VARS, clamp, unitBy, initState, compile, srcOf, info, fromPct, step, initAll, TYPES, fireRules, resetRules } from "../engine.js";
+import { startBalance, tickBalance } from "../analysis/balance.js";
+import { check, drawing, changed } from "./edit.js";
 import { esc } from "./symbols.js";
 import { settings, ui, $, cssv, fmt, BEST, building } from "./state.js";
 import { renderAll, updateDyn } from "./canvas.js";
 import { pill } from "./build.js";
-import { renderInsp, liveInsp } from "./inspector.js";
+import { renderInsp, liveInsp, mark } from "./inspector.js";
 import { fit } from "./input.js";
 import { checkIssues } from "./dock.js";
 import { toggleRun, chip } from "./toolbar.js";
@@ -18,24 +20,28 @@ import { taskStep, taskFrame } from "./tasks.js";
 import { examSteps, examFrame } from "./exams.js";
 import { scn, opWhy, sync } from "./access.js";
 
-export function preChecks(){const out=validate(ui.fs,ui.cmp).filter(i=>i.l!=="info");
+export function preChecks(){const out=check().filter(i=>i.l!=="info");
  if(!ui.fs.units.length)out.push({l:"err",m:"Sheet is empty"});
- else if(!ui.fs.units.some(u=>u.type==="feed"))out.push({l:"err",m:"No feed"});
+ else if(!ui.fs.units.some(u=>u.type==="feed"))out.push({l:"warn",m:"No material stream feeds the plant"});
  for(const u of ui.fs.units){if(u.type==="pid"&&u.p.cm===false)out.push({l:"warn",id:u.id,m:`${u.tag} · not tuned`});
   if(u.type==="feed"&&u.p.mode==="P"){const g=ui.cmp.segs.find(s=>s.a.u===u);if(g&&g.b&&!g.items.some(i=>i.el&&(i.el.type==="valve"||i.el.type==="psv"||i.el.type==="filter")))out.push({l:"warn",id:u.id,m:`${u.tag} · pressure feed with no valve`})}
   if(u.type==="feed"){const g=ui.cmp.segs.find(s=>s.a.u===u);if(g&&isSpecified(u)&&u.p.mode==="F"){const v=g.items.map(i=>i.el).find(e=>e&&((e.type==="valve"&&!["check","orifice"].includes(e.p.st))||e.type==="pump"||e.type==="comp"));if(v)out.push({l:"warn",id:u.id,m:`${u.tag} fixes the flow, so ${v.tag} can only hold it back, not set it. Use a supply pressure source to control flow with ${v.tag}`})}
    if(g&&materialOf(u).gas&&((g.b&&g.b.u.type==="tank")||g.items.some(i=>i.el&&i.el.type==="pump")))out.push({l:"warn",id:u.id,m:`${u.tag} is a gas, but tanks and pumps treat it as a liquid`})}
   if(u.type==="drum"&&!ui.fs.streams.some(s=>s.a[0]===u.id&&unitBy(ui.fs,s.b[0])&&unitBy(ui.fs,s.b[0]).type==="psv"))out.push({l:"warn",id:u.id,m:`${u.tag} · no relief valve`})}
  return out}
-export function trySim(){if(!ui.fs)return;if(!building())return;ui.cmp=compile(ui.fs);const L=preChecks(),E=L.filter(i=>i.l==="err"),W=L.filter(i=>i.l==="warn");
+/** A drawing becomes a simulation: same equipment, now with checks and values. */
+export function makeLive(){if(!drawing())return false;delete ui.fs.view;ui.mod=true;changed(true);poke();return true}
+export function trySim(){if(!ui.fs)return;if(!building())return;
+ if(!ui.fs.units.some(u=>!TYPES[u.type].draw)){toast(ui.fs.units.length?"Add process equipment first: text, areas and arrows do not run":"The sheet is empty","w");return}
+ makeLive();ui.cmp=compile(ui.fs);const L=preChecks(),E=L.filter(i=>i.l==="err"),W=L.filter(i=>i.l==="warn");
  const row=i=>`<div class="iss" data-id="${esc(i.id||"")}"><i class="${i.l==="err"?"e":""}"></i>${esc(i.m)}</div>`;
- if(E.length){modal(`<h3>Fix before simulating</h3>${E.map(row).join("")}${W.map(row).join("")}<div class="btns"><button data-mclose class="on">OK</button></div>`);return}
+ if(E.length){modal(`<h3>Not complete yet</h3><p class="msg">These parts will not work until they are connected. The rest of the plant can run without them.</p>${E.map(row).join("")}${W.map(row).join("")}<div class="btns"><button data-runany>Run without them</button><button data-mclose class="on">Back to Build</button></div>`);return}
  if(W.length){modal(`<h3>Check</h3>${W.map(row).join("")}<div class="btns"><button data-mclose>Back</button><button data-runany class="on">Run anyway</button></div>`);return}
  setMode("sim")}
-export function setMode(m){if(m==="build"&&(ui.task||ui.exam)){toast("Lessons, scenarios and exams run in the live plant","w");return}ui.mode=m;document.body.className=m;ui.msel=[];ui.pick=null;ui.connecting=null;pill();
- if(m==="sim"){clearTimeout(ui.psT);if(ui.rw)ui.rw.clear();ui.snaps=[];ui.fs.units.forEach(u=>initState(u));if(!ui.running)toggleRun(true)}else{if(ui.running)toggleRun(true);ui.score=null;$("score").classList.remove("on")}
+export function setMode(m){if(m==="build"&&(ui.task||ui.exam)){toast("Lessons, scenarios and exams run in the live plant","w");return}const was=ui.mode;ui.mode=m;document.body.className=m;ui.msel=[];ui.lsel=[];ui.noz=null;ui.bal=null;ui.pick=null;ui.connecting=null;pill();
+ if(m==="sim"){clearTimeout(ui.psT);if(ui.rw)ui.rw.clear();ui.snaps=[];if(was==="build"&&ui.fs.start==="initial"&&!ui.task&&!ui.exam){initAll(ui.fs);ui.fs.ev=[];ui.hist=[];ui.lastSample=0}ui.fs.units.forEach(u=>initState(u));if(!ui.running)toggleRun(true)}else{if(ui.running)toggleRun(true);resetRules(ui.fs);ui.score=null;$("score").classList.remove("on")}
  if(m==="sim"&&!ui.sel){const p=mainPid();if(p)ui.sel={u:p.id}}
- ui.issues=validate(ui.fs,ui.cmp);chip();renderInsp();ui.dirty=true;requestAnimationFrame(()=>{fit();drawTrend()})}
+ ui.issues=check();chip();renderInsp();ui.dirty=true;requestAnimationFrame(()=>{fit();drawTrend()})}
 
 /* ---------- score card ---------- */
 export function mainPid(){const p=ui.fs.units.filter(u=>u.type==="pid");return p.find(u=>u.p.mode!=="MAN"&&u.p.mode!=="CAS")||p[0]}
@@ -65,18 +71,21 @@ export function drawTrend(){const c=$("tr"),W=c.clientWidth,Hh=c.clientHeight;if
   // labels right to left; one that would touch the previous label is skipped (narrow panels)
   const lb=m?(s>=60?`-${s/60}m`:`-${s}s`):"0",lx=Math.max(L,px-(m?14:6)),w=x.measureText(lb).width;if(lx+w+4>lastL)continue;x.fillStyle=cT;x.fillText(lb,lx,Hh-2);lastL=lx}}
  {const rows=[-1e9,-1e9,-1e9];for(const ev of ui.fs.ev||[]){if(ev.t<t0)continue;const px=X(ev.t);x.strokeStyle=cT;x.setLineDash([3,3]);x.beginPath();x.moveTo(px,T);x.lineTo(px,T+ph);x.stroke();x.setLineDash([]);const s=ev.l.slice(0,22),w=x.measureText(s).width,lx=Math.min(px+3,W-w-4),r=rows.findIndex(e=>lx>e+6);if(r<0)continue;rows[r]=lx+w;x.fillStyle=cE;x.fillText(s,lx,T+9+r*12)}}
+ /* reference run (Performance › Set as reference), at the same process time */
+ if(ui.ref&&ui.ref.hist){x.globalAlpha=.4;x.lineWidth=1.2;x.setLineDash([2,3]);for(const s of S){if(s.k.endsWith(":sp"))continue;x.strokeStyle=s.c;x.beginPath();let on=false;for(const p of ui.ref.hist){if(p.t<t0||p.t>t1)continue;const v=p.v[s.k];if(v===undefined||v===null||isNaN(v)){on=false;continue}on?x.lineTo(X(p.t),Y(v)):x.moveTo(X(p.t),Y(v));on=true}x.stroke()}x.globalAlpha=1;x.setLineDash([])}
  for(const s of S){x.strokeStyle=s.c;x.globalAlpha=s.alpha||1;x.lineWidth=s.w;x.setLineDash(s.dash||[]);x.beginPath();let on=false;
   for(const p of ui.hist){if(p.t<t0)continue;const v=p.v[s.k];if(v===undefined||v===null||isNaN(v)){on=false;continue}const px=X(p.t),py=Y(v);on?x.lineTo(px,py):x.moveTo(px,py);on=true}x.stroke()}
  x.globalAlpha=1;x.setLineDash([]);
  $("lg").innerHTML=S.filter(s=>!s.k.endsWith(":sp")&&!s.k.endsWith(":op")).map(s=>{const u=s.u;
   if(u.type==="pid"){const i2=info(ui.cmp,srcOf(ui.cmp,u,"pv"));return`<span><i style="background:${s.c}"></i>${esc(u.tag)} <b>${fmt(u.s.pv===undefined?undefined:fromPct(i2,u.s.pv),i2.d)}</b> / ${fmt(u.p.sp,i2.d)} ${esc(i2.u)} · OP ${fmt(u.p.op,0)}%</span>`}
-  const V=VARS[u.p.v];return`<span><i style="background:${s.c}"></i>${esc(u.tag)} <b>${fmt(u.s.v,V.d)}</b> ${V.u}</span>`}).join("")+(S.some(s=>s.u.type==="pid")?`<span>━ PV  ┅ SP  ━ OP</span>`:"")}
+  const V=VARS[u.p.v];return`<span><i style="background:${s.c}"></i>${esc(u.tag)} <b>${fmt(u.s.v,V.d)}</b> ${V.u}</span>`}).join("")+(S.some(s=>s.u.type==="pid")?`<span>━ PV  ┅ SP  ━ OP</span>`:"")+(ui.ref&&ui.ref.hist?`<span>┈ reference run</span>`:"")}
 
 /* ---------- loop ---------- */
 export let last=performance.now(),acc=0,lastTr=0,lastPane=0,lastIss=0,lastAdv=performance.now();
-const tripsOn=()=>ui.fs.units.filter(u=>(u.type==="trip"&&u.s.tr)||(u.type==="esd"&&u.p.on)).map(u=>u.tag);
+const tripsOn=()=>ui.fs.units.filter(u=>(u.type==="trip"&&u.p.role!=="ilk"&&u.s.tr)||(u.type==="esd"&&u.p.on)).map(u=>u.tag);
 export function stepSim(n){if(ui.exam)return examSteps(n);const before=settings.get("pauseOnTrip")?tripsOn():null;
- for(let i=0;i<n;i++){if(scn())sync();step(ui.fs,ui.cmp,0.1);taskStep();tickScore(0.1);if(ui.fs.t-ui.lastSample>=0.499){sample();ui.lastSample=ui.fs.t}
+ const free=!ui.task&&!ui.exam;
+ for(let i=0;i<n;i++){if(scn())sync();if(free){const L=fireRules(ui.fs,ui.cmp,0.1);if(L.length){for(const r of L)mark(`${r.e}: ${r.l}`);ui.dirty=true;const a=document.activeElement;if(!(a&&a.closest&&a.closest("#insp")))renderInsp()}if(!ui.bal)ui.bal=startBalance(ui.fs)}step(ui.fs,ui.cmp,0.1);if(free)tickBalance(ui.bal,ui.cmp,0.1);taskStep();tickScore(0.1);if(ui.fs.t-ui.lastSample>=0.499){sample();ui.lastSample=ui.fs.t}
   if(!ui.task){if(!ui.rw)ui.rw=createRewind(30,10);ui.rw.tick(ui.fs)}}
  if(before&&ui.running){const now=tripsOn().filter(t=>!before.includes(t));if(now.length&&!opWhy("pause")){toggleRun(true);toast(`Paused: ${now.join(", ")} activated`,"w")}}}
 /** Stops the run and shows the error instead of failing silently. */

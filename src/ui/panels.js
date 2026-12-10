@@ -18,10 +18,13 @@ import { toast } from "./sheets.js";
 import { poke } from "./registry.js";
 import { modelOf } from "../core/models.js";
 import { autosavedAt } from "./files.js";
+import { readBalance } from "../analysis/balance.js";
+import { UTILS, utilOff } from "../core/rules.js";
+import { ruleText } from "./rules-ui.js";
 
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const ICON = { feed: "import", product: "export", tank: "tank", drum: "tank", valve: "valve", psv: "valve", pump: "pump", comp: "pump", tx: "sensor", pid: "pid", hic: "pid", trip: "trip", esd: "esd" };
-const GROUPS = [["Equipment", u => !TYPES[u.type].sig && u.type !== "tx"], ["Instruments", u => u.type === "tx"], ["Control", u => TYPES[u.type].sig && !["trip", "esd"].includes(u.type)], ["Safety", u => ["trip", "esd"].includes(u.type) || u.type === "psv"]];
+const GROUPS = [["Equipment", u => !TYPES[u.type].sig && !TYPES[u.type].draw && u.type !== "tx"], ["Instruments", u => u.type === "tx"], ["Control", u => TYPES[u.type].sig && !["trip", "esd"].includes(u.type)], ["Safety", u => ["trip", "esd"].includes(u.type) || u.type === "psv"], ["Drawing", u => !!TYPES[u.type].draw]];
 const set = (id, h) => { const e = $(id); if (e && e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h } };
 
 /* Faults are listed in the sandbox only: in a scenario finding them is the task. */
@@ -31,9 +34,11 @@ export function renderExplorer() {
  if (!ui.fs) { set("pExp", `<div class="empty">No project open.</div>`); return }
  const sel = new Set(selectedUnits().map(u => u.id)), used = new Set();
  let h = `<div class="ph"><span>${esc(ui.fs.name)}</span></div>`;
+ if (shown()) h += ui.fs.brief ? `<div class="brief"><p>${esc(ui.fs.brief)}</p><button data-cmd="proj.brief">Edit</button></div>` : "";
  for (const [g, f] of GROUPS) { const L = ui.fs.units.filter(u => !used.has(u.id) && f(u)).sort((a, b) => a.tag.localeCompare(b.tag)); L.forEach(u => used.add(u.id)); if (!L.length) continue;
   h += `<div class="ph"><span>${g}</span><span class="sp"></span><span>${L.length}</span></div>` + L.map(u => `<button class="pr${sel.has(u.id) ? " sel" : ""}${u.fault && shown() ? " fault" : ""}" data-eu="${u.id}">${ico(ICON[u.type] || "equip")}<span class="t">${esc(u.tag)}</span><span class="v">${u.fault && shown() ? "FAULT" : esc(typeName(u))}</span></button>`).join("") }
  h += `<div class="ph"><span>Connections</span><span class="sp"></span><span>${ui.fs.streams.length} pipes · ${ui.fs.signals.length} signals</span></div>`;
+ if (shown() && (ui.fs.events || []).length) h += `<div class="ph"><span>Planned events</span><span class="sp"></span><span>${ui.fs.events.length}</span></div>` + ui.fs.events.map(e => `<button class="evr${e.on ? "" : " off"}" data-cmd="sim.events"><b>${esc(e.n)}</b><span>${esc(ruleText(ui.fs, ui.fs.events, e))}</span></button>`).join("");
  if (!ui.fs.units.length) h += `<div class="empty">Empty. Add equipment from the Equipment panel or the Build tab.</div>`;
  set("pExp", h)
 }
@@ -63,7 +68,7 @@ export function renderMetrics() {
 }
 $("pMet").addEventListener("click", e => { const b = e.target.closest("[data-met]"); if (!b) return; const a = b.dataset.met;
  if (a === "pin") pinRef(); else if (a === "clear") { ui.ref = null; renderMetrics(); poke() } else if (a === "csv") exportCSV() });
-export function pinRef() { const M = metricsNow(); if (!M.length) return false; ui.ref = { t: ui.fs.t, label: ui.fs.name, loops: Object.fromEntries(M.map(x => [x.id, x.m])) }; renderMetrics(); poke(); toast("Reference set · the next figures are compared with it"); return true }
+export function pinRef() { const M = metricsNow(); if (!M.length) return false; ui.ref = { t: ui.fs.t, label: ui.fs.name, hist: ui.hist.slice(), loops: Object.fromEntries(M.map(x => [x.id, x.m])) }; renderMetrics(); poke(); toast("Reference set · the next run is compared with it, here and in the trend"); return true }
 /** Trend history as CSV in engineering units (PV, SP, OP of each controller; each trended transmitter). */
 export async function exportCSV() {
  if (!ui.fs || !ui.hist.length) return false; const cols = [], c = ui.cmp || compile(ui.fs);
@@ -79,7 +84,7 @@ export async function exportCSV() {
 export const rewindable = () => !!ui.fs && !building() && !ui.task && !ui.exam;
 export function takeSnap(label) { if (!rewindable()) return false; ui.snaps.push(takeSnapshot(ui.fs, label || `Snapshot ${ui.snaps.length + 1}`)); if (ui.snaps.length > 20) ui.snaps.shift(); renderHistory(); toast(`Snapshot taken at ${mmss(ui.fs.t)}`); poke(); return true }
 function restoreTo(fs2, t) {
- const sel = ui.sel; ui.fs = fs2; ui.cmp = compile(ui.fs); ui.hist = ui.hist.filter(p => p.t <= t + 1e-6); ui.lastSample = ui.fs.t; ui.alms = [];
+ const sel = ui.sel; ui.fs = fs2; ui.cmp = compile(ui.fs); ui.hist = ui.hist.filter(p => p.t <= t + 1e-6); ui.lastSample = ui.fs.t; ui.alms = []; ui.bal = null;
  ui.sel = sel && sel.u && unitBy(ui.fs, sel.u) ? sel : null; ui.dirty = true; ui.mod = true; renderAll(); renderInsp(); drawTrend(); renderHistory(); poke()
 }
 export function rewindTo(i) { if (!rewindable() || !ui.rw) return false; const L = ui.rw.list(); const e = L[i]; if (!e) return false; const f = ui.rw.rewindTo(i); restoreTo(f, e.t); ui.fs.ev = (ui.fs.ev || []).concat({ t: ui.fs.t, l: `Rewound to ${mmss(e.t)}` }); toast(`Rewound to ${mmss(e.t)}`); return true }
@@ -100,7 +105,9 @@ $("pHist").addEventListener("click", e => { const b = e.target.closest("button")
 export function renderSimInfo() {
  if (!ui.fs) { set("pSim", `<div class="empty">No project open.</div>`); return }
  const f = ui.fs, faults = f.units.filter(u => u.fault), loops = f.units.filter(u => u.type === "pid");
- const rows = [["Mode", building() ? "Build" : ui.running ? "Running" : "Paused"], ["Process time", mmss(f.t)], ["Speed", `${ui.speed}× real time`], ["Keeping up", !ui.running ? "—" : ui.behind ? `Behind by ${ui.behind.toFixed(1)} s of process time` : "Yes"], ["Integration step", "0.1 s (fixed, explicit Euler)"], ["Valve flow law", modelOf(f).hyd === "sqrt" ? "Square-root (turbulent)" : "Linear (LoopLab 1.0)"], ["pH model", modelOf(f).pH === "strong" ? "Strong acid / strong base" : "Teaching curve"], ["Engine", ui.engErr ? "Stopped: " + ui.engErr : "OK"],
+ const B = ui.bal && shown() && !building() ? readBalance(ui.bal, f) : null, L0 = v => `${fmt(v, 1)} L`;
+ const bal = B ? [["Fed since the run started", L0(B.in)], ["Delivered to products", L0(B.out)], ["Overflow, leaks, boil-off", L0(B.lost)], ["Change in vessels", L0(B.inv)], ["Balance error", `${fmt(B.err, 2)} L (${fmt(B.pct, 2)} %)`]] : [];
+ const rows = [...bal, ["Mode", building() ? "Build" : ui.running ? "Running" : "Paused"], ["Process time", mmss(f.t)], ["Speed", `${ui.speed}× real time`], ["Keeping up", !ui.running ? "—" : ui.behind ? `Behind by ${ui.behind.toFixed(1)} s of process time` : "Yes"], ["Integration step", "0.1 s (fixed, explicit Euler)"], ["Valve flow law", modelOf(f).hyd === "sqrt" ? "Square-root (turbulent)" : "Linear (LoopLab 1.0)"], ["Equipment", modelOf(f).dyn ? "Dynamic (strokes, run-up, pipe and heater volumes)" : "Instant (LoopLab 1.0)"], ["Utilities", !shown() ? "Not shown in scenarios" : Object.keys(UTILS).filter(k => utilOff(f, k)).map(k => `${UTILS[k]} lost`).join(", ") || "All available"], ["pH model", modelOf(f).pH === "strong" ? "Strong acid / strong base" : "Teaching curve"], ["Engine", ui.engErr ? "Stopped: " + ui.engErr : "OK"],
   ["Units · pipes · signals", `${f.units.length} · ${f.streams.length} · ${f.signals.length}`], ["Control loops", `${loops.length} (${loops.filter(u => u.p.mode !== "MAN").length} in AUTO/CAS)`],
   ["Active alarms", String(ui.alms.length)], ["Trend samples", `${ui.hist.length} (every 0.5 s)`], ["Random seed", f.seed === undefined ? "default (1)" : String(f.seed)],
   ["Injected faults", !shown() ? "Not shown in scenarios" : faults.length ? faults.map(u => `${u.tag}: ${FAULTS[u.fault.k].l}${u.s.fon ? "" : " (from " + mmss(u.fault.at) + ")"}`).join("; ") : "None"],
