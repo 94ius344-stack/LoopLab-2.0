@@ -4,7 +4,8 @@
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $here = $PSScriptRoot; $proj = Split-Path $here -Parent
-$dist = Join-Path $proj "dist"; $out = Join-Path $dist "LoopLab"
+$dist = Join-Path $proj "dist"; $final = Join-Path $dist "LoopLab"
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("looplab-out-" + [guid]::NewGuid().ToString("N")); $out = Join-Path $stage "LoopLab"   # built here first: a running LoopLab.exe cannot spoil the build
 $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; if (-not (Test-Path "$fw\csc.exe")) { $fw = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319" }
 if (-not (Test-Path "$fw\csc.exe")) { throw "C# compiler (.NET Framework 4) not found" }
 $utf8 = New-Object Text.UTF8Encoding $false
@@ -13,7 +14,6 @@ $notice = [regex]::Match($cs, 'AssemblyCopyright\("([^"]+)"\)').Groups[1].Value
 $version = [regex]::Match([IO.File]::ReadAllText((Join-Path $proj "src\ui\help.js"), $utf8), 'APP_VERSION = "([^"]+)"').Groups[1].Value
 if (-not $notice -or -not $version) { throw "copyright notice or version not found" }
 
-if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Force $out | Out-Null
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("looplab-build-" + [guid]::NewGuid().ToString("N")); New-Item -ItemType Directory $tmp | Out-Null
 try {
@@ -68,5 +68,9 @@ The IBM Plex fonts inside LoopLab belong to IBM Corp. and have their own licence
 
 $z = Join-Path $dist "LoopLab-$version.zip"; if (Test-Path $z) { Remove-Item $z -Force }
 [IO.Compression.ZipFile]::CreateFromDirectory($out, $z, [IO.Compression.CompressionLevel]::Optimal, $true)
-"built $out ($($files.Count) app files inside LoopLab.exe)"
+New-Item -ItemType Directory -Force $final | Out-Null
+try { Copy-Item (Join-Path $out "LoopLab.exe") $final -Force; $done = $true } catch { $done = $false }   # the exe first: the folder never holds a mixture
+if ($done) { Copy-Item (Join-Path $out "*") $final -Force; "built $final ($($files.Count) app files inside LoopLab.exe)" }
+else { Write-Warning "$final was not updated: LoopLab.exe is running. Close it and build again, or use the zip." }
+Remove-Item $stage -Recurse -Force
 "built $z : $([Math]::Round((Get-Item $z).Length / 1KB)) KB, SHA-256 $((Get-FileHash $z).Hash)"
