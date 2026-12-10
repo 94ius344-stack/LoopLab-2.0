@@ -1,0 +1,121 @@
+LOOPLAB: IDEAS FOR THE CHEMISTRY
+© 2026 Nour Mustafa. All rights reserved.
+Plan for approval. Nothing in this report is built yet.
+
+
+1. THE IDEA IN THREE LINES
+
+Streams carry real concentrations. A new unit, the Reactor, turns A into product P.
+The student picks a ready-made reaction. Nobody has to type equations.
+Each step adds one new idea, so it starts easy and becomes difficult slowly.
+
+
+2. WHAT LOOPLAB HAS NOW
+
+It has: temperature, flow, level, pressure, pH, and one general "composition" number that only mixes.
+It lacks: concentration, reactions, and heat made by a reaction.
+
+
+3. WHAT I WOULD ADD
+
+A. Concentration
+   Every stream can carry four substances, in mol/L:
+     A  reactant          P  product
+     B  second reactant   S  unwanted by-product
+   The rest of the stream is solvent. Mixing and dilution follow from the balance.
+   The analyser can measure each of them.
+
+B. Reactor (new equipment, in Vessels)
+   A stirred tank with a cooling jacket. Connections: feeds, outlet, cooling water in and out.
+   The jacket can also heat, if warm water is connected.
+   It shows four numbers: temperature, conversion, yield, and heat made in kW.
+   The stirrer can be switched off. The reaction and the cooling then become weak.
+
+C. Four ready-made reactions
+   1. A -> P                Simple. No heat.
+   2. A -> P + heat         The reactor must be cooled.
+   3. A + B -> P + heat     Two feeds. The ratio matters.
+   4. A -> P -> S           Too hot or too long, and the product turns into waste.
+
+   Each reaction has three values that the student can understand and change:
+     - Speed at 60 °C
+     - How many degrees make it twice as fast (normally 10 °C)
+     - Heat made, in kJ per mol
+
+D. A "Why?" line in Properties
+   One sentence about what limits the reactor at this moment. Examples:
+     "A is almost used up. More time brings little."
+     "B is missing. Add more B."
+     "The reaction makes 501 kW. The jacket removes 167 kW and the cold feed 334 kW."
+   It explains the state. It does not give the solution of an assignment.
+
+E. New failures
+   Cooling water lost, stirrer stops, dirty jacket (poor cooling), feed too strong.
+   They work with the alarm system, trips and events that LoopLab already has.
+
+
+4. THE LEARNING CURVE
+
+Level 1  Mixing       Lesson 15: Concentration and dilution
+Level 2  Time         Lesson 16: A reaction needs time (flow, volume, conversion)
+Level 3  Heat         Lesson 17: Warmer is faster, and the reaction heats itself
+Level 4  Danger       Lesson 18: When the cooling fails (runaway)
+Level 5  Quality      Lesson 19: More conversion is not always more product
+
+Then four assignments, where the student builds the solution:
+  21  Hold the concentration of a mixed product
+  22  Hold the reactor temperature (cascade: reactor temperature to jacket temperature)
+  23  Feed A and B in the right ratio
+  24  Make the reactor safe when the cooling water fails
+
+Level 5 has a lesson but no assignment at first. Finding the best temperature is optimisation, and I want to see students try the lesson first.
+
+One ready example in the library: Cooled reactor, with its controls.
+
+
+5. I TRIED THE NUMBERS
+
+This was a small separate calculation, not LoopLab. Reactor 1000 L, feed 2 L/s with 2.5 mol/L A at 20 °C, 150 kJ/mol.
+
+  Normal at 60 °C                     67 % conversion, cooling valve 16 % open
+  Half the feed (1 L/s)               80 % conversion
+  Double the feed (4 L/s)             The reaction goes out: 30 °C and 11 % conversion
+  Cooling lost, nobody acts           100 °C after 15 min
+  Cooling lost, feed stopped at 70 °C Highest temperature 90 °C
+  Valve fixed by hand, 1 °C too cold  The reactor slowly cools down to 40 °C. It needs a controller.
+
+  Reaction 4, product P at the outlet:
+    40 °C: 0.82    50 °C: 1.20    60 °C: 1.48    70 °C: 1.43    80 °C: 0.98 mol/L
+    The best temperature is between 60 and 70 °C. Hotter gives more conversion but less product.
+
+So one simple reactor teaches a lot, and the events take minutes, not hours.
+A useful surprise for students: after the feed stops, the reactor still gets 20 °C hotter, because A is still inside. The trip must act early.
+
+
+6. WHAT I WOULD LEAVE OUT, TO KEEP IT SIMPLE
+
+- No equation editor and no free choice of reactions.
+- No chemical database. A, B, P and S are model substances, not real products with invented data.
+- No gas reactions, catalysts, equilibrium, crystals or distillation.
+- No vessel explosion. At 100 °C the liquid boils and a critical alarm comes.
+- The pH model stays separate, as it is.
+
+LoopLab must say clearly: this is for learning control. It must not be used to judge a real reaction.
+
+
+7. WHAT STAYS SAFE
+
+- Old projects, lessons, assignments and exams give the same results as before. The new balances run only when a project uses concentrations or a Reactor.
+- The student still draws every pipe and signal and enters every set point.
+- Tests compare the reactor with results worked out by hand: conversion, heat balance, mass balance, and the best temperature.
+
+
+8. ORDER OF WORK
+
+  Step 1  Concentration, Reactor, reactions 1 and 2, example, lessons 15 to 18
+  Step 2  Reactions 3 and 4, lesson 19, the "Why?" line
+  Step 3  Failures and assignments 21 to 24
+
+Each step is a complete version that you can try. I would stop after step 1, so you can say if it is too simple or too deep.
+
+Before step 1 I would also correct the pressure bug (44 barg behind a closed valve), because a reactor with feed pumps and trips would meet it.

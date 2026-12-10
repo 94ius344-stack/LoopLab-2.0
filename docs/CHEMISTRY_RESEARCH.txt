@@ -1,0 +1,221 @@
+LOOPLAB 2.0: CHEMISTRY RESEARCH AND PROPOSED ARCHITECTURE
+© 2026 Nour Mustafa. All rights reserved.
+10 December 2026
+
+Status: research is done and the pressure bug is fixed. No chemistry code is written. Section 6 lists what I need you to approve.
+
+
+1. SUMMARY
+
+- No single database does the job. PubChem has good identities but almost no heat capacities and no reaction speeds. NIST has good values but does not allow copying without permission.
+- So LoopLab should carry its own small file: only the substances its reactions need, every value with source, unit and conditions.
+- Three real reactions are good enough to build on. Each teaches a different idea.
+    1  Ethyl acetate + sodium hydroxide          time and feed ratio
+    2  Sodium thiosulfate + hydrogen peroxide    heat and cooling failure
+    3  Cyclopentadiene to cyclopentenol          product quality and by-products
+- These replace the invented substances A, B, P and S of my first ideas report.
+
+
+2. DATABASES
+
+PubChem
+  Has      names, formulas, density, boiling point, hazards
+  Lacks    heat capacity was missing for all 7 substances I checked. No kinetics.
+  Access   free web service, at most 5 requests per second, bulk download
+  Licence  depends on who contributed each value. In my sample some were CC BY 4.0, some non-commercial only.
+  Quality  mixed. One record lists hydrogen peroxide density as 1.11 and 1.44, for different strengths.
+  Use      identities, and single values whose own licence allows it
+
+NIST Chemistry WebBook
+  Has      reliable thermochemistry with references, for example reaction heats
+  Lacks    liquid reaction speeds for our reactions. The FAQ offers no product with all the data.
+  Licence  copyright. NIST says its reference data may not be reproduced or stored without permission.
+  Use      to check values by hand. Do not copy it into LoopLab.
+
+NIST ThermoML archive
+  Has      measured densities and heat capacities from five journals, downloadable as one archive
+  Licence  I found a liability statement, but no clear licence text
+  Use      to check values. Ask NIST before packaging.
+
+"chemicals" library (Python)
+  Has      heat capacity, density and more, in files that work offline
+  Licence  MIT for the software. That does not prove where each number came from.
+  Use      possible second source, only for values whose origin is named
+
+Wikidata
+  Licence  public domain (CC0)
+  Use      identities. Numbers only if they name a source.
+
+Reaction speed databases
+  The NIST solution database covers mostly free radicals. The NIST kinetics database covers gases.
+  Neither fits our liquid reactions. Reaction data must come from single papers.
+
+This is my reading of the published terms, not legal advice.
+
+
+3. THE THREE REACTIONS
+
+REACTION 1: SAPONIFICATION OF ETHYL ACETATE
+  Equation      CH3COOC2H5 + NaOH -> CH3COONa + C2H5OH
+  Rate          r = k [ester] [NaOH]
+  Constants     k0 = 1.001e7 L/(mol s), Ea = 45.38 kJ/mol
+  Measured      17, 22 and 32 °C, both solutions 0.1 mol/L
+  Source        Borovinskaya et al., Applied Sciences 2019, 9, 532 (CC BY 4.0)
+  Agreement     that paper compares two others: Ea 41.4 and 48.0 kJ/mol. One student-style study gives 29.8 and is an outlier.
+  Heat          NOT FOUND. No source I could read gives a measured reaction heat.
+                At 0.05 mol/L the effect on temperature is small. I will not invent a value.
+  Good for      lesson 16 and the feed ratio assignment
+
+REACTION 2: SODIUM THIOSULFATE + HYDROGEN PEROXIDE
+  Equation      2 Na2S2O3 + 4 H2O2 -> Na2S3O6 + Na2SO4 + 4 H2O
+  Rate          r = k [thiosulfate] [peroxide], per mole of thiosulfate
+  Constants     k0 = 2.13e10 L/(mol s), Ea = 68.5 kJ/mol, heat -586.2 kJ per mol thiosulfate (Lo and Cholette)
+  Source        table in Frede et al., Reactions 2022, 3, 525 (CC BY). I have not read the original paper.
+  Agreement     three of the four older data sets give nearly the same speed at 25 °C (0.020 to 0.025 L/(mol s)).
+                The fourth (Grau) is about 6 times slower.
+  Conditions    in water, about 20 to 60 °C
+  Limits        when hot, hydrogen peroxide also breaks down and makes oxygen gas. This is not in the model, so LoopLab must warn above 60 °C.
+  Good for      lessons 17 and 18, temperature control, cooling failure
+
+REACTION 3: CYCLOPENTADIENE TO CYCLOPENTENOL
+  Equations     cyclopentadiene -> cyclopentenol        wanted
+                cyclopentenol -> cyclopentanediol       product lost
+                2 cyclopentadiene -> dicyclopentadiene  by-product
+  Rates         r1 = k1 [A], r2 = k2 [B], r3 = k3 [A]^2
+  Constants     k1 and k2: 1.287e12 1/h, Ea/R 9758.3 K. k3: 9.043e9 L/(mol h), Ea/R 8560 K.
+  Heat          +4.2 (± 2.36), -11.0 (± 1.92) and -41.85 (± 1.41) kJ/mol
+  Liquid        density 0.9342 kg/L, heat capacity 3.01 kJ/(kg K)
+  Source        Klatt and Engell benchmark, as printed in Hajaya and Shaqarin, JJECI 2019, 2(3), and in the do-mpc documentation
+  Conditions    benchmark runs near 110 to 135 °C, so the reactor must be closed and under pressure
+  Limits        a well-known control benchmark. I found no raw measurements, so I call it "published", not "validated".
+                The water that reacts is not counted: it is in excess.
+  Good for      lesson 19: conversion, yield and selectivity
+
+NOT CHOSEN
+  Acetic anhydride + water    the heat is well known (about -58 kJ/mol), but published speeds differ a lot (Ea 37 to 61 kJ/mol) and I could not open the papers.
+  Propylene oxide + water     complete data exist, but it boils at about 34 °C, and the same reaction heat is given as -84.7 and -91.4 kJ/mol. A good fourth reaction later.
+
+
+4. WHAT I CHECKED IN NUMBERS
+
+These are separate calculations, not LoopLab.
+
+Reaction 1  The constants give 0.068, 0.093 and 0.171 at 17, 22 and 32 °C. The paper measured 0.066, 0.098 and 0.169.
+            This shows that I read the constants correctly. They were fitted to the same data, so it proves no more than that.
+
+Reaction 2  A real test. Salmi et al. (Chemical Engineering Science 2022, 248, 117164, CC BY) measured the temperature of a small insulated stirred reactor. It settled near 52 °C.
+            I calculated it with the constants of other authors, without fitting:
+              Lo and Cholette 51.5 °C, Lin and Wu 50.7 °C, Cohen and Spencer 53.1 °C
+              Grau 26 °C: the reaction does not start. This data set is rejected.
+            Two cautions. The paper does not say clearly if its concentrations are before or after mixing. I read it as before mixing, 93 mL/min of each solution. The other readings give about 58 °C or more than 100 °C.
+            The measured rise also starts about two minutes later than in my calculation. The final temperature agrees. The start-up is not confirmed.
+
+Reaction 3  A published operating point (134.14 °C, 1.235 mol/L A, 0.90 mol/L B, feed 5.1 mol/L) satisfies both material balances at the same feed rate.
+
+What students would see (1000 L reactor, reactions 1 and 2):
+  Reaction 1 at 25 °C, half / normal / double feed (0.5, 1, 2 L/s):  74 / 66 / 56 % conversion
+  Reaction 2 at 40 °C, 0.4 mol/L, 1 L/s:                              88 % conversion, 206 kW of heat
+     cooling lost, feed stays on:                                     72 °C after one hour
+     cooling lost, feed stopped at 45 °C:                             still rises to 50 °C, from what is inside
+
+Reaction 3, residence time 250 s:
+     100 °C   38 % conversion   0.89 mol/L product   46 % selectivity
+     110 °C   52 %              1.07 mol/L           40 %
+     120 °C   65 %              1.06 mol/L           32 %
+     140 °C   84 %              0.66 mol/L           15 %
+  More conversion, less product. The best temperature is between 110 and 120 °C.
+
+
+5. THE PRESSURE BUG IS FIXED
+
+Cause    when nothing can flow, many pressures satisfy the balance of a mixer. The solver returned the end of its search range.
+Wider    a plain 3 barg supply also showed 44 barg, and a line without inflow showed -1 barg.
+Now      the mixer shows the highest pressure the pumps or the supply can deliver. Example: 1 barg supply + 6 bar pump = 7 barg.
+Tests    14 new tests. All 371 tests pass. 70 runs of the built-in examples and their experiments are identical before and after.
+Your own projects  a project with a closed valve behind a mixer or tee will now show a different, correct pressure there.
+Left     a dosing pump against a closed valve still rises to 44 barg, and a fixed-flow feed to 39 barg. Both are limits of the model and are documented.
+
+
+6. PROPOSED ARCHITECTURE
+
+6.1 Data
+  One file for substances, one for reactions. Every value has source, unit and conditions. A missing value stays empty.
+  A reaction is data: equation, orders, k0, Ea, heat, valid range, side reactions, sources. A new reaction of this type needs no new code. A different rate law can be added as a new type.
+  A test checks that every equation balances atom by atom.
+
+6.2 Streams
+  A stream can carry concentrations in mol/L. Pipes, mixers, tanks and exchangers pass them on and mix them by flow.
+  Projects without chemistry do not run this code, so their results stay the same.
+
+6.3 Reactor
+  A new unit in Vessels: continuous stirred tank, with level, three feeds, outlet, jacket with its own water inlet and outlet, and stirrer.
+  It is closed and has a set gas pressure, because reaction 3 runs above 100 °C.
+  Today's "Reactor" in the library is only a tank with a heater. It would be renamed "Stirred tank". Old projects keep it.
+
+6.4 Balances
+  Material: in - out + reaction, for each substance. Energy: feed, outlet, reaction, jacket, and heat stored in the liquid and the jacket.
+  LoopLab calculates in steps of 0.1 s. Inside the reactor each step is divided further when the reaction is fast, with error control.
+  Density stays 1 kg/L in the flow network. For reaction 3 the heat capacity per litre is corrected, so its heat balance is right.
+
+6.5 Stirrer
+  No artificial factor on the reaction speed. The reactor has two zones, at the feed and in the bulk. The stirrer moves liquid between them and improves heat transfer to the jacket.
+  When it stops, the feed collects in one zone and the jacket cools poorly. The slower reaction follows from that. When it starts again, the collected feed reacts.
+  The two-zone sizes are my assumption and will be documented as such.
+
+6.6 Simple and Advanced
+  Simple    ready feeds: water, ester solution, caustic, thiosulfate, peroxide, cyclopentadiene feed. The student picks a reaction from a list.
+  Advanced  search substances, set concentrations, save mixtures and use them in other projects, see each value with its source.
+  If a substance takes part in no supported reaction, LoopLab says so. It then flows and mixes, but does not react.
+  Sources are shown here, inside the app. Your earlier rule (sources only in reports) stays for lessons and assignments.
+
+6.7 Control, alarms, failures
+  The analyser can measure each concentration. The existing controllers, trips, events, alarms and exams use the reactor like any other unit.
+  New failures use the existing failure system: stirrer stops, dirty jacket. Lost cooling water, stuck valve and failed sensor exist already.
+
+6.8 "Why?"
+  Calculated from the current rates and heat flows, for example: reaction heat against jacket cooling, or which reactant is short.
+
+
+7. ORDER OF WORK
+
+  1  Substances, concentrations in streams, reactor, reactions 1 and 2, number tests
+  2  Feeds, Advanced editor, reaction 3, "Why?"
+  3  Example "Cooled Reactor", lessons 15 to 19, failures, assignments 21 to 24
+  4  Full test of the whole application as an independent tester, fixes, second pass
+  5  Final report, new exe and zip
+
+Before step 1 I still need to
+  - find a measured reaction heat for reaction 1. If there is none, LoopLab shows "heat not included" for it.
+  - compare the constants of reaction 2 with the original table once more.
+
+
+8. LIMITS TO STATE IN THE APP
+
+  For learning process control. Not for judging the safety of a real reaction.
+  No gas production, no boiling mixtures, no catalysts, no solids.
+  Volumes add up when liquids mix. Real solutions differ a little.
+
+
+9. SOURCES
+
+  PubChem downloads            https://pubchem.ncbi.nlm.nih.gov/docs/downloads
+  PubChem programmatic access  https://pubchem.ncbi.nlm.nih.gov/docs/programmatic-access
+  NCBI policies                https://www.ncbi.nlm.nih.gov/home/about/policies/
+  NIST reference data law      https://www.nist.gov/srd/public-law
+  NIST WebBook FAQ             https://webbook.nist.gov/chemistry/faq/
+  NIST, acetic anhydride       https://webbook.nist.gov/cgi/cbook.cgi?ID=C108247&Mask=8
+  ThermoML archive             https://trc.nist.gov/ThermoML/
+  Wikidata licensing           https://www.wikidata.org/wiki/Wikidata:Licensing
+  chemicals licence            https://github.com/CalebBell/chemicals/blob/master/LICENSE.txt
+  Reaction 1                   https://www.mdpi.com/2076-3417/9/3/532
+  Reaction 1, outlier          https://dergipark.org.tr/tr/download/article-file/651595
+  Reaction 2, constants        https://www.mdpi.com/2624-781X/3/4/35
+  Reaction 2, experiment       https://doi.org/10.1016/j.ces.2021.117164
+  Reaction 3, constants        http://jjeci.net/wp-content/uploads/2020/06/MalekVol2No3.pdf
+  Reaction 3, constants        https://www.do-mpc.com/en/latest/example_gallery/CSTR.html
+  Reaction 3, operating point  https://github.com/Harry3156/cstr-control-benchmark
+  Propylene oxide              https://www.aidic.it/cet/19/77/135.pdf
+  Propylene oxide              https://pmc.ncbi.nlm.nih.gov/articles/PMC8907222/
+
+  Read only as search summaries: the two kinetics databases and the spread of values for acetic anhydride.
+  Several publishers refused automated reading, so this is not a complete literature review.
