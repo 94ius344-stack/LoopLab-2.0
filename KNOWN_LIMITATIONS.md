@@ -8,13 +8,17 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - Fixed-flow feeds use a nominal 40 bar source pressure with a flow cap.
 - Gas drums are a linear capacitance, not a gas law. Gas valves (square-root model) use √(ΔP·P̄) with a simple choked limit, not full compressible-flow equations.
 - Ratio/sum/difference blocks work in % of span.
-- No transport dead time in pipes, no water hammer, no cavitation or flashing.
+- No water hammer, cavitation or flashing. Pressure and flow settle within each 0.1 s step. With the dynamic model a pipe is a mixed volume (10 L), not a pure delay.
+- Pipes have no size. A pressure source piped straight to a vessel gives an unrealistically large flow. Deleting a pump or valve in a line joins the pipe, which can cause exactly this.
+- A stopped pump blocks its line; there is no flow through it.
+- Heaters do not boil their contents; they stop at 400 °C (furnace 600 °C). Only tanks boil.
+- Loss of electrical power does not stop the heater built into a tank.
 - Valve law is a per-project option. Built-in examples, lessons, troubleshooting and exams keep the v1 linear law (F = G·ΔP) so their behaviour and the v1 regression are unchanged; new projects use the square-root law.
-- pH is a per-project option. The default teaching curve is gentler than a real titration; the "strong acid / strong base" model is exact for strong electrolytes but has no buffering, so weak acids and bases need more reagent in reality than it predicts.
+- pH is a per-project option. New projects use the strong acid / strong base model. Built-in examples keep the teaching curve they were tuned for; it is gentler than a real titration and unsuitable for dosing calculations. The "strong acid / strong base" model is exact for strong electrolytes but has no buffering, so weak acids and bases need more reagent in reality than it predicts.
 - Heat capacity is carried through vessels, junctions and exchangers (2.0). Density is 1 kg/L everywhere; no heat losses; no heat of neutralisation.
 
 ## Platform
-- Desktop only. Below 1000 px wide the alarm list is hidden and the inspector replaces the tag list while something is selected.
+- Made for desktop windows. Below 1000 px wide the alarm list is hidden and the inspector replaces the tag list while something is selected.
 - Process time is paced by a wall-clock timer, so it keeps the chosen speed while the window is hidden. If a very large sheet cannot keep up at 20×, at most 30 s of backlog is kept and the status bar shows "behind".
 - Tested in a Chromium-based browser only. The desktop .exe will embed Chromium, so other browsers are not a target.
 - ES modules and the worker need the page to be served over http; opening `index.html` straight from disk won't work. The desktop launcher (LoopLab.exe) provides the local server.
@@ -26,8 +30,14 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - Exams travel as files (exam file to the student, result file back). There is no online exam server or shared code lookup.
 - Exam files are scrambled so faults are not readable in a text editor, but this is not encryption: someone with the source code can read them.
 - Marking re-runs the student's recorded actions on the instructor's computer, so a score edited in the result file is ignored. A student who edits the action log changes their own run, not their mark of another run.
+- Assignments (format 3):
+  - A run cannot be restarted: one attempt per code and computer, as in an exam.
+  - Objectives read the true process value, not the transmitter. The student may see only the transmitter, if the instructor chose that.
+  - A requirement on a unit that the student must build needs the exact tag. A unit that was removed gives no evidence, and the objective is then not met.
+  - The test run shows whether objectives are met without a student. It does not prove that a solution exists.
+  - Equipment prices are the instructor's, per item and not by size.
+- Drafts from an AI assistant: LoopLab writes the request and checks the reply, but it contacts no service. It can check that a draft is valid, not that it is a good problem.
 - No identity checks: the student types their name. No start dates or proctoring.
-- Event times are fixed or simple conditions (one measurement above/below a value).
 - Graded results and exams are kept on the instructor's computer only (browser storage). Deleting app data deletes them.
 - The exam clock runs in real time from Start and survives pausing, reloading and closing. It and the one-attempt-per-code rule are stored on the student's computer, so clearing the app's data, using another browser or computer, or editing the stored record gets around them. Setting the computer clock back gains no time and is noted in the result. Start and end times in a result file are the student computer's own.
 - Every reopening is recorded in the result and shown to the instructor.
@@ -44,7 +54,7 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 ## Not implemented
 
 - Units are SI only (bar, °C, L/s). The setting exists but has a single value; other unit systems are not implemented.
-- Grid dots setting changes the display only; parts still snap to the 10 px grid.
+- Comparing several runs side by side. One reference run can be kept and shown behind the trends.
 
 ## Material streams
 - A source carries temperature, pH, heat capacity and one generic composition tracer. Concentration, density (1 kg/L for every fluid), viscosity, phase change, dilution, buffering and reactions are not modelled.

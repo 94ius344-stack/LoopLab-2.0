@@ -8,20 +8,23 @@ LoopLab is a teaching simulator. It is not a design tool; see [docs/ENGINEERING_
 
 ## What it does
 
+- **Diagrams.** Draw a process with equipment, pipes, text and areas, without entering any data. **Make live** turns the same drawing into a simulation.
 - **Sandbox.** Build a flowsheet freely from these parts:
   - feeds, tanks, gas drums, valves, pumps, heaters, exchangers, coolers, relief devices
   - PID, ratio, split-range, selector, lead–lag and summing blocks
-  - transmitters, trips and ESD
+  - transmitters, logic, interlocks, trips and ESD
 
   Hold **Ctrl** to show ports, drag port to port to connect, and release on empty canvas to end a pipe in a product.
 - **Run and analyse:**
   - run at 1×, 5× or 20×
-  - inject disturbances and instrument or equipment faults
+  - inject disturbances, faults and loss of power, instrument air or cooling water
+  - build events that wait for a time, a process condition or another event
+  - check the material balance and the contents of each vessel
   - watch trends and alarms
   - rewind, and take snapshots
   - compare control performance (IAE, ISE, overshoot, settling time, valve travel) against a reference run
 - **Learn:** six guided lessons and ten troubleshooting scenarios. Troubleshooting happens in the plant: inspect, trend, add an instrument, send the field crew, repair, recover.
-- **Exams:** an instructor builds an exam (process, faults, objectives, permissions, real-time limit, optional operating cost) and gives students a file plus a code. Students return a result file. The instructor's copy marks it by replaying the student's actions step by step, and shows a full performance report.
+- **Assignments and exams:** an instructor starts from a project, an example or an empty plant and states the problem: events, what the plant must achieve, what may be changed, limits and budget. The solution is open. Students get a file plus a code and return a result file. The instructor's copy replays their actions step by step and reports which objectives were achieved, with the evidence. Marks and a time limit are optional.
 
 The sandbox, troubleshooting and exams share one workspace. A scenario only adds rules about what may be changed; the sandbox has none.
 

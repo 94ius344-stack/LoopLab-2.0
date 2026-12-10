@@ -26,6 +26,32 @@ Source files are named in brackets.
   - If a very large sheet cannot keep up, the backlog is capped at 30 s and the status bar shows "behind".
 - **Determinism.** Each step is a fixed 0.1 s and random numbers come from a seeded generator, so the same sheet, seed and operator actions reproduce the same run step for step. Exam grading depends on this.
 
+## 1a. Dynamic equipment  (`core/models.js`, `core/simulation.js`, `physics/*`)
+
+A per-project choice (Simulation › Model options). New projects and examples opened in the sandbox use it. Projects without the option, lessons, troubleshooting scenarios and exams of formats 1 and 2 keep the LoopLab 1.0 behaviour, in which this equipment reaches its new state within one step.
+
+| Equipment | Dynamic behaviour | Default |
+|---|---|---|
+| Valve | travels at constant speed | 5 s full stroke |
+| Pump, compressor | speed runs up and coasts down at constant rate | 5 s full range |
+| Pipe | holds a mixed volume, so temperature, pH and composition take time to pass | 10 L |
+| Heater, furnace | holds liquid: V·cp·dT/dt = F·cp·(T_in − T) + Q | 40 L, 200 L |
+| Cooler | first-order lag on its outlet | 15 s |
+| Tank, drum | cannot give more in a step than it contains | – |
+
+- The steady state is the same with and without the option; a test checks this.
+- Pressure and flow are quasi-steady: they settle within each step. There is no pipe inertia.
+- A run starts either from the vessels' starting values or from steady operation (ten minutes already run).
+
+**Material balance** (`analysis/balance.js`). The Simulation panel compares what was fed with what left, was lost and was stored. The error stays at rounding level in the tests, including every example with its disturbances.
+
+**Events and utilities** (`core/rules.js`). An event changes operating values, sets or repairs faults, or removes electrical power, instrument air or cooling water. It never writes a result: what follows comes from the process model.
+- Without instrument air, actuated valves go to their fail position. Hand valves stay.
+- Without power, pumps, compressors, electric heaters and air coolers stop. The heater built into a tank is not affected.
+- Without cooling water, water coolers stop cooling.
+
+**Interlocks and trips are separate.** Logic blocks (and, or, not, latch, delay) and interlocks belong to normal control and can start or stop equipment, for example a standby pump. Trips and ESD are protective and drive equipment to its safe state.
+
 ## 2. Hydraulics  (`physics/flow-solver.js`, `physics/valves.js`, `physics/pumps.js`)
 
 ### Network structure
@@ -94,7 +120,8 @@ The choice is stored in the project file.
 ### Not modelled
 
 - Reverse flow: flow is ≥ 0 in every segment, so each one behaves as if it had a check valve.
-- Pipe inertia, water hammer and transport delay in pipes.
+- Pipe inertia and water hammer. Transport through a pipe is a mixed volume, not a pure delay, and only with the dynamic model.
+- Line sizes: every pipe has the same small resistance. A pressure source piped straight to a vessel therefore gives an unrealistically large flow; put a valve or a pump in the line.
 - Cavitation, NPSH, and flashing in valves.
 - Real gas-flow equations (expansion factor, k-ratio).
 
@@ -131,7 +158,7 @@ The choice is stored in the project file.
 
 | Equipment | Model |
 |---|---|
-| Heater | ΔT = Q/(cp·F); capped at 400 °C; no lag |
+| Heater | ΔT = Q/(cp·F); capped at 400 °C; no lag without the dynamic model |
 | Furnace | same law; capped at 600 °C; 40 s coil lag |
 | Exchanger | counter-current ε-NTU using each side's own cp; 15 s lag on each outlet |
 | Cooler | T → T − (T − T_cw)·eff·duty |
@@ -150,12 +177,13 @@ The choice is stored in the project file.
 - pH model, chosen per project (Simulation › Model options):
 
 **Teaching curve (`pH: "smooth"`)**
-- The default; used by every built-in example.
+- Used by every built-in example, which is tuned for it, and by projects saved without the option.
 - Streams mix c = 0.5·sinh((pH−7)/2) linearly.
 - This gives a gentle S-shaped titration curve, so pH loops are easy to tune.
 - It is not quantitatively real.
 
 **Strong acid / strong base (`pH: "strong"`)**
+- The default for new projects. pH values are never averaged; a vessel also shows its acid or base content in equivalents.
 - Streams mix the excess base E = [OH⁻] − [H⁺] (mol/L, Kw = 1e-14, 25 °C) linearly by volume.
 - pH = −log10[H⁺] with [H⁺] = (−E + √(E² + 4Kw))/2.
 - This is exact for fully dissociated acids and bases with no buffering, so it reproduces the real, very steep curve near pH 7. Mixing 1 % excess of 0.1 M acid into 0.1 M base gives pH ≈ 3.3; the teaching curve stays near 7.
@@ -240,7 +268,7 @@ The choice is stored in the project file.
 
 | Element | Behaviour |
 |---|---|
-| Control valve | follows its signal |
+| Control valve | follows its signal, at its stroke time with the dynamic model |
 | XV | on/off |
 | Check valves and orifices | always open |
 | Trip demand | drives the valve to its fail position (FC/FO) and stops pumps and heaters |

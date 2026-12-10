@@ -2,6 +2,29 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Engineering environment (2026-12-10)
+
+**Simulation**
+- Dynamic equipment as a project option: valve travel, pump run-up and coast-down, pipe and heater contents. Default for new projects.
+- Balances: a pump behind a mixer can no longer draw more than the mixer receives (all projects), and vessels give no more than they contain (dynamic model). The Simulation panel shows the balance.
+- New projects use the strong acid / strong base pH model. Vessels show their contents, including acid or base equivalents.
+- Events stored with the project: time, conditions, chains, delays, ramps, faults, utilities and messages.
+- Logic blocks and interlocks, separate from safety trips.
+
+**Workspace**
+- Plain diagrams with text, areas, arrows and generic equipment, which can be made live later.
+- Rectangle selection of equipment and connections, nozzles that can be moved, and pipes that can end anywhere on a vessel.
+- The ribbon shows the tabs and commands that fit the situation. Its design is unchanged, also in compact density.
+- The start screen works at phone width.
+
+**Assignments (exam format 3)**
+- Start from a project, example, file, earlier assignment or an empty plant.
+- Objectives on any measurable value: limits, final value, target and time, deviation, stability, recovery, totals, operating cost, safety. Each can have a time window and a condition.
+- The student may be allowed to rebuild the plant, with protected units, highest numbers and a budget.
+- The report shows achieved, partly achieved, not achieved or no evidence for each objective. Marks, time limit and report sections are optional.
+- A test run without a student, drafts through any AI assistant without network access, and opening a student's plant at a chosen minute.
+- Formats 1 and 2 keep their codes, rules and marking.
+
 ### Material streams (2026-12-10)
 
 - One **Material stream** replaces the separate feed, steam, cooling water and chemical entries in the palette. Placing it opens a specification: fluid (31 in 7 categories, with search, or custom), source type, conditions and properties.

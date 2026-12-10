@@ -36,7 +36,7 @@ export function renderStart() {
  $("home").innerHTML = `<div class="start">
 <section class="s1"><div class="sbrand"><span class="brand"><i></i>LoopLab</span><span class="v">2.0</span></div>
 <div class="sbig">${act("file.new", "new", "New project", "Build and simulate a process")}${act("file.newDraw", "rename", "New diagram", "Draw only; simulate later if you like")}${act("file.open", "open", "Open…", "Project file")}${act("file.paste", "import", "Paste project text")}</div>
-<h2>Exams</h2><div class="sbig">${act("exam.join", "join", "Join exam", "Code and exam file")}${act("exam.create", "exam", "Create exam", "For instructors")}${nx ? act("exam.manage", "table", `Manage exams (${nx})`, "Files, results, review") : ""}</div>
+<h2>Exams</h2><div class="sbig">${act("exam.join", "join", "Join exam", "Code and exam file")}${act("exam.create", "exam", "Create assignment", "For instructors")}${nx ? act("exam.manage", "table", `Manage exams (${nx})`, "Files, results, review") : ""}</div>
 <h2>Help</h2><div class="sbig">${act("help.start", "book", "Getting started")}${act("help.docs", "help", "Documentation")}${act("help.about", "info", "About")}</div>
 <div class="sfoot">© 2026 Nour Mustafa. All rights reserved.<br>LoopLab — Process Control Training &amp; Simulation.</div></section>
 <section class="s2">${attemptHTML()}${rc ? `<div class="recov"><b>Unsaved work found</b><p>“${esc(rc.name)}”, autosaved ${esc(ago(rc.t))} (${esc(new Date(rc.t).toLocaleString())}). LoopLab was closed before it was saved.</p><div class="btns"><button data-rcv="discard">Discard</button><button class="on" data-rcv="open">Recover</button></div></div>` : ""}
