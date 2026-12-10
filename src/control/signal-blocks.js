@@ -22,6 +22,12 @@ export function evalSig(cmp, u, dt) {
  case "sel": { const a = sig(cmp, u, "a"), b = sig(cmp, u, "b"), v = [a, b].filter(x => x !== undefined); s.out = { out: v.length ? (u.p.fn === "LS" ? Math.min(...v) : Math.max(...v)) : 0 }; break }
  // lead-lag: y → k·(x + lead·dx/dt) with first-order lag
  case "ll": { const x = sig(cmp, u, "in") || 0; if (s.y === undefined) { s.y = u.p.k * x; s.lx = x } const dx = (x - s.lx) / dt; s.y += (u.p.k * (x + u.p.lead * dx) - s.y) * Math.min(1, dt / Math.max(u.p.lag, dt)); s.lx = x; s.out = { out: s.y }; break }
+ // logic: true = above 50 %. LATCH: a sets, b resets (reset wins). On and off delays in seconds
+ case "logic": {
+  const a = sig(cmp, u, "a") > 50, b = sig(cmp, u, "b") > 50, f = u.p.fn, r = f === "OR" ? a || b : f === "NOT" ? !a : f === "LATCH" ? !b && (a || !!s.q) : f === "AND" ? a && b : a;
+  if (r) { s.toff = 0; s.ton = (s.ton || 0) + dt } else { s.ton = 0; s.toff = (s.toff || 0) + dt }
+  if (r && !s.q && s.ton >= (u.p.ton || 0)) s.q = true; else if (!r && s.q && s.toff >= (u.p.toff || 0)) s.q = false;
+  s.out = { out: s.q ? 100 : 0 }; break }
  case "hic": s.out = { out: clamp(u.p.op, 0, 100) }; break;
  case "esd": evalEsd(u); break;
  case "trip": evalTrip(cmp, u, dt); break;

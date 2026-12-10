@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 import { coolFactor, uaFactor } from "../core/faults.js";
+import { DYN } from "../core/models.js";
 /* Heat transfer on inline equipment. Properties `pr` = {T, c, x, cp} travel along a segment.
    cp is set by feeds and carried through vessels, junctions and exchangers (density taken as 1 kg/L). */
 
@@ -8,7 +9,8 @@ import { coolFactor, uaFactor } from "../core/faults.js";
 export function lagT(z, k, tg, tau, pass, dt) { if (z[k] === undefined || isNaN(z[k])) z[k] = tg; else if (pass === 2) z[k] += (tg - z[k]) * Math.min(1, dt / tau); return pass === 2 ? z[k] : z[k] + (tg - z[k]) * Math.min(1, dt / tau) }
 
 /** Applies heat duty of element e to properties pr (mutates pr.T). Returns true if e is a heat element. */
-export function applyHeat(e, it, g, pr, pass, dt) {
+export function applyHeat(e, it, g, pr, pass, dt, dyn) {
+ if (dyn && (e.type === "heater" || e.type === "furnace")) return heldHeat(e, g, pr, pass, dt);
  // heater: ΔT = Q/(cp·F), capped at 400 °C, no thermal lag
  if (e.type === "heater") { const Q = e.p.Qmax * e.s.q / 100; e.s.Q = Q; if (g.F > 0.02) pr.T = Math.min(400, pr.T + Q / (pr.cp * g.F)); return true }
  // furnace: same, capped at 600 °C, with a 40 s coil lag
@@ -20,6 +22,15 @@ export function applyHeat(e, it, g, pr, pass, dt) {
   const CM = Math.max(Ct, Cs), Cr = CM > 0 ? Cm / CM : 0, NTU = Cm > 0.01 ? (e.p.UA || 12) * (e.fault ? uaFactor(e) : 1) / Cm : 0, ex = Math.exp(-NTU * (1 - Cr)), eps = Cm > 0.01 ? (Math.abs(1 - Cr) < 1e-3 ? NTU / (1 + NTU) : (1 - ex) / (1 - Cr * ex)) : 0; const Q = Cm > 0.01 ? eps * Cm * (Tt - Ts) : 0; z.Q = Q; let tg = pr.T; if (sd === "t") { if (Ct > 0.01) tg = Tt - Q / Ct } else { if (Cs > 0.01) tg = Ts + Q / Cs } pr.T = lagT(z, sd + "L", tg, 15, pass, dt); z[sd + "O"] = pr.T; return true
  }
  // cooler: T → T − (T − Tcw)·eff·q
- if (e.type === "cooler") { pr.T -= (pr.T - e.p.Tcw) * e.p.eff * (e.fault ? coolFactor(e) : 1) * e.s.q / 100; return true }
+ if (e.type === "cooler") { const tg = pr.T - (pr.T - e.p.Tcw) * e.p.eff * (e.fault ? coolFactor(e) : 1) * e.s.q / 100; pr.T = dyn ? lagT(e.s, "L", tg, DYN.cooler, pass, dt) : tg; return true }
  return false
+}
+
+/** Heater or furnace that holds liquid (dynamic model): V·cp·dT/dt = F·cp·(Tin − T) + Q. Same steady state as ΔT = Q/(cp·F).
+    Without flow the contents keep heating up to the limit (no boiling is modelled); s.hot raises an alarm there. */
+function heldHeat(e, g, pr, pass, dt) {
+ const z = e.s, V = Math.max(1, e.p.vol ?? DYN[e.type]), max = e.type === "furnace" ? 600 : 400, Q = e.p.Qmax * z.q / 100, F = g.F; z.Q = Q;
+ if (z.Th === undefined || !isFinite(z.Th)) z.Th = F > 0.02 ? Math.min(max, pr.T + Q / (pr.cp * F)) : pr.T;
+ const out = z.Th; if (pass === 2) { z.Th = Math.min(max, z.Th + (Math.min(1, F * dt / V) * (pr.T - z.Th) + Q * dt / (pr.cp * V))); z.hot = z.Th >= max - 0.5 }
+ pr.T = out; return true
 }

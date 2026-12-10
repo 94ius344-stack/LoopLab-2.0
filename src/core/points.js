@@ -1,0 +1,50 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   LoopLab — Process Control Training & Simulation. */
+/* Points: every value of a unit that can be used in an event condition or an assignment objective.
+   A point is named by tag and key, so it does not depend on ids or layout. Values are read from the simulation state.
+   valueAt returns undefined when the unit does not exist or the value is not available; it never guesses. */
+import { PATM, VARS, pHOf } from "./constants.js";
+import { byTag, vmax } from "./model.js";
+import { srcOf, info, fromPct } from "./compile.js";
+
+const P = (k, l, u, d = 1) => ({ k, l, u, d });
+const FLOW = P("F", "Flow", "L/s", 2), T = P("T", "Temperature", "°C"), PR = P("P", "Pressure", "barg", 2), PH = P("pH", "pH", "", 2), X = P("x", "Composition", "%"), RUN = P("run", "Running (1 or 0)", "", 0);
+const LIST = {
+ feed: [FLOW, PR, T], product: [FLOW, T, PH, X, PR], tank: [P("L", "Level", "%"), P("V", "Volume", "L", 0), T, PH, X, P("spill", "Overflow so far", "L", 0)], drum: [PR, T],
+ mixer: [PR, T, PH, X], splitter: [PR, T, PH, X], valve: [P("open", "Position", "%", 0), FLOW], psv: [P("open", "Opening", "%", 0), FLOW],
+ pump: [RUN, FLOW, P("spd", "Speed", "%", 0)], comp: [RUN, FLOW, P("spd", "Speed", "%", 0)], filter: [P("dP", "Pressure drop", "bar", 2), FLOW],
+ hx: [P("Q", "Duty", "kW", 0), P("tO", "Tube outlet", "°C"), P("sO", "Shell outlet", "°C")], heater: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C")], furnace: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C")], cooler: [P("To", "Outlet temperature", "°C")],
+ pid: [P("pv", "Measured value", ""), P("sp", "Set point", ""), P("err", "Deviation from set point", "% of span"), P("op", "Output", "%", 0), P("auto", "In AUTO or CAS (1 or 0)", "", 0)],
+ trip: [P("act", "Activated (1 or 0)", "", 0)], esd: [P("act", "Activated (1 or 0)", "", 0)], logic: [P("act", "True (1 or 0)", "", 0)]
+};
+/** Points of a unit: [{k, l, u, d}]. A transmitter offers its reading, and the true value behind it. */
+export function pointsOf(u) {
+ if (u.type === "tx") { const V = VARS[u.p.v] || VARS.F; return [P("v", `${V.n} reading`, V.u, V.d), P("tv", `${V.n}, true value`, V.u, V.d), P("alm", "In alarm (1 or 0)", "", 0)] }
+ return LIST[u.type] || []
+}
+export const pointOf = (u, k) => pointsOf(u).find(p => p.k === k);
+const num = v => typeof v === "number" && isFinite(v) ? v : undefined;
+const bit = v => v ? 1 : 0;
+
+export function valueOf(cmp, u, k) {
+ const s = u.s || {}, io = cmp.io[u.id] || { ins: [], outs: [] }, sum = L => L.reduce((a, g) => a + g.F, 0);
+ switch (u.type) {
+  case "tx": return k === "alm" ? bit(s.alm) : num(k === "tv" ? s.tv : s.bad ? undefined : s.v);
+  case "feed": return k === "F" ? sum(io.outs) : k === "P" ? (io.outs[0] ? num(io.outs[0].items[0].st.s.P - PATM) : undefined) : num(u.p.T);
+  case "product": {
+   if (k === "P") return u.p.P; const F = sum(io.ins); if (k === "F") return io.ins.length ? F : undefined; if (!(F > 1e-6)) return undefined;
+   const g = io.ins.find(x => x.F > 0); return k === "T" ? g.out.T : k === "pH" ? pHOf(g.out.c) : g.out.x * 100 }
+  case "tank": return k === "L" ? num(s.V / vmax(u) * 100) : k === "V" ? num(s.V) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : k === "x" ? num(s.x * 100) : s.spill || 0;
+  case "drum": case "mixer": case "splitter": return k === "P" ? num(s.P - PATM) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : num(s.x * 100);
+  case "pump": case "comp": return k === "run" ? bit((s.out && s.out.rs) > 50) : num(k === "spd" ? s.spd : s.F || 0);
+  case "heater": case "furnace": case "cooler": if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(s.Q);
+  case "pid": { if (k === "auto") return bit(u.p.mode !== "MAN"); if (k === "op" || k === "sp") return num(u.p[k]); if (s.pv === undefined) return undefined; return k === "err" ? Math.abs(s.pv - s.spP) : num(fromPct(info(cmp, srcOf(cmp, u, "pv")), s.pv)) }
+  case "trip": return bit(s.tr && !u.p.byp);
+  case "esd": return bit(u.p.on);
+  case "logic": return bit((s.out && s.out.out) > 50);
+ }
+ return num(s[k])
+}
+export function valueAt(fs, cmp, tag, k) { const u = byTag(fs, tag); return u && pointOf(u, k) ? valueOf(cmp, u, k) : undefined }
+/** Unit of a point, for display: controllers take the unit of what they measure. */
+export function unitOf(cmp, u, k) { const p = pointOf(u, k); return !p ? "" : u.type === "pid" && (k === "pv" || k === "sp") ? info(cmp, srcOf(cmp, u, "pv")).u : p.u }

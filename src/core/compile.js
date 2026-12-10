@@ -15,14 +15,14 @@ export function compile(fs) {
  const sigIn = {}, sigOut = {}; fs.signals.forEach(g => { sigIn[g.b[0] + ":" + g.b[1]] = g; (sigOut[g.a[0] + ":" + g.a[1]] || (sigOut[g.a[0] + ":" + g.a[1]] = [])).push(g) });
  const model = modelOf(fs), segs = [], io = {}; fs.units.forEach(u => io[u.id] = { ins: [], outs: [] });
  for (const u of fs.units) {
-  const T = TYPES[u.type]; if (T.inline || T.sig) continue;
+  const T = TYPES[u.type]; if (T.inline || T.sig || T.draw) continue;
   for (const p of T.ports) {
    if (p[3] !== "p" || p[4] !== "out") continue; let s = outS[u.id + ":" + p[0]]; if (!s) continue;
    const g = { a: { u, port: p[0] }, items: [], b: null, F: 0, G: 0, H: 0, hyd: model.hyd, out: { T: 20, c: 0, x: 0, cp: 4.18 } }; let guard = 0;
    while (s && guard++ < 60) {
     g.items.push({ st: s }); const t = U[s.b[0]]; if (!t) break;
     if (TYPES[t.type].inline) { const ip = s.b[1], pr = TYPES[t.type].pair, op = pr ? pr[ip] : "out"; g.items.push({ el: t, side: ip === "sin" ? "s" : "t" }); s = op && outS[t.id + ":" + op]; if (!s) break }
-    else { g.b = { u: t, port: s.b[1] }; break }
+    else { if (!TYPES[t.type].draw) g.b = { u: t, port: s.b[1] }; break }   // a drawing object is a dead end
    }
    segs.push(g); io[u.id].outs.push(g); if (g.b) io[g.b.u.id].ins.push(g)
   }

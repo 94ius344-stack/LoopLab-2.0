@@ -10,10 +10,12 @@
    Junction (mixer/tee) pressures are found by bisection so Σin = Σout (warm-started). Bisection only needs
    F to rise with the pressure difference, which both laws satisfy.
    Known limitations: no reverse flow (F ≥ 0 everywhere, every segment acts as if it had a check valve);
+   balanceFlows corrects the one case the pressures cannot: a machine that would draw more than its suction receives.
    fixed-flow feeds are a nominal 40 bar(a) source with a flow cap; the junction search is bounded at 45 bar(a). */
 import { PATM, GPIPE } from "../core/constants.js";
 import { vchar, reliefOpening, strainerInv } from "./valves.js";
-import { pumpTerms } from "./pumps.js";
+import { pumpTerms, pumpRunning } from "./pumps.js";
+import { failed } from "../core/faults.js";
 
 /** Pressure at the start of a segment, bar(a). Tank outlets see hydrostatic head (out2 sits at 80 % depth). */
 export function PA(g) {
@@ -38,10 +40,10 @@ export function flowOf(g, Pa, Pb) { return Math.min(g.cap, rawFlow(g, Pa, Pb)) }
 const isGas = g => g.a.u.type === "drum" || (g.b && g.b.u.type === "drum") || g.items.some(it => it.el && it.el.type === "comp");
 
 /** Builds the segment coefficients and flow cap from the current equipment state. */
-export function conductances(segs, dt) {
+export function conductances(segs, dt, dyn) {
  for (const g of segs) {
   const sq = g.hyd === "sqrt", gas = sq && isGas(g);
-  let inv = 0, qa = 0, qg = 0, H = 0, zero = !g.b; g.cap = Infinity;
+  let inv = 0, qa = 0, qg = 0, H = 0, zero = !g.b || (g.a.u.type === "feed" && !!g.a.u.fault && failed(g.a.u, "supply")); g.cap = Infinity; g.starved = false;
   const restrict = G => { if (G <= 1e-6) { zero = true; return } if (!sq) inv += 1 / G; else if (gas) qg += 1 / (G * G); else qa += 1 / (G * G) };
   for (const it of g.items) {
    if (it.st) { inv += 1 / GPIPE; continue } const e = it.el;
@@ -51,7 +53,7 @@ export function conductances(segs, dt) {
    else if (e.type === "filter") inv += strainerInv(e, dt);
    else inv += 1 / GPIPE
   }
-  const a = g.a.u; if (a.type === "tank" && a.s.V <= 0.5) zero = true;
+  const a = g.a.u; if (!dyn && a.type === "tank" && a.s.V <= 0.5) zero = true;
   g.zero = zero; g.G = zero ? 0 : 1 / inv; g.lin = inv; g.qa = qa; g.qg = qg; g.gas = gas; g.H = H;
   g.cap = Math.min(g.cap ?? Infinity, a.type === "feed" && a.p.mode === "F" ? Math.max(0, a.p.F) : Infinity)
  }
@@ -77,5 +79,25 @@ export function segmentFlows(segs) {
   if (!g.b) { g.F = 0; g.capped = false; continue }
   g.Pa = PA(g); g.Pb = PB(g); const raw = rawFlow(g, g.Pa, g.Pb); g.F = Math.min(g.cap, raw);
   g.capped = isFinite(g.cap) && !g.zero && raw > g.cap;
+ }
+}
+
+/** A node cannot pass on more than it has. Where the suction pressure is already at its lower bound and the machines
+    downstream still ask for more than arrives, their flow is cut back to what arrives (they are starved); at the upper
+    bound the inflow is cut back to what can leave. With the dynamic model, tanks and drums likewise give at most their
+    contents. Flow limits only fall during a step, so the repetition ends. */
+export function balanceFlows(fs, cmp, dt) {
+ const { segs, juncs, io } = cmp, sum = L => L.reduce((a, g) => a + g.F, 0);
+ const cut = (L, f) => { for (const g of L) if (g.F > 0) { g.cap = g.F * f; g.starved = true; for (const it of g.items) if (it.el && (it.el.type === "pump" || it.el.type === "comp") && pumpRunning(it.el)) it.el.s.dry = true } };
+ const ves = cmp.model.dyn ? fs.units.filter(u => (u.type === "tank" || u.type === "drum") && io[u.id].outs.length) : [];
+ for (let k = 0; k < juncs.length + 3; k++) {
+  let again = false;
+  for (const u of ves) { const have = Math.max(0, u.type === "tank" ? u.s.V : u.p.C * (u.s.P - 0.05)) / dt, out = sum(io[u.id].outs); if (out > have * (1 + 1e-9) + 1e-9) { cut(io[u.id].outs, have / out); again = true } }
+  for (const j of juncs) {
+   const i = sum(io[j.id].ins), o = sum(io[j.id].outs);
+   if (j.s.P <= 0.0101 && o > i * (1 + 1e-6) + 1e-6) { cut(io[j.id].outs, i / o); again = true }
+   else if (j.s.P >= 44.99 && i > o * (1 + 1e-6) + 1e-6) { for (const g of io[j.id].ins) if (g.F > 0) g.cap = g.F * o / i; again = true }
+  }
+  if (!again) return; solveJunctions(juncs, io); segmentFlows(segs)
  }
 }

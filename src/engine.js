@@ -13,6 +13,8 @@ export { evalSig } from "./control/signal-blocks.js";
 export { bumpTest, checkTune } from "./control/autotune.js";
 export { alarms } from "./safety/alarms.js";
 export { vchar } from "./physics/valves.js";
+export { UTILS, fireRules, resetRules, setUtil, utilOff, checkRules, cleanRules } from "./core/rules.js";
+export { pointsOf, pointOf, valueOf, valueAt, unitOf } from "./core/points.js";
 export { PA, PB, flowOf } from "./physics/flow-solver.js";
 export { lagT } from "./physics/heat-transfer.js";
 export { FAULTS, faultsFor, setFault, repair } from "./core/faults.js";

@@ -14,13 +14,20 @@
                  (mol/L, Kw = 1e-14, 25 °C) linearly by volume, which is exact for strong electrolytes
                  without buffering. Gives the real, very steep titration curve near pH 7. Weak acids and
                  bases (acetic acid, ammonia, carbonate) are treated as strong ones with the same pH, which
-                 under-estimates how much reagent they need (no buffering). */
+                 under-estimates how much reagent they need (no buffering).
+   dyn  absent : valves, pumps, heaters, coolers and pipes reach their new state within one step (LoopLab 1.0).
+        true   : dynamic equipment. Valves travel at their stroke time; pumps and compressors run up and coast down;
+                 heaters and furnaces hold liquid, so they heat up when the flow stops; coolers have a lag; pipes hold
+                 liquid, so temperature and composition take time to arrive; vessels never give more than they hold.
+                 The steady state is the same as without it. Flow itself stays quasi-steady (no water hammer). */
 import { cOf, pHOf } from "./constants.js";
 
 export const MODEL_V1 = Object.freeze({ hyd: "lin", pH: "smooth" });
 /** Defaults for a new blank project. */
-export const MODEL_NEW = Object.freeze({ hyd: "sqrt", pH: "smooth" });
-export function modelOf(fs) { const m = (fs && fs.model) || {}; return { hyd: m.hyd === "sqrt" ? "sqrt" : "lin", pH: m.pH === "strong" ? "strong" : "smooth" } }
+export const MODEL_NEW = Object.freeze({ hyd: "sqrt", pH: "strong", dyn: true });
+export function modelOf(fs) { const m = (fs && fs.model) || {}; return { hyd: m.hyd === "sqrt" ? "sqrt" : "lin", pH: m.pH === "strong" ? "strong" : "smooth", ...(m.dyn === true ? { dyn: true } : {}) } }
+/** Equipment times (s) and volumes (L) of the dynamic model, when the unit has no value of its own. */
+export const DYN = Object.freeze({ stroke: 5, ramp: 5, pipe: 10, heater: 40, furnace: 200, cooler: 15 });
 
 export const KW = 1e-14;
 /** Excess base (mol/L) of a strong acid/base solution with this pH. */

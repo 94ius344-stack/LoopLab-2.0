@@ -3,6 +3,7 @@
 /* Flowsheet data model: sheets, units, streams, signals, runtime state, tags. */
 import { PATM, cOf } from "./constants.js";
 import { TYPES, INSTR } from "./types.js";
+import { resetRules } from "./rules.js";
 
 export function newSheet(name) { return { name: name || "Untitled flowsheet", units: [], streams: [], signals: [], t: 0, n: 1, trend: [] } }
 export function nid(fs, p) { return p + (fs.n++) }
@@ -26,10 +27,13 @@ export function initState(u, force) {
  if (force && T === "psv") { s.burst = false; s.lift = false }
  if (force && T === "filter") s.k = 1;
  if (force && T === "drum") s.rup = false;
- if (force && T === "tank") s.spill = 0;
+ if (force && T === "tank") { s.spill = 0; s.leak = 0; s.evap = 0 }
+ if (force && T === "drum") s.vent = 0;
+ if (force) { if (T === "valve") delete s.open; if (T === "pump" || T === "comp") delete s.spd; if (T === "heater" || T === "furnace") delete s.Th; if (T === "logic") { s.ton = s.toff = 0; s.q = false } }
  if (!s.out) s.out = {};
 }
-export function initAll(fs) { fs.units.forEach(u => initState(u, true)); fs.streams.forEach(s => s.s = { F: 0, T: 20, c: 0, x: 0, P: PATM }); fs.t = 0 }
+/** Start of a run: events are undone, every unit and pipe starts afresh. */
+export function initAll(fs) { resetRules(fs); fs.units.forEach(u => initState(u, true)); fs.streams.forEach(s => s.s = { F: 0, T: 20, c: 0, x: 0, P: PATM }); fs.t = 0 }
 
 /* ---------- tags (ISA-5.1 style) ---------- */
 export function loopNo(fs) { let m = 100; for (const u of fs.units) { if (!INSTR.has(u.type) || /^HV-/.test(u.tag || "")) continue; const r = /-(\d+)/.exec(u.tag || ""); if (r) m = Math.max(m, +r[1]) } return m + 1 }

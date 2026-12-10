@@ -89,7 +89,7 @@ test("wrong jobs cost a little and repair nothing; checks and manual control cos
 });
 test("giving up at once earns almost nothing; only one crew", () => {
  const { fs, task } = startTask(FAULT_TASKS[0], { live: true }); const r = result(fs, task); assert.equal(r.score, 0);
- assert.equal(sendCheck(fs, task.run, "LT-101"), ""); assert.match(sendCheck(fs, task.run, "LV-101"), /busy/); assert.ok(jobsFor(U(fs, "LV-101")).length === 1)
+ assert.equal(sendCheck(fs, task.run, "LT-101"), ""); assert.match(sendCheck(fs, task.run, "LV-101"), /busy/); assert.ok(jobsFor(U(fs, "LV-101")).length === 2)
 });
 
 /* ---------- format 2 exams ---------- */

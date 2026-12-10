@@ -117,7 +117,7 @@ test("repair removes the fault and its captured state", () => {
 });
 test("faults only apply to their equipment type", () => {
  const f = example("level"); assert.throws(() => E.setFault(T(f, "LV-101"), "frozen", 0));
- assert.ok(E.faultsFor("tx").length === 7 && E.faultsFor("valve").length === 3);
+ assert.ok(E.faultsFor("tx").length === 7 && E.faultsFor("valve").length === 4);
 });
 test("a fault waits for its start time", () => {
  const f = example("level"); const lt = T(f, "LT-101"); E.setFault(lt, "loss", f.t + 30); runS(f, 20); assert.equal(lt.s.bad, false); runS(f, 15); assert.equal(lt.s.bad, true);

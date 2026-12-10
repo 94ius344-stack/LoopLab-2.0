@@ -1,0 +1,548 @@
+LOOPLAB 2.0 - FULL REPORT
+10 December 2026
+(c) 2026 Nour Mustafa. All rights reserved.
+
+
+CONTENTS
+ 1. Current state
+ 2. What LoopLab is
+ 3. Workspace
+ 4. Equipment
+ 5. Material streams and products
+ 6. Fluid library
+ 7. Simulation model
+ 8. Control and instruments
+ 9. Examples
+10. Lessons
+11. Troubleshooting
+12. Exams
+13. Marking and reports
+14. Operating cost
+15. Files, privacy and compatibility
+16. Code structure
+17. What changed in the two redesigns
+18. Testing
+19. Known problems and limits
+20. Work left
+21. How to run it
+
+
+1. CURRENT STATE
+
+- The app works. All code is committed (latest commit fdc81b5).
+- The last full test run passed 246 of 246 tests.
+- The Windows EXE in dist\LoopLab is older than the two redesigns in
+  section 17. It does not contain them.
+- One engine bug is known and not fixed: a pump fed from a mixer can draw
+  more than the mixer receives (section 19).
+
+
+2. WHAT LOOPLAB IS
+
+LoopLab is an offline trainer for process control. You build a plant, connect
+instruments and controllers, run it, disturb it and see what happens.
+
+It is a teaching tool. It shows how control loops behave: gain, delay,
+saturation, interaction and failure. It is not a design tool. Do not use it to
+size equipment, set relief valves or verify safety systems.
+
+It is written in plain JavaScript with no outside libraries and no build step.
+It needs no account and no internet connection.
+
+
+3. WORKSPACE
+
+Home
+- Project cards with thumbnails drawn from the real flowsheets.
+- Example library with search and filters.
+- An offer to restore unsaved work after a crash or reload.
+
+Main window
+- Ribbon, command search (Ctrl+Shift+P), keyboard shortcuts.
+- Panels for equipment, properties, trends, alarms, events and checks.
+- Light and dark themes, settings and built-in help.
+
+Build mode (F6)
+- Place equipment, connect it and set its data. Undo and redo are available.
+- Connections are manual. Hold Ctrl to show the ports, then drag from port to
+  port. Nothing attaches by itself.
+
+Run mode (F5)
+- LoopLab checks the flowsheet first and lists problems.
+- Run, pause, single step, restart, and speeds of 1x, 5x and 20x.
+- Trends, alarms, disturbances, faults, rewind, snapshots and performance
+  figures.
+
+The free sandbox has no restrictions.
+
+
+4. EQUIPMENT
+
+Streams:  Material stream, Product, Flare, Drain
+Vessels:  Tank, Reactor, Mix tank, Drum, Bullet, Sphere, Mixer, Tee
+          (the reactor does not simulate reactions)
+Valves:   Control, Butterfly, On/off, Globe, Gate, Ball, Plug, Diaphragm,
+          Needle, Check, Orifice, Strainer
+Movers:   Pump, Positive-displacement pump, Dosing pump, Compressor, Blower
+Heat:     Shell-and-tube exchanger, Plate exchanger, Heater, Steam heater,
+          Cooler, Air cooler, Furnace
+Safety:   Relief valve, Rupture disk, Back-pressure regulator,
+          Pressure reducer, Trip, ESD
+Sensors:  Flow, Level, Pressure, Temperature, pH, Composition; level,
+          pressure, temperature and flow switches; pressure and temperature
+          gauges; level glass
+Control:  PID, pH controller, Hand station, Ratio, Sum/bias, Gain,
+          Split range, High selector, Low selector, Lead-lag, Difference
+
+
+5. MATERIAL STREAMS AND PRODUCTS
+
+One item, "Material stream", is used for every source. Placing it opens a
+specification with these parts:
+
+Identity      tag, category, fluid, formula and hazard note
+Source type   Fixed flow: you set the flow, the network gives the pressure.
+              It is an idealised source, not a pump.
+              Supply pressure: you set the pressure, and the flow follows from
+              the equipment downstream. Use this when a valve should set the
+              flow.
+Conditions    temperature, and flow or pressure
+Properties    pH, heat capacity and one composition tracer. Each is marked
+              "From library", "Changed" or "Set by you".
+
+- Cancel removes a stream you have just placed.
+- Double-click a stream to open its specification again.
+- The flowsheet shows the tag, the fluid, then flow or pressure with
+  temperature.
+
+Design and operating values
+The specification holds the design values. While the plant runs, you change
+only the operating flow, pressure or temperature. The fluid and design stay as
+they were. If the two differ, Properties shows the design value and "Use
+design" returns to it.
+
+Products
+A product is a destination with a constant back pressure. The destination can
+be Storage, Process unit, Header, Drain, Flare or Atmosphere. This name is a
+label and does not change the simulation. Properties lists the sources whose
+pipes lead to the product. It does not calculate how much of each arrives.
+
+Checks before running
+- Warns when a fixed-flow source feeds a control valve or pump, because that
+  valve or pump can only hold the flow back.
+- Warns when a gas goes to a tank or pump, which treat it as a liquid.
+
+
+6. FLUID LIBRARY
+
+31 fluids in 7 categories, plus a custom fluid.
+Columns: pH / heat capacity in kJ/kg.K / default temperature in C.
+"-" means pH does not apply.
+
+Water and utilities
+  Water                    7     4.18    20
+  Demineralised water      7     4.18    20
+  Hot water                7     4.19    80
+  Cooling water            7     4.18    25
+  Brine                    7     3.30    20
+
+Hydrocarbons
+  Crude oil                -     1.95    40
+  Light hydrocarbon oil    -     2.00    40
+
+Gases
+  Air                      -     1.01    20
+  Nitrogen                 -     1.04    20
+  Carbon dioxide           -     0.84    20
+  Natural gas              -     2.20    20
+
+Acids
+  Hydrochloric acid        1.0   3.47    20
+  Sulfuric acid            0.8   3.89    20
+  Nitric acid              0.9   3.85    20
+  Phosphoric acid          1.6   3.90    20
+  Acetic acid              2.4   4.05    20
+  Acidic wastewater        3.5   4.15    25
+
+Bases
+  Sodium hydroxide         13.0  3.65    20
+  Potassium hydroxide      13.0  3.70    20
+  Ammonia solution         11.6  4.30    20
+  Lime slurry              12.4  3.90    20
+  Soda ash                 11.6  3.80    20
+  Alkaline wastewater      10.5  4.15    25
+
+Salts and chemical solutions
+  Sodium hypochlorite      12.0  3.80    20
+  Calcium chloride         8.0   2.90   -10
+  Ferric chloride          1.5   2.90    20
+  Aluminium sulfate        3.0   3.80    20
+
+Solvents and organics
+  Ethylene glycol          7.0   3.28    20
+  Ethanol                  -     2.44    20
+  Methanol                 -     2.53    20
+  Carbonated water         4.5   4.17    15
+
+The pH values are representative values for this model, not measurements of a
+product. Hazard notes are reference text only.
+
+
+7. SIMULATION MODEL
+
+Time
+- Fixed step of 0.1 s.
+- The same flowsheet, seed and actions always give the same run. Exam marking
+  depends on this.
+
+Flow and pressure
+- Flow is driven by the pressure difference between the two ends of a line.
+- Two valve laws, chosen per project:
+    Linear: the LoopLab 1.0 law. Used by all built-in content.
+    Square root: the default for new projects. Closer to real valves, with a
+    simple limit for choked flow.
+- Centrifugal pumps follow a head curve that changes with speed.
+- Positive-displacement pumps deliver a set flow up to a high pressure.
+
+Vessels
+- Tanks are open and perfectly mixed. They can overflow, and boil at 100 C.
+- Gas drums change pressure in proportion to flow in minus flow out. A drum
+  ruptures above 1.5 times its maximum allowable working pressure.
+
+Heat
+- Mixing uses each stream's heat capacity.
+- Exchangers use the counter-current effectiveness-NTU method.
+- Furnaces have a 40 s lag. Exchanger outlets have a 15 s lag.
+
+pH
+- Teaching curve (default): a gentle curve that makes pH loops easy to tune.
+  It is not quantitatively real.
+- Strong acid / strong base: gives the very steep real curve near pH 7, but
+  has no buffering.
+
+Safety states
+Overflow, boiling, drum rupture, relief lifting, pump trip, dry running, bad
+signals and trips are detected and alarmed.
+
+
+8. CONTROL AND INSTRUMENTS
+
+PID controller
+- Manual, automatic and cascade modes, with bumpless transfer.
+- Reverse or direct action, anti-windup, filtered derivative.
+- Auto-tune.
+- Goes to manual if its measurement fails.
+
+Strategies you can build
+Feedback, feedforward, cascade, ratio, split range, selectors, trips and
+manual ESD.
+
+Instruments
+- Controllers, trips and alarms use the measured value, not the true value.
+  A failed transmitter can therefore defeat a loop or a trip, as in a real
+  plant.
+- Alarms have HH, H, L and LL limits, with a delay and a deadband.
+
+15 faults
+Transmitter:    frozen, drifting, noisy, signal lost, out of range,
+                calibration error, wrong range
+Valve:          stuck, passing when shut, sticking
+Pump:           tripped, cavitating (reduced performance; NPSH is not
+                calculated)
+Other:          strainer blocking, cooling water failure, exchanger fouling
+
+
+9. EXAMPLES (14)
+
+Basic
+- Tank level control: one controller holds a level with the outlet valve.
+- Heated vessel temperature: a stirred vessel holds temperature as feed
+  changes.
+- Exchanger outlet temperature: hot oil flow sets the process outlet
+  temperature.
+
+Intermediate
+- Gas vessel, feedforward only: shows what drifts without feedback.
+- Blending two streams: stream B follows stream A at a fixed ratio.
+- Pressure held above a header: fixed difference above a moving header.
+- Coil outlet temperature: firing controls a pumped furnace feed.
+- Overfill protection: an independent high-level trip shuts the inlet.
+- Relief valve on a gas drum: protection when the outlet is blocked.
+
+Advanced
+- Gas vessel pressure: feedforward and feedback together.
+- Blending to a spec: an analyser corrects the ratio.
+- pH adjustment with NaOH: a pH controller sets a caustic flow controller.
+- pH 6 with acid and base: one controller moves an acid or a base valve.
+- Neutralisation with a dosing pump: caustic dosing with a level loop.
+
+
+10. LESSONS (6)
+
+1. Manual and automatic
+2. Set-point changes
+3. Why integral action
+4. Feedforward
+5. Cascade control
+6. Overfill protection
+
+Lessons run in the plant. Each step completes when the plant reaches the
+required condition.
+
+
+11. TROUBLESHOOTING (10)
+
+ 1. Surge tank under a rising feed
+ 2. Product to storage
+ 3. Supply pressure change
+ 4. Tank level climbing
+ 5. Product flow falling off
+ 6. Blend off specification
+ 7. Product running hot
+ 8. Product too cold
+ 9. Additive flow cycling
+10. Relief valve lifting
+
+How it works
+The plant runs and something goes wrong. The student looks at trends, alarms
+and readings, keeps the plant safe, sends the field crew to the right item and
+brings the plant back to normal. There is no diagnosis form.
+
+Field crew jobs
+Replace, recalibrate or correct the range of a transmitter; repair a valve;
+reset a motor; restore pump suction; clean a strainer; restore cooling water;
+clean an exchanger; repair a vessel; replace a rupture disc.
+
+Marks out of 100
+  Fault repaired                 40
+  Plant inside its limits        20
+  Normal operation restored      20
+  Safety                         20
+Each unnecessary repair takes 5 % off the fault marks, up to 25 %.
+Operating the plant costs nothing in itself. Only the consequences count.
+
+
+12. EXAMS
+
+The instructor sets
+- The process: a built-in example or their own flowsheet.
+- Faults and changes, at a set time or on a condition.
+- Objectives and weights.
+- What the student may operate and add.
+- The real time allowed and the length of the process run.
+- Optional operating cost.
+- Whether the student sees the score.
+
+What the student may operate (each can be allowed or blocked)
+Set points and ratios; controller modes; controller outputs; PID tuning;
+auto-tune; hand valves; pumps and compressors; heater, furnace and cooler duty;
+feed and product conditions; trip bypass, reset and ESD; alarm limits; pause;
+simulation speed.
+
+What the student may add (each can be allowed or blocked)
+Instruments; controllers and signal blocks; valves, pumps, exchangers and
+piping; vessels, feeds and products.
+
+Steps
+1. The instructor creates the exam and can try it first.
+2. LoopLab gives an exam file and a code such as LOOP-XXXX-XXX.
+3. The student opens the file and enters the code.
+4. The student works in the normal workspace.
+5. The student returns a result file.
+6. The instructor opens it, and LoopLab marks it.
+
+Timer
+It runs on real time. Pausing, reloading or closing the app does not stop it.
+
+Hidden information
+pH, heat capacity and the composition value are not shown in the specification
+of the original streams, so a hidden change is not given away.
+
+
+13. MARKING AND REPORTS
+
+Objectives
+  Quality      product quality in a band
+  Operation    operating condition in a band; controller in AUTO or CAS
+  Stability    control error (IAE) below a limit; normal operation at the end
+  Faults       find and repair every fault
+  Safety       no safety events (each event takes off 50 %)
+  Economics    operating cost
+
+Rules
+- Marks come from the whole run, not only its end.
+- Process time that was never run counts as not achieved. Pausing until the
+  deadline or finishing early earns nothing.
+- Each line shows its reason.
+- LoopLab replays the student's actions to mark them. A score edited in the
+  result file is ignored.
+
+Report
+Scores, charts, faults, actions, cost and timeline. The instructor can add
+feedback and a mark, and print the report.
+
+
+14. OPERATING COST
+
+Optional in exams. The instructor sets the prices. LoopLab measures:
+- Electricity for pumps, compressors and electric heaters
+- Steam for steam heaters
+- Heat for vessel heaters and furnaces
+- Cooling
+- Volume taken from each feed
+- Volume sent to each product, flare or drain
+- Spills
+- Repairs
+
+The score compares the cost per cubic metre of on-specification product with a
+reference. It also depends on quality and production. It is zero if quality is
+too low or containment was lost.
+
+
+15. FILES, PRIVACY AND COMPATIBILITY
+
+- Projects are saved as files or in the library inside the app.
+- Autosave keeps a recovery copy.
+- All data stays on the PC. Nothing is sent to a server.
+- LoopLab 1.0 projects open.
+- The material stream work did not change the file format. The new fields are
+  optional, so no migration is needed.
+- Exams in the older format keep their codes, rules and marking.
+
+
+16. CODE STRUCTURE
+
+88 JavaScript files under src. Main folders:
+  core          simulation loop, equipment types, faults, fluids
+  physics       flow solver, valves, pumps, vessels, heat
+  control       PID and signal blocks
+  instruments   transmitters
+  scenarios     examples, lessons, troubleshooting, permissions, field crew
+  assessment    scoring and report data
+  exams         exam files and codes
+  economics     operating cost
+  storage       import and export
+  ui            everything on screen
+
+Other folders: css, assets, tests, docs, packaging, dist.
+
+
+17. WHAT CHANGED IN THE TWO REDESIGNS
+
+A. One shared workspace
+- Sandbox, troubleshooting and exams now use the same workspace.
+- New Home screen with thumbnails and an example library.
+- Permissions are checked on the button, in the action and before every
+  simulation step.
+- Field crew repairs replace the diagnosis form.
+- New exam builder, real-time exam clock, operating cost and full reports.
+
+B. Material streams
+- One Material stream item replaces the separate feed, steam, cooling water
+  and 25 chemical items.
+- Six fluids added: cooling water, crude oil, air, nitrogen, carbon dioxide
+  and natural gas. The 25 earlier fluids keep their values.
+- Percentages were removed from fluid names, because concentration is not
+  simulated. They are now a note.
+- Design values are separate from operating values.
+- Products have a destination and a back-pressure specification.
+- Fixed: editing pH or heat capacity erased the fluid.
+- Fixed: adding a valve or pump silently changed a fixed-flow source to a
+  pressure source. Specified streams now keep their type and LoopLab warns.
+- The physics code was not changed.
+
+
+18. TESTING
+
+Automated
+- 246 tests, 246 passed, 0 failed.
+- They include a regression check against LoopLab 1.0 behaviour.
+- The material stream work added 11 tests. Two older tests were changed
+  because the new design contradicts them: the Chemicals palette section no
+  longer exists, and gases have lower heat capacities.
+
+Checked in the running app
+- Placing, editing, connecting, undo and redo.
+- Water, acid, gas and custom streams; products; warnings; run mode.
+- All 14 examples opened and ran.
+- One troubleshooting scenario from start to finish.
+- A full exam, with reload, time running out, a second window and an altered
+  result file.
+- Light and dark themes.
+
+Simulated, not done for real
+- File dialogs were replaced by test code.
+- Exam time running out was tested by moving the start time back.
+- The print layout was checked on screen.
+
+Automated tests only
+- The other 9 troubleshooting scenarios.
+- Most lesson content.
+- A running hydrocarbon stream.
+
+Not tested
+- Printing on paper.
+- Browsers not based on Chromium, such as Firefox and Safari.
+
+
+19. KNOWN PROBLEMS AND LIMITS
+
+Bug, not fixed
+- A pump fed from a mixer can draw more than the mixer receives. In a test,
+  11.5 L/s left with 2 L/s entering. The mixer pressure reaches its lower limit
+  and the flows stop balancing. Until it is fixed, size the line so the pump is
+  not starved.
+
+Not modelled
+- Concentration, viscosity, reactions, buffering.
+- Density: every fluid counts as 1 kg/L.
+- Phase change, except boiling in tanks.
+- Reverse flow, water hammer, delay in pipes.
+- Heat loss to the surroundings.
+
+Because of this
+- Weak and strong acids behave alike. Only the pH value counts.
+- Heating and cooling duties for gases are not realistic.
+- Steam is not offered as a fluid. Older steam feeds still work as hot liquid.
+  Use the steam heater for steam heating.
+
+Other
+- The example tag "NaOH 10 %" remains, because exams made from that example
+  refer to it. The percentage is not simulated.
+- SI units only. Desktop only.
+
+Exam security
+- Exam files are scrambled, not encrypted.
+- The timer and the one-attempt rule are kept on the student's PC. Clearing
+  the app data or using another PC gets around them. Supervise exams that
+  count.
+
+
+20. WORK LEFT
+
+1. Fix the pump and mixer bug. This changes the physics code, so it must be
+   checked against the LoopLab 1.0 regression tests.
+2. Rebuild the Windows EXE so it contains both redesigns.
+3. Optional: a proper installer. It needs your approval to download the
+   Microsoft WebView2 SDK.
+
+
+21. HOW TO RUN IT
+
+Open PowerShell in the project folder and type:
+
+  python -m http.server 8766
+
+Then open this address in Edge or Chrome on the same PC:
+
+  http://localhost:8766
+
+More detail
+  README.md                    overview
+  CHANGELOG.md                 all changes
+  KNOWN_LIMITATIONS.md         all limits
+  docs\ENGINEERING_MODEL.md    equations and assumptions
+  docs\WORKSPACE_PLAN.md       permissions and marking
+
+
+END OF REPORT

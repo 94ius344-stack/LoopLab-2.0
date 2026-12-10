@@ -8,14 +8,14 @@
 export const TYPES = {
  feed:{n:"Material stream",cat:"proc",pre:"FD",box:[-30,-13,30,13],ports:[["out",30,0,"p","out"]],p:{mode:"P",P:3,F:5,T:20,pH:7,x:0,cp:4.18}},
  product:{n:"Product stream",cat:"proc",pre:"PR",box:[-30,-13,30,13],ports:[["in",-30,0,"p","in"]],p:{P:0}},
- tank:{n:"Tank",cat:"proc",pre:"TK",node:"tank",box:[-40,-60,40,60],ports:[["in1",-20,-60,"p","in"],["in2",20,-60,"p","in"],["in3",-40,-30,"p","in"],["out1",0,60,"p","out"],["out2",40,40,"p","out"],["q",-40,40,"s","in"]],p:{area:1,height:2,L0:50,T0:20,pH0:7,x0:0,heater:false,Qmax:3000,q:0}},
+ tank:{n:"Tank",cat:"proc",pre:"TK",node:"tank",box:[-40,-60,40,60],ports:[["in1",-20,-60,"p","in"],["in2",20,-60,"p","in"],["in3",-40,-30,"p","in"],["in4",40,-30,"p","in"],["in5",-40,0,"p","in"],["in6",40,0,"p","in"],["out1",0,60,"p","out"],["out2",40,40,"p","out"],["out3",-20,60,"p","out"],["out4",20,60,"p","out"],["q",-40,40,"s","in"]],p:{area:1,height:2,L0:50,T0:20,pH0:7,x0:0,heater:false,Qmax:3000,q:0}},
  drum:{n:"Gas drum",cat:"proc",pre:"V",node:"drum",box:[-30,-50,30,50],ports:[["in1",-30,-25,"p","in"],["in2",-30,25,"p","in"],["out1",30,-25,"p","out"],["out2",30,25,"p","out"]],p:{C:50,P0:3,mawp:10}},
  mixer:{n:"Mixer",cat:"proc",pre:"MX",node:"junc",box:[-12,-12,12,12],ports:[["in1",-12,-7,"p","in"],["in2",-12,7,"p","in"],["in3",0,-12,"p","in"],["out",12,0,"p","out"]],p:{}},
  splitter:{n:"Splitter (tee)",cat:"proc",pre:"TE",node:"junc",box:[-12,-12,12,12],ports:[["in",-12,0,"p","in"],["out1",12,-7,"p","out"],["out2",12,7,"p","out"],["out3",0,12,"p","out"]],p:{}},
  valve:{n:"Valve",cat:"eq",pre:"HV",inline:true,box:[-14,-22,14,10],ports:[["in",-14,0,"p","in"],["out",14,0,"p","out"],["op",0,-22,"s","in"],["ts",0,10,"s","in"]],p:{Gmax:10,open:50,ch:"lin",fail:"FC"}},
  psv:{n:"Relief valve",cat:"eq",pre:"PSV",inline:true,box:[-14,-24,14,12],ports:[["in",-14,0,"p","in"],["out",14,0,"p","out"]],p:{set:6,Gmax:20}},
- pump:{n:"Pump",cat:"eq",pre:"P",inline:true,box:[-16,-16,16,18],ports:[["in",-16,0,"p","in"],["out",16,0,"p","out"],["ts",0,-16,"s","in"],["op",-16,-12,"s","in"]],p:{on:true,head:3,Fr:20,spd:100,st:"cent",Fpd:2}},
- comp:{n:"Compressor",cat:"eq",pre:"K",inline:true,box:[-18,-16,18,16],ports:[["in",-18,0,"p","in"],["out",18,0,"p","out"],["ts",0,-16,"s","in"],["op",-18,-12,"s","in"]],p:{on:true,head:6,Fr:40,spd:100}},
+ pump:{n:"Pump",cat:"eq",pre:"P",inline:true,box:[-16,-16,16,18],ports:[["in",-16,0,"p","in"],["out",16,0,"p","out"],["ts",0,-16,"s","in"],["op",-16,-12,"s","in"],["run",-16,14,"s","in"],["rs",16,14,"s","out"]],p:{on:true,head:3,Fr:20,spd:100,st:"cent",Fpd:2}},
+ comp:{n:"Compressor",cat:"eq",pre:"K",inline:true,box:[-18,-16,18,16],ports:[["in",-18,0,"p","in"],["out",18,0,"p","out"],["ts",0,-16,"s","in"],["op",-18,-12,"s","in"],["run",-18,12,"s","in"],["rs",18,12,"s","out"]],p:{on:true,head:6,Fr:40,spd:100}},
  hx:{n:"Heat exchanger",cat:"eq",pre:"E",inline:true,box:[-30,-16,30,16],ports:[["in",-30,0,"p","in"],["out",30,0,"p","out"],["sin",15,-16,"p","in"],["sout",-15,16,"p","out"]],pair:{in:"out",sin:"sout"},p:{UA:12}},
  heater:{n:"Heater",cat:"eq",pre:"E",inline:true,box:[-20,-14,20,12],ports:[["in",-20,0,"p","in"],["out",20,0,"p","out"],["q",0,-14,"s","in"],["ts",0,12,"s","in"]],p:{Qmax:500,q:50}},
  furnace:{n:"Furnace",cat:"eq",pre:"H",inline:true,box:[-24,-34,24,30],ports:[["in",-24,18,"p","in"],["out",24,-12,"p","out"],["q",0,30,"s","in"],["ts",-24,0,"s","in"]],p:{Qmax:3000,q:50}},
@@ -32,13 +32,27 @@ export const TYPES = {
  gain:{n:"Gain / bias K",cat:"ctl",pre:"FY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,0,"s","in"],["out",14,0,"s","out"]],p:{k:1,b:0}},
  ratio:{n:"Ratio ×",cat:"ctl",pre:"FFY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,-7,"s","in"],["r",-14,7,"s","in"],["out",14,0,"s","out"]],p:{R:0.5,rlo:0,rhi:1}},
  split:{n:"Split range",cat:"ctl",pre:"PY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,0,"s","in"],["a",14,-7,"s","out"],["b",14,7,"s","out"]],p:{}},
- diff:{n:"Difference Δ",cat:"ctl",pre:"PDY",sig:true,box:[-14,-14,14,14],ports:[["a",-14,-7,"s","in"],["b",-14,7,"s","in"],["out",14,0,"s","out"]],p:{}}
+ diff:{n:"Difference Δ",cat:"ctl",pre:"PDY",sig:true,box:[-14,-14,14,14],ports:[["a",-14,-7,"s","in"],["b",-14,7,"s","in"],["out",14,0,"s","out"]],p:{}},
+ logic:{n:"Logic",cat:"ctl",pre:"UZ",sig:true,box:[-14,-14,14,14],ports:[["a",-14,-7,"s","in"],["b",-14,7,"s","in"],["out",14,0,"s","out"]],p:{fn:"AND",ton:0,toff:0}},
+ /* drawing only: no process model. gen has ports, so pipes can be drawn to it; nothing flows through them */
+ gen:{n:"Equipment without a model",cat:"draw",draw:true,pre:"EQ",box:[-40,-30,40,30],ports:[["in1",-40,-10,"p","in"],["in2",-40,10,"p","in"],["in3",0,-30,"p","in"],["out1",40,-10,"p","out"],["out2",40,10,"p","out"],["out3",0,30,"p","out"]],p:{txt:"Equipment"}},
+ note:{n:"Text",cat:"draw",draw:true,pre:"TXT",box:[-60,-12,60,12],ports:[],p:{txt:"Text",size:14}},
+ area:{n:"Area",cat:"draw",draw:true,pre:"AREA",box:[-120,-80,120,80],ports:[],p:{txt:"",w:240,h:160}},
+ arrow:{n:"Arrow",cat:"draw",draw:true,pre:"ARW",box:[-50,-8,50,8],ports:[],p:{txt:"",w:100,rot:0}}
 };
+/** Symbol bounding box of a unit, unflipped. Drawing objects have a size of their own. */
+export function boxFor(u) {
+ const p = u.p || {};
+ if (u.type === "area") { const w = (+p.w || 240) / 2, h = (+p.h || 160) / 2; return [-w, -h, w, h] }
+ if (u.type === "arrow") { const a = (+p.rot || 0) * Math.PI / 180, w = (+p.w || 100) / 2, x = Math.abs(w * Math.cos(a)) + 8, y = Math.abs(w * Math.sin(a)) + 8; return [-x, -y, x, y] }
+ if (u.type === "note") { const L = String(p.txt || "").split("\n"), s = +p.size || 14, w = Math.max(20, ...L.map(t => t.length * s * 0.3)) + 4, h = L.length * s * 0.65 + 3; return [-w, -h, w, h] }
+ return TYPES[u.type].box
+}
 
 /** Valve styles with no actuator (hand-operated or self-acting). */
 export const MANV = new Set(["gate", "ball", "plug", "diaphragm", "needle", "check", "orifice", "hand"]);
 /** Types that take the loop number in their tag (instruments and control blocks). */
-export const INSTR = new Set(["tx", "pid", "valve", "psv", "trip", "sel", "ll", "hic", "esd", "sum", "gain", "ratio", "split", "diff"]);
+export const INSTR = new Set(["tx", "pid", "valve", "psv", "trip", "sel", "ll", "hic", "esd", "sum", "gain", "ratio", "split", "diff", "logic"]);
 
 /* Operating values vs design values.
    v1 stores both in `unit.p`. Moving them would break every saved sheet, so instead this

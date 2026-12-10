@@ -2,6 +2,8 @@
    LoopLab — Process Control Training & Simulation. */
 /* Trip (interlock) and ESD blocks. Output 100 = demand the final element to its safe state.
    Trip: compares its sensor with a limit, needs the condition for 1 s, latches (optional), can be bypassed.
+   role "ilk" makes it an interlock: the same comparison used for process logic (start a standby pump, hold a valve).
+   It is not a protective function, so it is not counted as a safety event.
    s.hit = condition present now (reset is refused while it is). */
 import { srcOf } from "../core/compile.js";
 

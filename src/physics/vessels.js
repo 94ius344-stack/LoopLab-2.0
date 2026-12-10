@@ -7,6 +7,7 @@
 import { PATM, clamp } from "../core/constants.js";
 import { vmax } from "../core/model.js";
 import { toMix, fromMix } from "../core/models.js";
+import { failed } from "../core/faults.js";
 
 export function integrateVessels(fs, io, dt, model) {
  const pm = model && model.pH;
@@ -23,10 +24,10 @@ export function integrateVessels(fs, io, dt, model) {
   const cm = toMix(pm, s.c); s.c = fromMix(pm, cm + (ac - Fin * cm) / V * dt); s.x += (ax - Fin * s.x) / V * dt;
   if (u.type === "tank") {
    const cp = s.cp || 4.18;
-   if (u.p.heater) s.T += u.p.Qmax * s.q / 100 / (cp * V) * dt; s.boil = s.T > 100; if (s.boil) { s.V = Math.max(0, s.V - (s.T - 100) * cp * V / 2257); s.T = 100 }
-   s.V += (Fin - Fout) * dt; const Vm = vmax(u); s.over = s.V >= Vm; if (s.V > Vm) { s.spill = (s.spill || 0) + (s.V - Vm); s.V = Vm } if (s.V < 0) s.V = 0; s.empty = s.V <= 0.5
+   if (u.p.heater) s.T += u.p.Qmax * s.q / 100 / (cp * V) * dt; s.boil = s.T > 100; if (s.boil) { const V0 = s.V; s.V = Math.max(0, s.V - (s.T - 100) * cp * V / 2257); s.evap = (s.evap || 0) + V0 - s.V; s.T = 100 }
+   s.V += (Fin - Fout) * dt; if (u.fault && failed(u, "vleak")) { const l = Math.min(Math.max(0, s.V), u.fault.rate * dt); s.V -= l; s.leak = (s.leak || 0) + l } const Vm = vmax(u); s.over = s.V >= Vm; if (s.V > Vm) { s.spill = (s.spill || 0) + (s.V - Vm); s.V = Vm } if (s.V < 0) s.V = 0; s.empty = s.V <= 0.5
   }
-  else { if (s.rup) { s.P = PATM } else { s.P = clamp(s.P + (Fin - Fout) / u.p.C * dt, 0.05, 200); if (u.p.mawp > 0 && s.P - PATM > 1.5 * u.p.mawp) s.rup = true } }
+  else { if (s.rup) { s.vent = (s.vent || 0) + (Fin - Fout) * dt + u.p.C * (s.P - PATM); s.P = PATM } else { s.P = clamp(s.P + (Fin - Fout) / u.p.C * dt, 0.05, 200); if (u.p.mawp > 0 && s.P - PATM > 1.5 * u.p.mawp) s.rup = true } }
  }
 }
 /** NaN/Infinity guards: keep a bad input from poisoning the whole run. */

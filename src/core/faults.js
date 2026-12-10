@@ -17,7 +17,12 @@
    - cav:      pump head falls to (1 − loss) with ±5 % random fluctuation
    - block:    strainer fouls x times faster than normal
    - cwfail:   cooler duty falls to (1 − loss) of normal
-   - foul:     exchanger UA decays toward min × UA with time constant tau (s) */
+   - foul:     exchanger UA decays toward min × UA with time constant tau (s)
+   - air:      a control valve goes to its fail position
+   - ctrip, hfail, flame: compressor stops; heater or burner gives no duty
+   - vleak:    a tank loses rate L/s to the surroundings while it holds liquid
+   - supply:   a source delivers nothing
+   - chold, cfail: the controller output stays where it was, or falls to 0 % */
 import { clamp } from "./constants.js";
 import { createRng, seedState } from "./rng.js";
 
@@ -37,7 +42,15 @@ export const FAULTS = {
  cav:      { on: "pump", l: "Pump cavitating", p: { loss: 0.45 } },
  block:    { on: "filter", l: "Strainer blocking", p: { x: 400 } },
  cwfail:   { on: "cooler", l: "Cooling water failure", p: { loss: 0.85 } },
- foul:     { on: "hx", l: "Exchanger fouling", p: { min: 0.3, tau: 600 } }
+ foul:     { on: "hx", l: "Exchanger fouling", p: { min: 0.3, tau: 600 } },
+ air:      { on: "valve", l: "Actuator air lost", p: {} },
+ ctrip:    { on: "comp", l: "Compressor tripped", p: {} },
+ hfail:    { on: "heater", l: "Heater failed", p: {} },
+ flame:    { on: "furnace", l: "Burner flame lost", p: {} },
+ vleak:    { on: "tank", l: "Vessel leaking", p: { rate: 1 } },           // L/s
+ supply:   { on: "feed", l: "Supply lost", p: {} },
+ chold:    { on: "pid", l: "Controller output frozen", p: {} },
+ cfail:    { on: "pid", l: "Controller failed (output 0 %)", p: {} }
 };
 export const faultsFor = type => Object.entries(FAULTS).filter(([, f]) => f.on === type).map(([k, f]) => ({ k, l: f.l }));
 
@@ -48,7 +61,7 @@ export function setFault(u, k, at, params) {
 }
 /** A technician fixes the unit: the fault is removed and its captured state cleared. */
 export function repair(u) { delete u.fault; clearFaultState(u); if (u.type === "filter" && u.s) u.s.k = 1 }
-function clearFaultState(u) { const s = u.s || (u.s = {}); for (const k of ["fon", "fage", "fnz", "fv", "fpos", "sx", "sxs", "sstk", "sd", "sdir", "slu", "fua"]) delete s[k] }
+function clearFaultState(u) { const s = u.s || (u.s = {}); for (const k of ["fon", "fage", "fnz", "fv", "fpos", "sx", "sxs", "sstk", "sd", "sdir", "slu", "fua", "fop"]) delete s[k] }
 
 /** Marks active faults and draws their random numbers. Called once per step before anything else. */
 export function prepass(fs) {
@@ -101,7 +114,9 @@ export function stiction(s, o, S, J) {
 }
 /** Minimum conductance fraction for a passing valve (0 when not leaking). */
 export const leakFrac = e => e.fault && e.s.fon && e.fault.k === "leak" ? e.fault.leak / 100 : 0;
-export const pumpTripped = e => !!(e.fault && e.s.fon && e.fault.k === "ptrip");
+export const pumpTripped = e => !!(e.fault && e.s.fon && (e.fault.k === "ptrip" || e.fault.k === "ctrip"));
+/** True when fault k is active on unit e. */
+export const failed = (e, k) => !!(e.fault && e.s.fon && e.fault.k === k);
 /** Head multiplier for a cavitating pump (1 when healthy). */
 export const headFactor = e => e.fault && e.s.fon && e.fault.k === "cav" ? Math.max(0.05, (1 - e.fault.loss) * (1 + 0.05 * (e.s.fnz || 0))) : 1;
 export const foulRate = e => e.fault && e.s.fon && e.fault.k === "block" ? e.fault.x : 1;

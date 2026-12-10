@@ -14,15 +14,30 @@ import { evalSig } from "../control/signal-blocks.js";
 import { conductances, solveJunctions, segmentFlows } from "../physics/flow-solver.js";
 import { propagate } from "../physics/streams.js";
 import { integrateVessels, guards } from "../physics/vessels.js";
-import { prepass, valveFault, pumpTripped } from "./faults.js";
+import { prepass, valveFault, pumpTripped, failed } from "./faults.js";
+import { utilOff } from "./rules.js";
+import { MANV } from "./types.js";
+import { DYN } from "./models.js";
+import { balanceFlows } from "../physics/flow-solver.js";
+import { pumpRunning } from "../physics/pumps.js";
 
-/** Final elements: apply signal inputs and trip demand (ts > 50 % ⇒ safe state). */
-function actuate(fs, cmp) {
+/** Moves from v toward target by at most rate per second. */
+const toward = (v, target, rate, dt) => v === undefined || !isFinite(v) ? target : v + clamp(target - v, -rate * dt, rate * dt);
+
+/** Final elements: apply signal inputs, trip demand (ts > 50 % ⇒ safe state), faults and utilities. With the dynamic
+    equipment model valves travel and machines run up and down; otherwise they follow at once. */
+function actuate(fs, cmp, dt) {
+ const dyn = !!cmp.model.dyn, noAir = utilOff(fs, "air"), noPower = utilOff(fs, "power"), noCw = utilOff(fs, "cw");
  for (const u of fs.units) {
   const ts = sig(cmp, u, "ts"); u.s.trip = ts !== undefined && ts > 50;
-  if (u.type === "valve") { const v = sig(cmp, u, "op"); let o = clamp(v === undefined ? u.p.open : v, 0, 100); if (u.p.st === "xv") o = o > 50 ? 100 : 0; if (u.p.st === "check" || u.p.st === "orifice") o = 100; const cmd = u.s.trip ? (u.p.fail === "FO" ? 100 : 0) : o; u.s.open = u.fault && u.s.fon ? valveFault(u, cmd) : cmd }
-  else if (u.type === "pump" || u.type === "comp") { if (pumpTripped(u)) u.s.trip = true; const v = sig(cmp, u, "op"); u.s.spd = clamp(v === undefined ? (u.p.spd ?? 100) : v, 0, 100) }
-  else if (u.type === "heater" || u.type === "cooler" || u.type === "furnace") { const v = sig(cmp, u, "q"); u.s.q = u.s.trip ? 0 : clamp(v === undefined ? u.p.q : v, 0, 100) }
+  if (u.type === "valve") { const v = sig(cmp, u, "op"); let o = clamp(v === undefined ? u.p.open : v, 0, 100); if (u.p.st === "xv") o = o > 50 ? 100 : 0; if (u.p.st === "check" || u.p.st === "orifice") o = 100; const act = !MANV.has(u.p.st), cmd = u.s.trip || (act && (noAir || failed(u, "air"))) ? (u.p.fail === "FO" ? 100 : 0) : o, to = u.fault && u.s.fon ? valveFault(u, cmd) : cmd; u.s.open = dyn ? toward(u.s.open, to, 100 / Math.max(0.1, u.p.stroke ?? DYN.stroke), dt) : to }
+  else if (u.type === "pump" || u.type === "comp") {
+   if (pumpTripped(u) || noPower) u.s.trip = true; const v = sig(cmp, u, "op"), r = sig(cmp, u, "run"), cmd = clamp(v === undefined ? (u.p.spd ?? 100) : v, 0, 100);
+   if (r === undefined) delete u.s.run; else u.s.run = r > 50;                     // a wired run command starts and stops it; "on" then means available
+   if (dyn) { u.s.dyn = true; u.s.spd = toward(u.s.spd, u.p.on && !u.s.trip && u.s.run !== false ? cmd : 0, 100 / Math.max(0.1, u.p.ramp ?? DYN.ramp), dt) } else { delete u.s.dyn; u.s.spd = cmd }
+   u.s.out = { rs: pumpRunning(u) ? 100 : 0 }
+  }
+  else if (u.type === "heater" || u.type === "cooler" || u.type === "furnace") { const v = sig(cmp, u, "q"); const off = u.s.trip || failed(u, "hfail") || failed(u, "flame") || (u.type === "heater" && u.p.st !== "steam" && noPower) || (u.type === "cooler" && (u.p.st === "air" ? noPower : noCw)); u.s.q = off ? 0 : clamp(v === undefined ? u.p.q : v, 0, 100) }
   else if (u.type === "tank") { const v = u.p.heater ? sig(cmp, u, "q") : undefined; u.s.q = u.p.heater ? clamp(v === undefined ? u.p.q : v, 0, 100) : 0 }
  }
 }
@@ -30,11 +45,12 @@ function actuate(fs, cmp) {
 export function step(fs, cmp, dt) {
  prepass(fs);
  for (const u of cmp.order) evalSig(cmp, u, dt);
- actuate(fs, cmp);
+ actuate(fs, cmp, dt);
  const { segs, juncs, io } = cmp;
- conductances(segs, dt);
+ conductances(segs, dt, !!cmp.model.dyn);
  solveJunctions(juncs, io);
  segmentFlows(segs);
+ balanceFlows(fs, cmp, dt);
  propagate(segs, juncs, io, dt, cmp.model);
  integrateVessels(fs, io, dt, cmp.model);
  guards(fs);

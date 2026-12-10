@@ -10,12 +10,14 @@ import { headFactor } from "../core/faults.js";
 
 /** Contribution of a pump to its segment: {zero} when stopped, else {H, inv, cap?}. */
 export function pumpTerms(e, g) {
- const up = g.a.u; e.s.dry = e.p.on && !e.s.trip && up.type === "tank" && up.s.V <= 0.5;
+ const up = g.a.u; e.s.dry = pumpRunning(e) && up.type === "tank" && up.s.V <= 0.5;
  const sf = (e.s.spd ?? 100) / 100;
- if (!e.p.on || e.s.trip || sf <= 0.01) return { zero: true };
+ if (!pumpRunning(e) || sf <= 0.01) return { zero: true };
  if (e.p.st === "pd") return { H: 60, inv: 1 / GPUMP, cap: e.p.Fpd * sf };
  const hf = e.fault ? headFactor(e) : 1; return { H: e.p.head * sf * sf * hf, inv: e.p.head * sf / Math.max(0.1, e.p.Fr || 20) }
 }
 /** Pressure rise across a running centrifugal pump at flow F (display pass). */
 export function pumpRise(e, F) { const sf = (e.s.spd ?? 100) / 100; return e.p.head * sf * sf * (1 - F / Math.max(0.1, (e.p.Fr || 20) * sf)) }
-export const pumpRunning = e => e.p.on && !e.s.trip;
+/** Turning. With the dynamic model a stopped machine still turns while it coasts down.
+    A machine that does not turn blocks its line (as if it had a check valve and no leakage). */
+export const pumpRunning = e => e.s.dyn ? e.s.spd > 1 : e.p.on && !e.s.trip && e.s.run !== false;

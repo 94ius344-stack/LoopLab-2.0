@@ -13,6 +13,7 @@ import { sig, srcOf, info, toPct, fromPct } from "../core/compile.js";
 
 export function evalPid(cmp, u, dt) {
  const s = u.s;
+ if (u.fault && s.fon && (u.fault.k === "chold" || u.fault.k === "cfail")) { const x = sig(cmp, u, "pv"); s.pv = x; if (s.fop === undefined) s.fop = u.fault.k === "cfail" ? 0 : s.out && s.out.op !== undefined ? s.out.op : u.p.op; u.p.op = s.fop; s.I = s.fop; s.out = { op: s.fop }; return }   // the card has failed
  const pv = sig(cmp, u, "pv"), rsp = sig(cmp, u, "sp"), inf = info(cmp, srcOf(cmp, u, "pv")); s.pv = pv;
  let spP; if (u.p.mode === "CAS" && rsp !== undefined) { spP = rsp; u.p.sp = +fromPct(inf, rsp).toFixed(4) } else spP = toPct(inf, u.p.sp); s.spP = spP;
  if (pv === undefined) { if (u.p.mode !== "MAN") { u.p.mode = "MAN"; s.shed = true } s.out = { op: u.p.op }; return }
