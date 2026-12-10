@@ -36,7 +36,7 @@ export function coldReactor() {
 /** Lesson 15: a salt solution is diluted with water in a tank. */
 export function dilution() {
  const f = newSheet("Diluting a salt solution"); f.model = { hyd: "sqrt", pH: "smooth", dyn: true };
- const s = addUnit(f, "feed", 80, 110, fluid("salts", { mode: "F", F: 1 }), "Salt solution"), w = addUnit(f, "feed", 80, 250, fluid("water", { mode: "F", F: 3 }), "Water"), k = addUnit(f, "tank", 330, 220, { style: "reactor", heater: false, area: 0.5, height: 1.5, L0: 50 }, "TK-801"), v = addUnit(f, "valve", 500, 350, { Gmax: 60, open: 30 }, "LV-802"), p = addUnit(f, "product", 680, 350, {}, "Diluted salt");
+ const s = addUnit(f, "feed", 80, 110, fluid("salts", { mode: "F", F: 1 }), "Salt solution"), w = addUnit(f, "feed", 80, 250, fluid("water", { mode: "F", F: 3 }), "Water"), k = addUnit(f, "tank", 330, 220, { style: "reactor", heater: false, area: 0.5, height: 1.5, L0: 50, comp0: "nacl:0.25" }, "TK-801"), v = addUnit(f, "valve", 500, 350, { Gmax: 60, open: 30 }, "LV-802"), p = addUnit(f, "product", 680, 350, {}, "Product");
  addStream(f, s, "out", k, "in1"); addStream(f, w, "out", k, "in3"); addStream(f, k, "out1", v, "in"); addStream(f, v, "out", p, "in");
  const at = tx(f, 470, 130, "AT-801", "AT", "c_nacl", k, 0, 1), lt = tx(f, 470, 220, "LT-802", "LT", "L", k, 0, 100), lc = addUnit(f, "pid", 590, 260, { sp: 50, kc: 4, ti: 100, action: "direct", op: 30 }, "LIC-802"); loop(f, lt, lc, v, "op"); f.trend = [at.id]; return f
 }

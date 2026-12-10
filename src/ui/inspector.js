@@ -18,7 +18,7 @@ import { openSpec } from "./stream-spec.js";
 import { modelOf, signalOf, DYN, eOfPH } from "../core/models.js";
 import { sourcesOf } from "../core/materials.js";
 import { hasNozzles, concKey, valueOf } from "../engine.js";
-import { SUBSTANCES, compText, compOf } from "../core/substances.js";
+import { SUBSTANCES, compText, compOf, compStr } from "../core/substances.js";
 import { reactionOf } from "../core/reactions.js";
 import { unmixed } from "../physics/reactor.js";
 import { whyReactor } from "../flowsheet/reactor-why.js";
@@ -105,7 +105,10 @@ export const OPT=(l,k,u)=>`<div class="row"><label>${l}</label><input class="num
 export const SL=(l,k,u)=>`<div class="row"><label>${l}</label><div class="sl"><input type="range" min="0" max="100" step="1" data-k="${k}" value="${clamp(+u.p[k]||0,0,100)}"${lk(u,k)}><b>${fmt(u.p[k],0)}</b></div></div>`;
 export const SW=(l,k,u)=>`<div class="row"><label>${l}</label><button class="sw${u.p[k]?" on":""}" data-sw="${k}" aria-label="${l}"${lk(u,k)}></button></div>`;
 export const SEL=(l,k,u,opts)=>`<div class="row"><label>${l}</label><select data-k="${k}"${lk(u,k)}>${opts.map(([a,b])=>`<option value="${a}"${String(u.p[k])===String(a)?" selected":""}>${b}</option>`).join("")}</select></div>`;
-export const MORE=h=>h?`<details><summary>More</summary>${h}</details>`:"";
+/* dissolved substances a tank starts with: water, or what it holds now */
+function startHTML(u){const q=u.s&&u.s.cq,has=q&&Object.values(q).some(v=>v>1e-9),w=setWhy(u,"comp0");if(!u.p.comp0&&!has)return"";return`<p class="note mu">At start: ${esc(compText(compOf({p:{comp:u.p.comp0}}))||"water")}.</p><div class="btns">${has?BT("c0","Start with the present contents","",!!w):""}${u.p.comp0?BT("c0x","Start with water","",!!w):""}</div>`}
+/* "More" stays open across redraws once opened, so that several settings can be entered one after the other */
+export const MORE=h=>h?`<details data-more${ui.more?" open":""}><summary>More</summary>${h}</details>`:"";
 export const BT=(a,l,cls,dis)=>`<button data-act="${a}"${cls?` class="${cls}"`:""}${dis?" disabled":""}>${l}</button>`;
 export function stepOf(v){const a=Math.abs(v||0);return a>=200?10:a>=50?5:a>=10?1:a>=2?0.5:0.1}
 const tuneWhy=u=>scn()&&!mine(u)?opWhy("autotune")||setWhy(u,"kc"):scn()?opWhy("autotune"):"";
@@ -135,7 +138,7 @@ export function opHTML(u){/* operating controls: both modes */
  return""}
 export function designHTML(u){/* build-only settings */
  switch(u.type){
- case"tank":return MORE(NUM("Area m²","area",u,0.5)+NUM("Height m","height",u,0.5)+NUM("Start level %","L0",u,5)+(u.p.heater?NUM("Heat max kW","Qmax",u,100):""));
+ case"tank":return MORE(NUM("Area m²","area",u,0.5)+NUM("Height m","height",u,0.5)+NUM("Start level %","L0",u,5)+(u.p.heater?NUM("Heat max kW","Qmax",u,100):"")+startHTML(u));
  case"cstr":return`<div class="sub">REACTION</div><label class="mf"><span>What reacts here</span><select data-k="rx"${lk(u,"rx")}>${reactionOptions().map(([a,b])=>`<option value="${a}"${u.p.rx===a?" selected":""}>${esc(b)}</option>`).join("")}</select></label>`+(u.p.rx?`<p class="note mu">${esc(needsText(u.p.rx))}</p><div class="btns">${BT("rxd","Reaction data…")}</div>`:"")+MORE(NUM("Area m²","area",u,0.1)+NUM("Height m","height",u,0.1)+NUM("Start level %","L0",u,5)+NUM("Start temp. °C","T0",u,5)+NUM("Gas pressure barg","Pg",u,0.5)+NUM("Jacket UA kW/K","UA",u,0.5)+NUM("Jacket volume L","Vj",u,10)+NUM("Mixing time s","tmix",u,1));
  case"drum":return MORE(NUM("Capacity L/bar","C",u,10)+NUM("MAWP barg","mawp",u,0.5));
  case"valve":return(u.p.st==="check"?"":MORE(NUM(szL(),"Gmax",u,stepOf(u.p.Gmax))+(MANV.has(u.p.st)?"":SEL("Trim","ch",u,[["lin","Linear"],["eq","Equal %"]])+SEL("Fail","fail",u,[["FC","Fail closed"],["FO","Fail open"]]))+(u.p.st==="orifice"?"":DNUM("Stroke time s","stroke",u,1))));
@@ -181,6 +184,7 @@ export function liveInsp(){const r=scn();if(r){const s=(r.crew?r.crew.tag+r.crew
  if(!ui.sel)return;const e=$("live");if(e)e.innerHTML=heroHTML();if(whyOn&&$("whyR")&&ui.sel.u){const w=unitBy(ui.fs,ui.sel.u);if(w&&w.type==="cstr")$("whyR").innerHTML=whyHTML(w)}const u=ui.sel.u&&unitBy(ui.fs,ui.sel.u);/* a controller that went to MAN by itself (bad measurement) */if(u&&u.type==="pid"){const m=document.querySelector('#insp [data-m].on'),a=document.activeElement;if(m&&m.dataset.m!==u.p.mode&&!(a&&a.closest&&a.closest("#insp")&&a.tagName==="INPUT"))renderInsp()}if(u&&u.type==="trip"){const r=document.querySelector('#insp [data-act="reset"]');if(r)r.disabled=!u.s.tr||u.s.hit}}
 export const ins=$("insp");
 ins.addEventListener("pointerdown",e=>{if(e.target.type==="range"&&building())snap()});
+ins.addEventListener("toggle",e=>{if(e.target.matches&&e.target.matches("details[data-more]"))ui.more=e.target.open},true);
 ins.addEventListener("input",e=>{const el=e.target;if(el.type!=="range"||!ui.sel||!ui.sel.u)return;const u=unitBy(ui.fs,ui.sel.u),v=+el.value;if(setWhy(u,el.dataset.k))return;u.p[el.dataset.k]=v;if(u.type==="pid"&&el.dataset.k==="op")u.s.I=v-(u.p.kc*(u.s.e||0));const b=el.nextElementSibling;if(b)b.textContent=v});
 ins.addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(el.dataset.vol!==undefined&&building()&&ui.sel&&ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s),v=parseFloat(el.value);if(s&&isFinite(v)){snap();s.vol=clamp(v,0.5,1e5);changed(true)}else renderInsp();return}if(!k||!ui.fs||!ui.sel||!ui.sel.u)return;const u=unitBy(ui.fs,ui.sel.u);if(!u)return;{const w=k==="tag"?renameWhy(u):!building()&&!mine(u)&&!opOf(u.type,k)?"Switch to Build mode to change the design":setWhy(u,k);if(w){toast(w,"w");renderInsp();return}}
  if(el.type==="range"){if(!building())mark(`${u.tag} ${k} ${el.value}`);changed(true);return}
@@ -221,6 +225,7 @@ export function inspAct(a,u,d={}){
  else if(a==="repair"&&u){initState(u,true);changed(true)}
  else if(a==="whyr"&&u){whyOn=!whyOn;renderInsp()}
  else if(a==="rxd"&&u)reactionM(u.p.rx);
+ else if((a==="c0"||a==="c0x")&&u&&!setWhy(u,"comp0")){snap();if(a==="c0")u.p.comp0=compStr(Object.fromEntries(Object.entries(u.s.cq||{}).filter(([,v])=>v>1e-6)));else delete u.p.comp0;changed(true);toast(`${u.tag} starts with ${compText(compOf({p:{comp:u.p.comp0}}))||"water"}`)}
  else if(a==="spec"&&u)openSpec(u);
  else if(a==="alm"&&u)alarmTable(u.id);
  else if(a==="dsgn"&&u){if(building())snap();toDesign(u);if(!building())mark(`${u.tag} back to design values`);changed(true)}

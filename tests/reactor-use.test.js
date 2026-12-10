@@ -45,6 +45,11 @@ test("the utility Cooling water also stops the jacket water, and only on a sheet
  const p = mk(cooledReactor); p.go(600); assert.ok(p.u("R-101").s.jF > 0.5); E.setUtil(p.f, "cw", false); p.go(60); assert.ok(p.u("R-101").s.jF < 1e-6); assert.ok(p.u("FT-101").s.v > 0.28, "other sources go on"); E.setUtil(p.f, "cw", true); p.go(60); assert.ok(p.u("R-101").s.jF > 0.5);
  const f = E.newSheet("w"), s = E.addUnit(f, "feed", 0, 0, { mode: "F", F: 3, chem: "coolw" }, "S"), k = E.addUnit(f, "tank", 200, 0, {}, "T"); E.addStream(f, s, "out", k, "in1"); E.initAll(f); E.setUtil(f, "cw", false); const c = E.compile(f); E.run(f, c, 10); near(c.io[k.id].ins[0].F, 3, 1e-9)
 });
+test("a tank can start with dissolved substances; the file keeps them, nonsense is dropped", () => {
+ const f = dilution(); E.initAll(f); assert.equal(B(f, "TK-801").s.cq.nacl, 0.25); const g = sanitize(JSON.parse(ser(f))).f; assert.equal(B(g, "TK-801").p.comp0, "nacl:0.25");
+ const r = JSON.parse(ser(f)); B(r, "TK-801").p.comp0 = "gold:9"; const h = sanitize(r); assert.equal(B(h.f, "TK-801").p.comp0, undefined);
+ const k = E.newSheet("w"), t = E.addUnit(k, "tank", 0, 0, {}, "T"); E.initAll(k); assert.equal(t.s.cq, undefined)
+});
 test("warnings: reactants in one stream, dissolved substances in a gas", () => {
  assert.equal(feedNotes({ s2o3: 1 }, false).length, 0); assert.match(feedNotes({ s2o3: 1, h2o2: 2 }, false)[0], /same stream/); assert.match(feedNotes({ nacl: 1 }, true)[0], /gas cannot/i)
 });

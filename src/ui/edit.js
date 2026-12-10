@@ -13,18 +13,21 @@ import { renderTags } from "./dock.js";
 import { chip } from "./toolbar.js";
 import { toast } from "./sheets.js";
 import { poke } from "./registry.js";
-import { scn, sync } from "./access.js";
+import { scn, sync, editable, mine } from "./access.js";
 import { isSpecified } from "../core/materials.js";
 
 /** Records the sheet before an edit (one undo step). */
 export function snap(){ui.undoS.push(serT(ui.fs));if(ui.undoS.length>60)ui.undoS.shift();ui.redoS=[];ui.mod=true;updUndo()}
 export function updUndo(){poke()}
-export function restore(json){const old=ui.fs,nf=JSON.parse(json);nf.t=old.t;nf.ev=old.ev;nf.scn=nf.scn||old.scn;
- for(const u of nf.units){const o=unitBy(old,u.id);u.s=o&&o.type===u.type?o.s:{};initState(u)}
- for(const s of nf.streams){const o=old.streams.find(x=>x.id===s.id);s.s=o?o.s:{F:0,T:20,c:0,x:0,P:PATM}}
+export function restore(json){const old=ui.fs,nf=JSON.parse(json),run=!building()&&scn();nf.t=old.t;nf.ev=old.ev;nf.scn=nf.scn||old.scn;
+ /* in an assignment the plant runs on: only the student's own work goes back. The given plant stays as it is, the same objects,
+    so that settings changed by events stay and the run still knows its plant */
+ if(run){const keep=(L,O)=>L.map(x=>{const o=O.find(y=>y.id===x.id);return o&&!mine(o)?o:x});nf.units=keep(nf.units,old.units);nf.streams=keep(nf.streams,old.streams);nf.signals=keep(nf.signals,old.signals)}
+ for(const u of nf.units){const o=unitBy(old,u.id);if(o===u)continue;u.s=o&&o.type===u.type?o.s:{};initState(u)}
+ for(const s of nf.streams){const o=old.streams.find(x=>x.id===s.id);if(o!==s)s.s=o?o.s:{F:0,T:20,c:0,x:0,P:PATM}}
  if(old.s)nf.s=old.s;moveAlarms(old,nf);ui.fs=nf;ui.sel=null;ui.msel=[];ui.lsel=[];ui.connecting=null;ui.pick=null;pill();openInsp(false);changed(true)}
-export function undo(){if(!building()||!ui.undoS.length)return;ui.redoS.push(serT(ui.fs));restore(ui.undoS.pop());updUndo()}
-export function redo(){if(!building()||!ui.redoS.length)return;ui.undoS.push(serT(ui.fs));restore(ui.redoS.pop());updUndo()}
+export function undo(){if(!(building()||editable())||!ui.undoS.length)return;ui.redoS.push(serT(ui.fs));restore(ui.undoS.pop());updUndo()}
+export function redo(){if(!(building()||editable())||!ui.redoS.length)return;ui.undoS.push(serT(ui.fs));restore(ui.redoS.pop());updUndo()}
 export function feedRule(){let msg=null;for(const g of ui.cmp.segs){const a=g.a.u;if(a.type!=="feed"||a.p.mode!=="F"||isSpecified(a))continue;
   const els=g.items.filter(i=>i.el).map(i=>i.el),v=els.find(e=>e.type==="valve"&&e.p.st!=="check"&&e.p.st!=="orifice"),pm=els.find(e=>e.type==="pump"||e.type==="comp");
   if(!v&&!pm&&!els.some(e=>e.type==="psv"))continue;const F=a.p.F;a.p.mode="P";a.p.P=pm&&!v?0.5:3;ui.cmp=compile(ui.fs);if(v)sizeValve(v,F);msg=`${a.tag} → ${a.p.P} barg`}

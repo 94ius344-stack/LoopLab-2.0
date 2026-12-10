@@ -63,3 +63,18 @@ test("About shows the developer's exact links and no invented email", () => {
  assert.ok(h.includes("All rights reserved") && h.includes("Open Font License"));
  assert.ok(!/Google Fonts/.test(h));
 });
+
+test("undo and redo work in a running assignment and keep the given plant as it is", () => {
+ const c = src("cmds.js"), e = src("edit.js");
+ assert.match(c, /id: "edit\.undo"[^\n]*when: need\(canEdit,/);
+ assert.match(c, /id: "edit\.redo"[^\n]*when: need\(canEdit,/);
+ // restore() puts the original objects of the given plant back, so the assignment check finds them unchanged
+ assert.match(e, /if\(run\)\{const keep=/);
+ assert.match(e, /return o&&!mine\(o\)\?o:x/);
+});
+
+test("the More section of the properties stays open while values are entered", () => {
+ const i = src("inspector.js");
+ assert.match(i, /<details data-more\$\{ui\.more\?" open":""\}>/);
+ assert.match(i, /addEventListener\("toggle"[^\n]*ui\.more=e\.target\.open/);
+});

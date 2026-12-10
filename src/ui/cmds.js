@@ -69,8 +69,8 @@ add({ id: "file.home", label: "Start screen", group: "File", icon: "home", words
 add({ id: "file.library", label: "Example library", group: "File", icon: "book", words: "browse examples saved projects", desc: "Browse every example and the projects saved in LoopLab.", run: () => import("./start.js").then(m => m.openLibrary()), when: R.noExam });
 
 /* ---------- Edit ---------- */
-add({ id: "edit.undo", label: "Undo", group: "Edit", icon: "undo", keys: "Ctrl+Z", run: () => undo(), when: need(R.build, () => ui.undoS.length > 0 || "Nothing to undo") });
-add({ id: "edit.redo", label: "Redo", group: "Edit", icon: "redo", keys: "Ctrl+Y", run: () => redo(), when: need(R.build, () => ui.redoS.length > 0 || "Nothing to redo") });
+add({ id: "edit.undo", label: "Undo", group: "Edit", icon: "undo", keys: "Ctrl+Z", run: () => undo(), when: need(canEdit, () => ui.undoS.length > 0 || "Nothing to undo") });
+add({ id: "edit.redo", label: "Redo", group: "Edit", icon: "redo", keys: "Ctrl+Y", run: () => redo(), when: need(canEdit, () => ui.redoS.length > 0 || "Nothing to redo") });
 add({ id: "edit.redo2", label: "Redo", group: "Edit", keys: "Ctrl+Shift+Z", run: () => redo(), when: need(R.build, () => ui.redoS.length > 0 || "Nothing to redo"), palette: false });
 add({ id: "edit.selectAll", label: "Select all", group: "Edit", icon: "selall", keys: "Ctrl+A", run: () => setSel(ui.fs.units.map(u => u.id), null, [...ui.fs.streams, ...ui.fs.signals].map(x => x.id)), when: need(R.open, anyUnits) });
 add({ id: "edit.deselect", label: "Clear selection / cancel", group: "Edit", keys: "Escape", run: () => { ui.pick = null; ui.connecting = null; ui.noz = null; ui.dirty = true; select(null); pill() }, when: R.open, palette: false });

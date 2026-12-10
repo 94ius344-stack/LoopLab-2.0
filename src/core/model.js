@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Flowsheet data model: sheets, units, streams, signals, runtime state, tags. */
+import { parseComp } from "./substances.js";
 import { PATM, cOf } from "./constants.js";
 import { TYPES, INSTR } from "./types.js";
 import { resetRules } from "./rules.js";
@@ -20,7 +21,7 @@ export function vmax(u) { return u.p.area * u.p.height * 1000 }
 /** Create missing runtime state; `force` resets it (start of run, repair, reset). */
 export function initState(u, force) {
  const s = u.s || (u.s = {}), T = u.type;
- if (T === "tank" && (force || s.V === undefined)) { s.V = u.p.L0 / 100 * vmax(u); s.T = u.p.T0; s.c = cOf(u.p.pH0); s.x = u.p.x0 }
+ if (T === "tank" && (force || s.V === undefined)) { s.V = u.p.L0 / 100 * vmax(u); s.T = u.p.T0; s.c = cOf(u.p.pH0); s.x = u.p.x0; if (u.p.comp0) s.cq = parseComp(u.p.comp0); else delete s.cq }
  if (T === "cstr" && (force || s.V === undefined)) initReactor(u);
  if (T === "drum" && (force || s.P === undefined)) { s.P = u.p.P0 + PATM; s.T = 20; s.c = 0; s.x = 0 }
  if (TYPES[T].node === "junc" && (force || s.P === undefined)) { s.P = PATM + 0.5; s.T = 20; s.c = 0; s.x = 0 }
