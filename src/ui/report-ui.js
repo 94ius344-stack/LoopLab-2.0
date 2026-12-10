@@ -19,23 +19,23 @@ const tbl = (head, rows, cls = "") => rows.length ? `<table class="rp-t ${cls}">
 const CH = new Map(); let chN = 0;
 const W = 780, L = 46, RR = 10, TP = 8, B = 20;
 const ticks = (lo, hi, n) => { const raw = (hi - lo) / n, m = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].map(k => k * m).find(k => k >= raw), out = []; for (let v = Math.ceil(lo / s - 1e-9) * s; v <= hi + 1e-9; v += s) out.push(+v.toPrecision(10)); return out };
-/** c: { title, unit, s: [{l, cls, f(record)}], rows: records with t, band?, lo?, hi?, marks: [{t, l}], h? } */
+/** c: { title, unit, s: [{l, cls, f(record)}], rows: records with t, band?, lo?, hi?, marks: [{t, n}], h?, t0?: start of the time axis, gap?: least distance of two mark labels, edge?: lines at the limits and a strip for the mark labels above the plot } */
 function chart(c) {
  const H = c.h || 150, all = c.rows.flatMap(r => c.s.map(s => s.f(r))).filter(v => Number.isFinite(v)); if (!all.length) return "";
  if (c.band) all.push(c.band.lo, c.band.hi);
  let lo = c.lo ?? Math.min(...all), hi = c.hi ?? Math.max(...all); if (hi - lo < 1e-9) { hi += 1; lo -= 1 } if (c.lo === undefined) { const p = (hi - lo) * 0.06; lo -= p; hi += p }
- const t1 = Math.max(1, c.rows[c.rows.length - 1].t), X = t => L + t / t1 * (W - L - RR), Y = v => TP + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (H - TP - B), id = "c" + chN++;
+ const t0 = c.t0 || 0, t1 = Math.max(t0 + 1, c.rows[c.rows.length - 1].t), X = t => L + (t - t0) / (t1 - t0) * (W - L - RR), tp = c.edge ? TP + 27 : TP, Y = v => tp + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (H - tp - B), id = "c" + chN++;
  const path = s => { let d = "", on = false; for (const r of c.rows) { const v = s.f(r); if (!Number.isFinite(v)) { on = false; continue } d += `${on ? "L" : "M"}${X(r.t).toFixed(1)} ${Y(v).toFixed(1)}`; on = true } return d };
- const st = [60, 120, 300, 600, 900, 1800].find(s => t1 / s <= 9) || 3600, xt = []; for (let t = 0; t <= t1 + 1; t += st) xt.push(t);
- let last = -99; const mk = (c.marks || []).filter(m => m.t <= t1).map(m => { const x = X(m.t), show = x - last > 12; if (show) last = x; return `<line class="mk" x1="${x}" x2="${x}" y1="${TP}" y2="${H - B}"/>${show ? `<text class="mn" x="${x + 3}" y="${TP + 8}">${m.n}</text>` : ""}` }).join("");
- CH.set(id, { ...c, t1, X, Y, H });
+ const st = [...(t0 ? [10, 30] : []), 60, 120, 300, 600, 900, 1800].find(s => (t1 - t0) / s <= 9) || 3600, xt = []; for (let t = Math.ceil(t0 / st) * st; t <= t1 + 1; t += st) xt.push(t);
+ let last = -99; const mk = (c.marks || []).filter(m => m.t >= t0 && m.t <= t1).map(m => { const x = X(m.t), show = m.miss || x - last > (c.gap || 12), end = c.gap && x > W * 0.75; if (show && !m.miss) last = x; return `<line class="mk${m.miss ? " ms" : ""}" x1="${x}" x2="${x}" y1="${TP}" y2="${H - B}"/>${show ? `<text class="mn" x="${end ? x - 3 : x + 3}"${end ? ` text-anchor="end"` : ""} y="${m.miss ? TP + 21 : TP + 8}">${esc(m.n)}</text>` : ""}` }).join("");
+ CH.set(id, { ...c, t0, t1, X, Y, H });
  return `<figure class="rp-c"><figcaption><b>${esc(c.title)}</b><span>${esc(c.unit || "")}</span>${c.s.length > 1 || c.band ? `<span class="lg">${c.s.map(s => `<i class="${s.cls}"></i>${esc(s.l)}`).join(" ")}${c.band ? `<i class="bd"></i>limits ${N(c.band.lo)}–${N(c.band.hi)}` : ""}</span>` : ""}</figcaption>
-<svg viewBox="0 0 ${W} ${H}" data-ch="${id}" role="img" aria-label="${esc(c.title)} against time">${c.band ? `<rect class="bd" x="${X(Math.min(t1, c.band.from || 0))}" width="${X(t1) - X(Math.min(t1, c.band.from || 0))}" y="${Y(c.band.hi)}" height="${Math.max(1, Y(c.band.lo) - Y(c.band.hi))}"/>` : ""}
-${ticks(lo, hi, 3).map(v => `<line class="gr" x1="${L}" x2="${W - RR}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 6}" y="${Y(v) + 3.5}" text-anchor="end">${N(v, 4)}</text>`).join("")}${xt.map(t => `<text class="ax" x="${X(t)}" y="${H - 5}" text-anchor="middle">${T(t)}</text>`).join("")}${mk}${c.s.map(s => `<path class="ln ${s.cls}" d="${path(s)}"/>`).join("")}<g class="hv"></g></svg><div class="rp-tip"></div></figure>`
+<svg viewBox="0 0 ${W} ${H}" data-ch="${id}" role="img" aria-label="${esc(c.title)} against time">${c.band ? `<rect class="bd" x="${X(Math.min(t1, c.band.from || 0))}" width="${X(t1) - X(Math.min(t1, c.band.from || 0))}" y="${Y(c.band.hi)}" height="${Math.max(1, Y(c.band.lo) - Y(c.band.hi))}"/>${c.edge && c.band ? [c.band.lo, c.band.hi].map(v => `<line class="ed" x1="${L}" x2="${W - RR}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("") : ""}` : ""}
+${ticks(lo, hi, 3).map(v => `<line class="gr" x1="${L}" x2="${W - RR}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 6}" y="${Y(v) + 3.5}" text-anchor="end">${N(v, 4)}</text>`).join("")}${xt.map(t => `<text class="ax" x="${X(t)}" y="${H - 5}" text-anchor="${X(t) > W - RR - 14 ? "end" : "middle"}">${T(t)}</text>`).join("")}${mk}${c.s.map(s => `<path class="ln ${s.cls}" d="${path(s)}"/>`).join("")}<g class="hv"></g></svg><div class="rp-tip"></div></figure>`
 }
 document.addEventListener("pointermove", e => {
  const v = e.target.closest && e.target.closest("svg[data-ch]"); document.querySelectorAll(".rp-tip.on").forEach(x => { if (!v || x.previousElementSibling !== v) { x.classList.remove("on"); const h = x.previousElementSibling.querySelector(".hv"); if (h) h.innerHTML = "" } }); if (!v) return;
- const c = CH.get(v.dataset.ch); if (!c) return; const b = v.getBoundingClientRect(), t = ((e.clientX - b.left) / b.width * W - L) / (W - L - RR) * c.t1;
+ const c = CH.get(v.dataset.ch); if (!c) return; const b = v.getBoundingClientRect(), t = ((e.clientX - b.left) / b.width * W - L) / (W - L - RR) * (c.t1 - c.t0) + c.t0;
  const r = c.rows.reduce((p, q) => Math.abs(q.t - t) < Math.abs(p.t - t) ? q : p), x = c.X(r.t);
  v.querySelector(".hv").innerHTML = `<line x1="${x}" x2="${x}" y1="${TP}" y2="${c.H - B}"/>` + c.s.map(s => Number.isFinite(s.f(r)) ? `<circle class="${s.cls}" cx="${x}" cy="${c.Y(s.f(r))}" r="4"/>` : "").join("");
  const tip = v.nextElementSibling; tip.innerHTML = `<b>${T(r.t)}</b>${c.s.map(s => `<span><i class="${s.cls}"></i>${esc(s.l)}: ${N(s.f(r), 4)}</span>`).join("")}`; tip.classList.add("on");
@@ -44,6 +44,15 @@ document.addEventListener("pointermove", e => {
 const meter = f => `<span class="rp-m"><i style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%"></i></span>`;
 
 /* ---------- sections ---------- */
+/** Missed objectives: when, after what, what the record shows, where to look (assessment/why.js). */
+function whySec(R) {
+ const L = R.why || [], before = w => { const M = w.chart ? w.chart.marks.filter(m => m.t <= w.t) : []; return M.length || !w.after ? M : [w.after] }; if (!L.length) return "";
+ return `<section id="rp-why"><h2>What went wrong, in order of time</h2>${L.map(w => {
+  const c = w.chart, first = w.same !== undefined && R.lines[w.same], S = [...(first ? [] : w.steps.map(s => ({ t: s.t, s: s.s }))), ...before(w).map(m => ({ t: m.t, s: m.n ? `${m.n} (${m.l}).` : `${m.l}.` })), ...(w.t === null ? [] : [{ t: w.t, s: `${w.what}.`, miss: true }])].map((s, i) => ({ ...s, i })).sort((a, b) => (a.t ?? -1) - (b.t ?? -1) || !!a.miss - !!b.miss || a.i - b.i), both = c && Number.isFinite(c.lo) && Number.isFinite(c.hi), M = c ? [...c.marks.map(m => ({ t: m.t, n: m.n || m.l })), { t: c.at, n: "missed here", miss: true }] : [];
+  return `<article class="rp-w"><h3>${esc(R.lines[w.i].l)}</h3>${w.t === null ? `<p>${esc(w.what)}</p>` : ""}${S.length ? `<table class="rp-t rp-l"><tbody>${S.map(s => `<tr class="${s.miss ? "miss" : ""}"><td>${s.t === null ? "Before" : T(s.t)}</td><td>${esc(s.s)}</td></tr>`).join("")}</tbody></table>` : ""}
+${first ? `<p>The loops show the same as for “${esc(first.l)}”.</p>` : w.look ? `<p class="lk"><b>Where to look.</b> ${esc(w.look)}</p>` : ""}${c && c.rows.length > 1 ? chart({ title: c.l, unit: c.u, t0: c.t0, gap: 150, rows: c.rows, marks: M, ...(both ? { band: { lo: c.lo, hi: c.hi } } : {}), edge: true, h: 175, s: [{ l: "process", cls: "p1", f: r => r.v }, ...(both ? [] : [["low limit", c.lo], ["high limit", c.hi]].filter(x => Number.isFinite(x[1])).map(([l, v]) => ({ l, cls: "sp", f: () => v })))] }) + (c.mover ? chart({ title: c.mover, unit: "% (what the controller moves)", t0: c.t0, gap: 1e9, h: 90, lo: 0, hi: 100, rows: c.rows, marks: M.map(m => ({ t: m.t, n: "", miss: m.miss })), s: [{ l: c.mover, cls: "p3", f: r => r.op }] }) : "") : ""}</article>` }).join("")}
+<p class="note">This comes from the record of the test. “Before” means already so when the test began. The record shows what happened and in which order; that is not always the cause. The direction of a controller is checked separately, by moving its output on a copy of the plant.</p></section>`
+}
 function marks(R) { const M = [...R.faults.map(f => ({ t: f.t, l: `${f.tag}: ${f.l.toLowerCase()} began` })), ...R.faults.filter(f => f.repaired !== null).map(f => ({ t: f.repaired, l: `${f.tag} repaired` })), ...R.line.filter(x => x.k === "plant" && /^Dist/.test(x.l)).map(x => ({ t: x.t, l: x.l }))].sort((a, b) => a.t - b.t); M.forEach((m, i) => { m.n = i + 1 }); return M }
 /** Assignments: each objective with its judgement and reason, then safety. No figure that the assignment did not ask for. */
 function overview3(R, o) {
@@ -104,10 +113,10 @@ ${!S ? "</section>" : `<h3>Economic score: ${P(S.f)}</h3>${tbl(["", "This run", 
 const LK = { plant: "Plant", act: "Student", crew: "Crew", report: "Report", safety: "Safety", alarm: "Alarm", ok: "Recovered", note: "" };
 const timeline = R => `<section id="rp-line"><h2>Timeline</h2><table class="rp-t rp-l"><tbody>${R.line.map(x => `<tr class="k-${x.k}"><td>${T(x.t)}</td><td>${LK[x.k] ?? ""}</td><td>${esc(x.l)}${x.effect && x.effect !== "none" ? ` <span class="ef ${x.effect}">${EFFECT[x.effect]}</span>` : ""}</td></tr>`).join("")}</tbody></table></section>`;
 
-/** Opens the report. o: { title, sub, review, head (HTML before), tail (HTML after the overview), buttons: [{l, f, on}], onClose } */
+/** Opens the report. o: { title, sub, review, why: show what went wrong, head (HTML before), tail (HTML after the overview), buttons: [{l, f, on}], onClose } */
 let cur = null;
 export function openReport(R, o) {
- const on = k => !R.evidence || R.evidence.includes(k); CH.clear(); cur = o; const M = marks(R), S = [["rp-over", "Result", R.v3 ? overview3(R, o) : overview(R, o)], ["rp-op", "Operation", on("op") && operation(R, M)], ["rp-des", "Changes to the plant", on("des") && design(R)], ["rp-act", "Faults and actions", on("act") && faults(R)], ["rp-eco", R.econ ? "Economics" : "Consumption", on("eco") && cost(R)], ["rp-sol", o.tailName || "", o.tail ? `<section id="rp-sol">${o.tail}</section>` : ""], ["rp-line", "Timeline", on("line") && timeline(R)]].filter(s => s[2]);
+ const on = k => !R.evidence || R.evidence.includes(k); CH.clear(); cur = o; const M = marks(R), S = [["rp-over", "Result", R.v3 ? overview3(R, o) : overview(R, o)], ["rp-why", "What went wrong", o.why && whySec(R)], ["rp-op", "Operation", on("op") && operation(R, M)], ["rp-des", "Changes to the plant", on("des") && design(R)], ["rp-act", "Faults and actions", on("act") && faults(R)], ["rp-eco", R.econ ? "Economics" : "Consumption", on("eco") && cost(R)], ["rp-sol", o.tailName || "", o.tail ? `<section id="rp-sol">${o.tail}</section>` : ""], ["rp-line", "Timeline", on("line") && timeline(R)]].filter(s => s[2]);
  const p = $("page"); p.dataset.kind = "report"; p.innerHTML = `<nav aria-label="Report sections"><button class="back" data-rpclose>${ico("x")} ${esc(o.close || "Close report")}</button><h2>Report</h2>${S.map(([id, l]) => `<button data-rpgo="${id}">${esc(l)}</button>`).join("")}<div class="rp-b">${(o.buttons || []).map((b, i) => `<button data-rpb="${i}" class="${b.on ? "on" : ""}">${esc(b.l)}</button>`).join("")}</div></nav>
 <div class="pc rp"><div><h1>${esc(o.title)}</h1><p class="lead">${esc(o.sub || "")}</p>${o.head || ""}${S.map(s => s[2]).join("")}</div></div>`;
  p.classList.add("on"); p.querySelector(".pc").scrollTop = 0; poke()

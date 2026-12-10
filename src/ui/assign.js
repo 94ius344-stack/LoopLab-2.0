@@ -91,7 +91,7 @@ async function testNow() {
 }
 function showResult(onClose) {
  const ex = ui.exam, r = ex.res, d = ex.asg, p = ex.pkg, next = d && ASSIGNMENTS[ASSIGNMENTS.indexOf(d) + 1];
- openReport(testReport(r, {}), { title: p.title, sub: d ? `Assignment ${d.n} · ${d.topic} · design tested at ${ex.at}` : `${p.code} · design tested at ${ex.at}`, close: "Back to the plant", onClose, say: d ? i => d.say[i] : null, head: `${d && ex.sol ? `<p class="note">This is the shown solution, not your own design.</p>` : ""}${notesHTML(r)}`,
+ openReport(testReport(r, {}), { title: p.title, sub: d ? `Assignment ${d.n} · ${d.topic} · design tested at ${ex.at}` : `${p.code} · design tested at ${ex.at}`, close: "Back to the plant", onClose, say: d ? i => d.say[i] : null, why: !!d || !!ex.trial, head: `${d && ex.sol ? `<p class="note">This is the shown solution, not your own design.</p>` : ""}${notesHTML(r)}`,
   ...(d && (r.solved || r.trade.length) ? { tailName: r.solved ? "Trade-offs and lesson" : "Trade-offs", tail: tradeHTML(d, r, ex.sol ? null : ex.tryN) + (r.solved ? teach(d) : "") } : {}),
   buttons: [...(d && r.solved && next ? [{ l: "Next assignment", on: true, f: () => { $("page").classList.remove("on"); openAssignment(next.id) } }] : []), { l: "Watch the test", f: () => { $("page").classList.remove("on"); watch() } }, { l: "Print or save as PDF", f: () => window.print() }] })
 }

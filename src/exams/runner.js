@@ -75,7 +75,7 @@ export function rules3(fs, cmp, ex, log, quiet) {
  if (!ex.pkg.rules || !ex.pkg.rules.length) return; fs.events = ex.pkg.rules; const L = fireRules(fs, cmp, DT); delete fs.events;
  for (const r of L) {
   if (quiet) { if (log) log(r.l); continue } ex.fired[r.id] = true;
-  if (r.fault) faultStarted(ex, r.fault.tag, r.fault.k, r.id); else if (r.fixed) { for (const f of ex.faults) if (f.tag === r.fixed && f.repaired === null) f.repaired = ex.n * DT; disturbed(ex, r.l) } else if (r.set || Object.values(UTILS).some(u => r.l.startsWith(u))) disturbed(ex, r.l); else runNote(ex, r.l, log)
+  if (r.fault) faultStarted(ex, r.fault.tag, r.fault.k, r.id, r.e); else if (r.fixed) { for (const f of ex.faults) if (f.tag === r.fixed && f.repaired === null) f.repaired = ex.n * DT; disturbed(ex, r.l, r.e) } else if (r.set || Object.values(UTILS).some(u => r.l.startsWith(u))) disturbed(ex, r.l, r.e); else runNote(ex, r.l, log)
  }
 }
 /** Faults that were certain to come but had not started when the run stopped. */

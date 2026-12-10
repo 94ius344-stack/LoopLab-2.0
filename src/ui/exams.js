@@ -232,7 +232,7 @@ async function finishDesign(ex) {
  const a = ex.att, p = ex.pkg, sub = `${p.code} · ${ex.student}`, why = { submitted: "Handed in", expired: "Time is up" }[a.status] || "Finished", D = ex.trial ? designOf(ui.fs) : a.design;
  if (p.showScore || ex.trial) {
   const r = await runDesign(p, D, true); if (ui.exam !== ex) return;
-  if (r) { openReport(testReport(r, { student: ex.student, session: sessionRecord(a) }), { title: p.title, sub: `${sub} · ${why}`, close: "Back to the plant", head: `${ex.trial ? `<p class="note">Trial run: nothing was recorded.</p>` : `<p class="note">Save the result file and give it to your instructor, who tests the same design and has the final word.</p>`}${notesHTML(r)}`, buttons: [...(ex.trial ? [] : [{ l: "Save result file", on: true, f: saveResult }]), { l: "Start screen", f: () => leaveExam(leave) }] }); return }
+  if (r) { openReport(testReport(r, { student: ex.student, session: sessionRecord(a) }), { why: !!ex.trial, title: p.title, sub: `${sub} · ${why}`, close: "Back to the plant", head: `${ex.trial ? `<p class="note">Trial run: nothing was recorded.</p>` : `<p class="note">Save the result file and give it to your instructor, who tests the same design and has the final word.</p>`}${notesHTML(r)}`, buttons: [...(ex.trial ? [] : [{ l: "Save result file", on: true, f: saveResult }]), { l: "Start screen", f: () => leaveExam(leave) }] }); return }
  }
  modal(`<h3>${why}</h3><p>${esc(p.title)} · ${esc(sub)}</p><p class="msg">Save your result file and give it to your instructor. It contains your design and your explanation.</p><div class="btns"><button data-xhome>Start screen</button>${ex.trial ? "" : `<button class="on" data-xsave>Save result file…</button>`}</div>`)
 }
@@ -303,7 +303,7 @@ async function review2(p, r) {
 function reviewDesign(p, r, g) {
  const fb = r.fb || {}, over = { ...(fb.over || {}) }, se = g.report.session || {}, D = x => x ? new Date(x).toLocaleString() : "—", now = () => settled(g.lines, over, p.marks);
  const sum = () => { const s = now(); return `<b>${s.met} of ${s.of}</b> achieved${s.score === null ? "" : ` · <b>${s.score}</b> / 100`}${s.open ? ` · ${s.open} still to decide` : ""}` };
- openReport(g.report, { review: true, title: r.student, sub: `${p.title} · ${p.code}`, close: "Back to results", onClose: () => resultsM(p),
+ openReport(g.report, { review: true, why: true, title: r.student, sub: `${p.title} · ${p.code}`, close: "Back to results", onClose: () => resultsM(p),
   head: `${g.problems.length ? `<div class="errs">${g.problems.map(esc).join("<br>")}</div>` : ""}<p class="note">The design was tested on this computer. Started ${esc(D(se.start))}, handed in ${esc(D(se.end))}, as recorded by the student's computer.</p>${g.notes.map(x => `<p class="note w">${esc(x)}.</p>`).join("")}
 <div class="rp-fb"><h3>The student's explanation</h3><p class="pre">${g.text ? esc(g.text) : `<span class="mu">None given.</span>`}</p>
 <h3>Your verdict</h3><table class="rp-t vd"><tbody>${g.lines.map((l, i) => `<tr><td>${esc(l.l)}<small>${esc(l.why)}</small></td><td><select data-vd="${i}" aria-label="Verdict">${["met", "near", "fail", "none"].map(k => `<option value="${k}"${(over[i] || l.status) === k ? " selected" : ""}>${k === "none" ? "Cannot be judged" : STATUS[k]}${k === l.status ? " (LoopLab)" : ""}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table><p id="vdS">${sum()}</p>

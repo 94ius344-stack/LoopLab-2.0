@@ -76,6 +76,7 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 
 ## Wiring
 - Manual linking: the selected unit and control blocks with open ends show their ports; Ctrl shows all ports. Touch screens have no Ctrl: select a unit there, or turn on Always show ports.
+- What went wrong (result of a design test): it reports states recorded once a second and their order in time. That is not proof of cause. It looks only at controllers that measure the missed value, at the loops below them and at controllers on the same selector; if no controller measures the value, at all controllers that are not locked. Trip settings, calculation blocks and sizing are not judged. The direction of a controller is found by moving its output by 10 % on a copy of the plant for at most 5 min; if nothing clear happens, nothing is said about it.
 - Trade-off figures: the standard test has no measurement noise unless the transmitters have it. The movement on a noisy signal comes from a separate 1 min run with white noise of at least 0.1 % of the range on every transmitter. Damping set on a transmitter reduces it. It compares designs with each other; it does not predict valve wear.
 
 ## Start screen

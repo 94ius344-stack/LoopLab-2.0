@@ -23,6 +23,7 @@ import { baseOf, isDesign } from "./package.js";
 import { policyOf, advance, rules3, DT } from "./runner.js";
 import { scoreRun } from "./grader.js";
 import { startTrade, tickTrade, readTrade } from "../assessment/tradeoffs.js";
+import { startWhy, tickWhy, testWhy, readWhy } from "../assessment/why.js";
 import { reportOf } from "../assessment/report.js";
 
 export { isDesign };
@@ -74,21 +75,22 @@ export function* settling(pkg, fs, cmp, each) {
 const bad = fs => fs.units.some(u => Object.values(u.s || {}).some(v => typeof v === "number" && !Number.isFinite(v)));
 /** The standard test, as a generator so that the window stays alive: yields the share done (0…1), returns the result. */
 export function* testing(pkg, sheet) {
- const { fs, ex, refused } = plantWith(pkg, sheet), cmp = compile(fs), notes = [], all = Math.round(pkg.limit / DT), seen = new Set();
+ const { fs, ex, refused } = plantWith(pkg, sheet), cmp = compile(fs), notes = [], all = Math.round(pkg.limit / DT), seen = new Set(), lock = (pkg.allow && pkg.allow.lock) || [], W = startWhy(fs, cmp, pkg.objectives, lock);
  const empty = fs.units.filter(u => noSp(u) && !(u.p.mode === "CAS" && srcOf(cmp, u, "sp"))).map(u => u.tag); if (empty.length) notes.push(`No set point entered: ${empty.join(", ")}. Enter SP, then switch to AUTO`);
  const man = fs.units.filter(u => u.type === "pid" && u.p.mode === "MAN" && !empty.includes(u.tag)).map(u => u.tag); if (man.length) notes.push(`In manual: ${man.join(", ")}. A controller in MAN does not react during the test`);
  for (const x of settling(pkg, fs, cmp, () => {
+  tickWhy(W);
   for (const u of fs.units) if ((u.type === "tank" && u.s.over) || (u.type === "trip" && u.p.role !== "ilk" && u.s.tr) || (u.type === "drum" && u.s.rup)) seen.add(u.tag)
  })) yield x / 2;
  if (seen.size) notes.push(`Already before the first disturbance, ${[...seen].join(", ")} overflowed, tripped or burst: the plant does not run steadily with this design`);
- fs.t = 0; for (const u of fs.units) if (u.type === "tank") u.s.spill = u.s.leak = u.s.evap = 0; seal(fs, ex);
- const b = startBalance(fs), tr = startTrade(fs, cmp, pkg.objectives, (pkg.allow && pkg.allow.lock) || [], DT); while (!ex.done) { advance(fs, cmp, ex); tickBalance(b, cmp, DT); tickTrade(tr, cmp, DT); if (ex.n % 1500 === 0) yield 0.5 + ex.n / all / 2 }
+ fs.t = 0; for (const u of fs.units) if (u.type === "tank") u.s.spill = u.s.leak = u.s.evap = 0; seal(fs, ex); testWhy(W);
+ const b = startBalance(fs), tr = startTrade(fs, cmp, pkg.objectives, lock, DT); while (!ex.done) { advance(fs, cmp, ex); tickBalance(b, cmp, DT); tickTrade(tr, cmp, DT); tickWhy(W); if (ex.n % 1500 === 0) yield 0.5 + ex.n / all / 2 }
  const bal = readBalance(b, fs), doubt = bad(fs) ? "the simulation produced an invalid number" : Math.abs(bal.pct) > MAX_ERR ? `the material balance of the simulation is off by ${Math.abs(bal.pct).toFixed(1)} %` : "";
  const s = scoreRun(ex); if (doubt) { s.lines.forEach(l => { l.status = "none"; l.v = l.f = 0; l.why = `not judged: ${doubt}` }); s.score = null; notes.unshift(`LoopLab gives no verdict on this design, because ${doubt}. Judge it by hand`) }
- return { fs, ex, ...s, trade: doubt ? [] : readTrade(tr, ex), notes, refused, doubt, balance: bal, met: s.lines.filter(l => l.status === "met").length, of: s.lines.length, solved: s.lines.every(l => l.status === "met") }
+ return { fs, ex, ...s, trade: doubt ? [] : readTrade(tr, ex), why: doubt ? [] : readWhy(W, s.lines, ex, pkg.limit), notes, refused, doubt, balance: bal, met: s.lines.filter(l => l.status === "met").length, of: s.lines.length, solved: s.lines.every(l => l.status === "met") }
 }
 export function testDesign(pkg, sheet) { const g = testing(pkg, sheet); for (;;) { const r = g.next(); if (r.done) return r.value } }
-export const testReport = (r, meta) => reportOf(r.ex, r, { status: "completed", ...meta });
+export const testReport = (r, meta) => ({ ...reportOf(r.ex, r, { status: "completed", ...meta }), why: r.why });
 
 /** One step of the student's own plant. Nothing is recorded; while they watch the test, its events happen. */
 export function liveStep(fs, cmp, ex, log) {

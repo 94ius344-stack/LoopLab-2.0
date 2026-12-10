@@ -220,8 +220,8 @@ function crewDone(fs, cmp, run, t, log) {
 /** Accepts the sheet as it is after a step (controllers move their own outputs; events and the crew change faults). */
 export function seal(fs, run) { run._base = opState(fs); for (const r of run.prot.units) r.fault = r.ref.fault; for (const u of fs.units) if (run.flt.has(u.id)) run.flt.set(u.id, u.fault) }
 /** A fault has started (called by the scenario that owns the event list). */
-export function faultStarted(run, tag, k, i) { const t = run.n * DT, f = { i, tag, k, t, diagT: null, repairAt: null, repaired: null, n: 0, ok: 0 }; run.faults.push(f); run.plant.push({ t, l: "fault", tag, k }); run.graceTo = Math.max(run.graceTo, t + run.grace); return f }
-export function disturbed(run, l) { const t = run.n * DT; run.plant.push({ t, l }); run.graceTo = Math.max(run.graceTo, t + run.grace) }
+export function faultStarted(run, tag, k, i, n) { const t = run.n * DT, f = { i, tag, k, t, diagT: null, repairAt: null, repaired: null, n: 0, ok: 0 }; run.faults.push(f); run.plant.push({ t, l: "fault", tag, k, ...(n ? { n } : {}) }); run.graceTo = Math.max(run.graceTo, t + run.grace); return f }
+export function disturbed(run, l, n) { const t = run.n * DT; run.plant.push({ t, l, ...(n ? { n } : {}) }); run.graceTo = Math.max(run.graceTo, t + run.grace) }
 const inBand = (o, v) => v >= o.lo && v <= o.hi;
 const isBand = o => o.type === "hold" || o.type === "quality";
 

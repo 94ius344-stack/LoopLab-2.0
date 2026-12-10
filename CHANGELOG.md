@@ -2,6 +2,11 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.8 (2026-12-10)
+
+- The result of a design test has a new section, What went wrong. For each missed objective it shows when it happened, after which disturbance, what the loops were doing (for example in MAN, valve fully open, swinging, wrong direction, transmitter not true), a trend around that moment with the limits, and where to look. If the record shows no clear cause, it says so.
+- Students see it in the built-in assignments. In exams only the instructor sees it, in Review and in trial runs. Pass and fail are judged as before.
+
 ### Test release 2.0.0-beta.7 (2026-12-10)
 
 - Transmitters can have noise, dead time and damping (Properties › More, section Signal). Damping can also be changed while the plant runs. Everything is off unless you set it, so projects, lessons, assignments and exams behave as before.
