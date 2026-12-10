@@ -7,6 +7,7 @@ import { ico } from "./icons.js";
 import { esc } from "./symbols.js";
 import { poke } from "./registry.js";
 import { EFFECT, costCurve } from "../assessment/report.js";
+import { STATUS as RS } from "../assessment/requirements.js";
 
 const T = s => s === null || s === undefined ? "—" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const P = x => x === null || x === undefined ? "—" : `${Math.round(x * 100)} %`;
@@ -44,6 +45,17 @@ const meter = f => `<span class="rp-m"><i style="width:${Math.round(Math.max(0, 
 
 /* ---------- sections ---------- */
 function marks(R) { const M = [...R.faults.map(f => ({ t: f.t, l: `${f.tag}: ${f.l.toLowerCase()} began` })), ...R.faults.filter(f => f.repaired !== null).map(f => ({ t: f.repaired, l: `${f.tag} repaired` })), ...R.line.filter(x => x.k === "plant" && /^Dist/.test(x.l)).map(x => ({ t: x.t, l: x.l }))].sort((a, b) => a.t - b.t); M.forEach((m, i) => { m.n = i + 1 }); return M }
+/** Assignments: each objective with its judgement and reason, then safety. No figure that the assignment did not ask for. */
+function overview3(R, o) {
+ const n = k => R.lines.filter(l => l.status === k).length, k = [["Achieved", n("met")], ["Partly achieved", n("part")], ["Not achieved", n("fail")], ["No evidence", n("none")]].filter((x, i) => !i || x[1]), W = R.score !== null;
+ return `<section id="rp-over"><div class="rp-top">${W ? `<div class="rp-g"><span>${o.review ? "Measured score" : "Score"}</span><b>${R.score}</b><em>/ 100</em></div>` : ""}<dl class="rp-k o">${k.map(([l, v]) => `<div><dt>${l}</dt><dd>${v} of ${R.lines.length}</dd></div>`).join("")}<div><dt>Process time</dt><dd>${T(R.t)}</dd><small>of ${T(R.limit)}</small></div>${R.session && Number.isFinite(R.session.used) && R.session.allowed ? `<div><dt>Real time</dt><dd>${T(R.session.used)}</dd><small>of ${T(R.session.allowed)}</small></div>` : ""}</dl></div>
+<table class="rp-t ob"><thead><tr><th>Objective</th><th>Judgement</th><th>Evidence</th>${W ? "<th>Points</th>" : ""}</tr></thead><tbody>${R.lines.map(l => `<tr><td>${esc(l.l)}</td><td><span class="rs ${l.status}">${RS[l.status]}</span></td><td>${esc(l.why)}</td>${W ? `<td>${N(l.v)} / ${N(l.w)}</td>` : ""}</tr>`).join("")}</tbody></table>
+<h3>Safety violations</h3>${R.safety.length ? tbl(["Event", "Start", "End"], R.safety.map(x => [`${esc(x.l)}: ${esc(x.tag)}`, T(x.t0), x.t1 === null ? "still active" : T(x.t1)])) : "<p>None.</p>"}
+<p class="note">Judged by replaying the run against the objectives only; the way they were reached does not matter. “Partly achieved” means at least half of what was asked. “No evidence” means the value did not exist in the run. The instructor makes the final judgement.</p></section>`
+}
+const design = R => { const D = R.design; if (!D) return ""; const none = !D.add.length && !D.del.length && !D.set.length && !D.links; return `<section id="rp-des"><h2>Changes to the plant</h2>${none ? "<p>The plant was not changed.</p>" : ""}${D.add.length ? `<h3>Added</h3>${tbl(null, D.add.map(x => [esc(x.tag), esc(x.l), x.cost === null ? "" : N(x.cost)]))}` : ""}${D.del.length ? `<h3>Removed from the original plant</h3>${tbl(null, D.del.map(x => [esc(x.tag), esc(x.l)]))}` : ""}${D.set.length ? `<h3>Design values set</h3>${tbl(["Unit", "Value", "Last setting"], D.set.slice(0, 80).map(x => [esc(x.tag), esc(x.f), esc(x.v)]))}` : ""}${D.cost !== null ? `<p>Equipment cost ${N(D.cost, 4)} of ${N(D.cap, 4)} ${esc(D.cur)}.</p>` : ""}</section>` };
+/** Trends of what was judged and of the further values the instructor asked for. */
+const reqCharts = (R, M) => (R.reqs || []).map(q => chart({ title: q.l, unit: q.u, rows: R.ser, marks: M, ...(q.lo !== null && q.hi !== null ? { band: { lo: q.lo, hi: q.hi, from: q.from } } : {}), s: [{ l: "process", cls: "p1", f: r => r.r ? r.r[q.i] : null }, ...(q.lo !== null && q.hi !== null ? [] : [["low limit", q.lo], ["high limit", q.hi]].filter(x => x[1] !== null).map(([l, v]) => ({ l, cls: "sp", f: () => v })))] })).join("") + (R.watch || []).map((w, i) => chart({ title: w.l, unit: w.u, rows: R.ser, marks: M, s: [{ l: w.l, cls: "p1", f: r => r.w ? r.w[i] : null }] })).join("");
 function overview(R, o) {
  const nF = R.faults.length, fixed = R.faults.filter(f => f.repaired !== null).length, k = [["Process time", T(R.t), R.limit && !/recovered|gave/.test(R.status) ? `of ${T(R.limit)}` : ""]];
  if (R.session && Number.isFinite(R.session.used)) k.push(["Real time", T(R.session.used), R.session.allowed ? `of ${T(R.session.allowed)}` : ""]);
@@ -60,10 +72,10 @@ ${R.good.length || R.weak.length ? `<div class="rp-2"><div><h3>Went well</h3><ul
 }
 function operation(R, M) {
  const C = R.bands.map(b => chart({ title: b.tag + (b.type === "quality" ? " (product quality)" : ""), unit: b.u, band: b, rows: R.ser, marks: M, s: [{ l: "process", cls: "p1", f: r => r.x[b.tag] && r.x[b.tag][0] }, ...(R.ser.some(r => r.x[b.tag] && r.x[b.tag][1] !== null && Math.abs(r.x[b.tag][1] - r.x[b.tag][0]) > (b.hi - b.lo) * 0.1) ? [{ l: "instrument showed", cls: "p4", f: r => r.x[b.tag] ? r.x[b.tag][1] : null }] : [])] })).join("");
- const loops = Object.keys((R.ser[0] || { c: {} }).c);
+ const loops = Object.keys((R.ser[R.ser.length - 1] || { c: {} }).c), C3 = reqCharts(R, M);
  const L2 = loops.map(tag => chart({ title: tag, unit: "% of range", lo: 0, hi: 100, h: 120, rows: R.ser, marks: M, s: [{ l: "PV", cls: "p1", f: r => r.c[tag] && r.c[tag][0] }, { l: "set point", cls: "sp", f: r => r.c[tag] && r.c[tag][1] }, { l: "output", cls: "p3", f: r => r.c[tag] && r.c[tag][2] }] })).join("");
- if (!C && !L2) return "";
- return `<section id="rp-op"><h2>Operation</h2>${C}${M.length ? `<ol class="rp-mk">${M.map(m => `<li>${T(m.t)} ${esc(m.l)}</li>`).join("")}</ol>` : ""}
+ if (!C && !L2 && !C3) return "";
+ return `<section id="rp-op"><h2>Operation</h2>${C3}${C}${M.length ? `<ol class="rp-mk">${M.map(m => `<li>${T(m.t)} ${esc(m.l)}</li>`).join("")}</ol>` : ""}
 ${tbl(["Measurement", "Limits", "Lowest", "Highest", "Time outside", "Counted inside"], R.bands.map(b => [esc(b.tag), `${N(b.lo)} – ${N(b.hi)} ${esc(b.u)}`, N(b.min), N(b.max), T(b.out) + (b.excused > 1 ? ` (${T(b.excused)} excused)` : ""), P(b.f)]))}
 ${R.bands.some(b => b.excused > 1) ? `<p class="note">Time outside the limits during the first 2 min after an upset or a repair is excused: nobody can prevent it.</p>` : ""}
 ${R.eps.length ? `<h3>Excursions and recoveries</h3>${tbl(["Measurement", "Left limits", "Back inside", "Furthest value"], R.eps.map(e => [esc(e.tag), T(e.t0), e.t1 === null ? "not recovered" : `${T(e.t1)} (after ${T(e.t1 - e.t0)})`, `${N(e.peak)} ${esc(e.u)}`]))}` : ""}
@@ -80,14 +92,14 @@ ${R.safety.length ? `<h3>Safety events</h3>${tbl(["Event", "Start", "End"], R.sa
 }
 function cost(R) {
  const E = R.econ, used = R.use.filter(u => u.qty > 0);
- if (!E) return used.length ? `<section id="rp-eco"><h2>Consumption</h2>${tbl(["Resource", "Used"], used.map(u => [esc(u.l), `${N(u.qty)} ${u.unit}`]), "n2")}<p class="note">Metered by the simulation. Cost was not part of this score.</p></section>` : "";
+ if (!E) return used.length ? `<section id="rp-eco"><h2>Consumption</h2>${tbl(["Resource", "Used"], used.map(u => [esc(u.l), `${N(u.qty)} ${u.unit}`]), "n2")}<p class="note">Metered by the simulation. ${R.v3 ? "No prices were set." : "Cost was not part of this score."}</p></section>` : "";
  const S = E.score, mx = Math.max(...E.lines.map(l => l.cost), 1e-9), c = costCurve(R), cur = esc(E.cur);
  return `<section id="rp-eco"><h2>Economics</h2>
 <table class="rp-t rp-bar"><thead><tr><th>Category</th><th>Used</th><th>Price</th><th></th><th>Cost (${cur || "units"})</th></tr></thead><tbody>${E.lines.slice().sort((a, b) => b.cost - a.cost).map(l => `<tr title="${esc(l.l)}: ${N(l.cost, 4)} ${cur}"><td>${esc(l.l)}</td><td>${N(l.qty)} ${l.unit}</td><td>${N(l.price)}</td><td>${meter(l.cost / mx)}</td><td>${N(l.cost, 4)}</td></tr>`).join("")}<tr class="sum"><td>Total</td><td></td><td></td><td></td><td>${N(E.total, 4)}</td></tr></tbody></table>
 ${c && c.length > 1 ? chart({ title: "Cumulative operating cost", unit: E.cur, rows: c.map(([t, v]) => ({ t, v })), lo: 0, h: 130, hi: Math.max(...c.map(x => x[1])) * 1.05 || 1, s: [{ l: "cost", cls: "p1", f: r => r.v }] }) : ""}
-<h3>Economic score: ${P(S.f)}</h3>${tbl(["", "This run", S.kind === "reference" ? "Reference solution" : "Undisturbed plant, no operator"], [["Cost per m³ of product on specification", N(S.c), N(S.cr)], ["Product on specification, m³", N(E.on), S.on ? N(S.on) : "—"]])}
+${!S ? "</section>" : `<h3>Economic score: ${P(S.f)}</h3>${tbl(["", "This run", S.kind === "reference" ? "Reference solution" : "Undisturbed plant, no operator"], [["Cost per m³ of product on specification", N(S.c), N(S.cr)], ["Product on specification, m³", N(E.on), S.on ? N(S.on) : "—"]])}
 <p>${S.c === null || S.c === undefined ? "" : `Cost ratio ${N(S.ratio)}. Full marks at ${N(S.full)} or less, none at ${N(S.zero)} or more: price part ${P(S.price)}. `}${S.f > 0 ? `Score = price part ${P(S.price)} × quality ${P(S.quality)} × production ${P(S.prodF)} = ${P(S.f)}.` : esc(S.why) + "."}</p>
-<p class="note">${S.kind === "baseline" ? "The comparison is the same plant with its disturbances but without faults or operator. It is a yardstick, not the cheapest possible operation. " : ""}Cost counts only when the product was on specification at least ${P(S.gate)} of the time and nothing was released, so shutting down or making poor product never pays.</p></section>`
+<p class="note">${S.kind === "baseline" ? "The comparison is the same plant with its disturbances but without faults or operator. It is a yardstick, not the cheapest possible operation. " : ""}Cost counts only when the product was on specification at least ${P(S.gate)} of the time and nothing was released, so shutting down or making poor product never pays.</p></section>`}`
 }
 const LK = { plant: "Plant", act: "Student", crew: "Crew", report: "Report", safety: "Safety", alarm: "Alarm", ok: "Recovered", note: "" };
 const timeline = R => `<section id="rp-line"><h2>Timeline</h2><table class="rp-t rp-l"><tbody>${R.line.map(x => `<tr class="k-${x.k}"><td>${T(x.t)}</td><td>${LK[x.k] ?? ""}</td><td>${esc(x.l)}${x.effect && x.effect !== "none" ? ` <span class="ef ${x.effect}">${EFFECT[x.effect]}</span>` : ""}</td></tr>`).join("")}</tbody></table></section>`;
@@ -95,7 +107,7 @@ const timeline = R => `<section id="rp-line"><h2>Timeline</h2><table class="rp-t
 /** Opens the report. o: { title, sub, review, head (HTML before), tail (HTML after the overview), buttons: [{l, f, on}], onClose } */
 let cur = null;
 export function openReport(R, o) {
- CH.clear(); cur = o; const M = marks(R), S = [["rp-over", "Result", overview(R, o)], ["rp-op", "Operation", operation(R, M)], ["rp-act", "Faults and actions", faults(R)], ["rp-eco", R.econ ? "Economics" : "Consumption", cost(R)], ["rp-sol", o.tailName || "", o.tail ? `<section id="rp-sol">${o.tail}</section>` : ""], ["rp-line", "Timeline", timeline(R)]].filter(s => s[2]);
+ const on = k => !R.evidence || R.evidence.includes(k); CH.clear(); cur = o; const M = marks(R), S = [["rp-over", "Result", R.v3 ? overview3(R, o) : overview(R, o)], ["rp-op", "Operation", on("op") && operation(R, M)], ["rp-des", "Changes to the plant", on("des") && design(R)], ["rp-act", "Faults and actions", on("act") && faults(R)], ["rp-eco", R.econ ? "Economics" : "Consumption", on("eco") && cost(R)], ["rp-sol", o.tailName || "", o.tail ? `<section id="rp-sol">${o.tail}</section>` : ""], ["rp-line", "Timeline", on("line") && timeline(R)]].filter(s => s[2]);
  const p = $("page"); p.dataset.kind = "report"; p.innerHTML = `<nav aria-label="Report sections"><button class="back" data-rpclose>${ico("x")} ${esc(o.close || "Close report")}</button><h2>Report</h2>${S.map(([id, l]) => `<button data-rpgo="${id}">${esc(l)}</button>`).join("")}<div class="rp-b">${(o.buttons || []).map((b, i) => `<button data-rpb="${i}" class="${b.on ? "on" : ""}">${esc(b.l)}</button>`).join("")}</div></nav>
 <div class="pc rp"><div><h1>${esc(o.title)}</h1><p class="lead">${esc(o.sub || "")}</p>${o.head || ""}${S.map(s => s[2]).join("")}</div></div>`;
  p.classList.add("on"); p.querySelector(".pc").scrollTop = 0; poke()

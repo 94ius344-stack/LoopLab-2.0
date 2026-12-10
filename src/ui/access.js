@@ -5,7 +5,7 @@
    itself (scenarios/run.js), so a control that forgot to ask changes nothing. */
 import { TYPES, VARS, unitBy, sig, compile } from "../engine.js";
 import { canOp, canSet, canAdd } from "../scenarios/policy.js";
-import { commit, isOwn, checkLink, crewWhy, sendCheck, sendJob, DT } from "../scenarios/run.js";
+import { commit, isOwn, isAdded, spent, checkLink, crewWhy, sendCheck, sendJob, DT } from "../scenarios/run.js";
 import { ACTIONS, jobsFor, checkable, CHECK_TIME, WORK_TIME } from "../scenarios/maintenance.js";
 import { runOf, recordUI, sendCrew as examCrew, isV2 } from "../exams/runner.js";
 import { ITEMS } from "./library.js";
@@ -16,7 +16,13 @@ import { esc } from "./symbols.js";
 export const scn = () => ui.exam ? runOf(ui.exam) : ui.task && ui.task.run ? ui.task.run : null;
 const over = () => ui.exam ? ui.exam.done || ui.exam.finished : ui.task ? ui.task.gaveUp : false;
 /** True when equipment can be added or edited on the canvas: Build mode, or a scenario that allows additions. */
-export const editable = () => { if (building()) return true; const r = scn(); return !!r && !over() && r.policy.add.length > 0 };
+export const editable = () => { if (building()) return true; const r = scn(); return !!r && !over() && (r.policy.add.length > 0 || !!r.policy.edit) };
+/** The scenario whose screen shows only what the control room knows, or null: process values are shown as in the sandbox. */
+export const board = () => { const r = scn(); return r && !r.policy.see ? r : null };
+/** May this unit get a new tag now? Only what the student added, in an assignment that lets them rebuild the plant. */
+export const renameWhy = u => { if (building()) return ""; const r = scn(); return r && r.policy.edit && isAdded(r, u.id) && !over() ? "" : "Tags are changed in Build mode" };
+/** Money left for new equipment: {left, cap, cur} or null. */
+export const budget = () => { const r = scn(), b = r && r.policy.budget; return b ? { left: b.cap - spent(ui.fs, r), cap: b.cap, cur: b.cur || "" } : null };
 export const mine = u => { const r = scn(); return !!r && !!u && isOwn(r, u.id) };
 /** Why unit u cannot be edited (moved, deleted, re-configured), or "". */
 export const editWhy = u => building() ? "" : !scn() ? "Switch to Build mode to edit the flowsheet" : over() ? "The run has ended" : mine(u) ? "" : `${u.tag || "This connection"} is part of the original plant`;
@@ -39,7 +45,7 @@ const now = r => (ui.exam ? ui.exam.n : r.n) * DT;
 export function crewLine() { const r = scn(), c = r && r.crew; return c ? `${c.kind === "check" ? "Checking" : "Working on"} ${c.tag}, ${Math.max(0, Math.ceil(c.until - now(r)))} s` : "" }
 /** Field crew section of Properties. */
 export function crewHTML(u) {
- const r = scn(); if (!r || !r.policy.maint || mine(u)) return ""; const J = jobsFor(u).filter(j => !ui.exam || isV2(ui.exam) || ACTIONS[j.k].fixes.length), chk = checkable(u); if (!J.length && !chk) return "";
+ const r = scn(); if (!r || !r.policy.maint || isAdded(r, u.id)) return ""; const J = jobsFor(u).filter(j => !ui.exam || isV2(ui.exam) || ACTIONS[j.k].fixes.length), chk = checkable(u); if (!J.length && !chk) return "";
  const w = over() ? "The run has ended" : crewWhy(r, u), d = w ? ` disabled title="${esc(w)}"` : "", L = r.reports.filter(x => x.tag === u.tag).slice(-3).reverse(), T = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
  return `<div class="sub">FIELD CREW</div><div class="crew">${chk ? `<button data-crew=""${d}>Check at the equipment<small>${CHECK_TIME} s</small></button>` : ""}${J.map(j => `<button data-crew="${j.k}"${d}>${esc(j.l)}<small>${WORK_TIME} s</small></button>`).join("")}</div><div class="crewS" id="crewS">${esc(crewLine())}</div>${L.map(x => `<div class="rep"><span>${T(x.t)}</span>${esc(x.text)}</div>`).join("")}`
 }

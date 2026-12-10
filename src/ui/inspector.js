@@ -17,7 +17,7 @@ import { modelOf, DYN, eOfPH } from "../core/models.js";
 import { sourcesOf } from "../core/materials.js";
 import { hasNozzles } from "../engine.js";
 import { renameInRules } from "../core/rules.js";
-import { scn, mine, setWhy, opWhy, editWhy, addWhy, crewHTML, crewTo, crewLine, boardHero, boardLevel } from "./access.js";
+import { scn, board, renameWhy, mine, setWhy, opWhy, editWhy, addWhy, crewHTML, crewTo, crewLine, boardHero, boardLevel } from "./access.js";
 import { opOf } from "../scenarios/policy.js";
 const szL=()=>ui.fs&&modelOf(ui.fs).hyd==="sqrt"?"Size L/s at 1 bar":"Size L/s per bar";
 /* Build mode changes the design; while the plant runs only the operating value moves and the design is remembered. */
@@ -49,8 +49,8 @@ export const H=(l,v,u,c)=>`<div${c?` class="${c}"`:""}><span>${l}</span><b>${v}<
 export const bar=(pct,cls,mark)=>`<div class="bar${cls?" "+cls:""}"><i style="width:${clamp(pct||0,0,100)}%"></i>${mark!==undefined?`<em style="left:${clamp(mark,0,100)}%"></em>`:""}</div>`;
 const boardH=L=>L.length?`<div class="hero">${L.map(([l,v,u])=>H(esc(l),v,u)).join("")}</div>`:`<p class="note mu">No instrument here.</p>`;
 export function heroHTML(){if(!ui.sel||!ui.fs)return"";
- if(ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s);if(!s)return"";if(scn())return boardH(boardHero(s));const z=s.s;return`<div class="hero">${H("FLOW",fmt(z.F,2),"L/s")+H("TEMP",fmt(z.T,1),"°C")+H("PRESS",fmt(z.P-PATM,2),"barg")+(hasPH(s.id)?H("pH",fmt(pHOf(z.c),2)):"")}</div>`+(modelOf(ui.fs).pH==="strong"&&hasPH(s.id)&&Math.abs(pHOf(z.c)-7)>0.05?`<p class="note mu">Carries ${acid(pHOf(z.c)).join(" excess ")}</p>`:"")}
- if(ui.sel.g)return"";const u=unitBy(ui.fs,ui.sel.u);if(!u)return"";if(scn()){const b=boardHero(u);if(b)return boardH(b)+(u.type==="tank"&&boardLevel(u)!==null?bar(boardLevel(u),"pv"):"")}const z=u.s,io=ui.cmp.io[u.id]||{},o=outS(u);let h="";
+ if(ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s);if(!s)return"";if(board())return boardH(boardHero(s));const z=s.s;return`<div class="hero">${H("FLOW",fmt(z.F,2),"L/s")+H("TEMP",fmt(z.T,1),"°C")+H("PRESS",fmt(z.P-PATM,2),"barg")+(hasPH(s.id)?H("pH",fmt(pHOf(z.c),2)):"")}</div>`+(modelOf(ui.fs).pH==="strong"&&hasPH(s.id)&&Math.abs(pHOf(z.c)-7)>0.05?`<p class="note mu">Carries ${acid(pHOf(z.c)).join(" excess ")}</p>`:"")}
+ if(ui.sel.g)return"";const u=unitBy(ui.fs,ui.sel.u);if(!u)return"";if(board()){const b=boardHero(u);if(b)return boardH(b)+(u.type==="tank"&&boardLevel(u)!==null?bar(boardLevel(u),"pv"):"")}const z=u.s,io=ui.cmp.io[u.id]||{},o=outS(u);let h="";
  switch(u.type){
  case"feed":h=H("FLOW",fmt(sumF(io.outs),2),"L/s")+H("TEMP",fmt(u.p.T,0),"°C")+(o?H("PRESS",fmt(o.s.P-PATM,2),"barg"):"")+(materialOf(u).noPH?"":H("pH",fmt(u.p.pH,1),""));break;
  case"product":{const s=ui.fs.streams.find(x=>x.b[0]===u.id);h=H("FLOW",fmt(sumF(io.ins),2),"L/s")+(s?H("TEMP",fmt(s.s.T,1),"°C"):"");break}
@@ -158,7 +158,7 @@ export function liveInsp(){const r=scn();if(r){const s=(r.crew?r.crew.tag+r.crew
 export const ins=$("insp");
 ins.addEventListener("pointerdown",e=>{if(e.target.type==="range"&&building())snap()});
 ins.addEventListener("input",e=>{const el=e.target;if(el.type!=="range"||!ui.sel||!ui.sel.u)return;const u=unitBy(ui.fs,ui.sel.u),v=+el.value;if(setWhy(u,el.dataset.k))return;u.p[el.dataset.k]=v;if(u.type==="pid"&&el.dataset.k==="op")u.s.I=v-(u.p.kc*(u.s.e||0));const b=el.nextElementSibling;if(b)b.textContent=v});
-ins.addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(el.dataset.vol!==undefined&&building()&&ui.sel&&ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s),v=parseFloat(el.value);if(s&&isFinite(v)){snap();s.vol=clamp(v,0.5,1e5);changed(true)}else renderInsp();return}if(!k||!ui.fs||!ui.sel||!ui.sel.u)return;const u=unitBy(ui.fs,ui.sel.u);if(!u)return;{const w=k==="tag"?(building()?"":"Tags are changed in Build mode"):!building()&&!mine(u)&&!opOf(u.type,k)?"Switch to Build mode to change the design":setWhy(u,k);if(w){toast(w,"w");renderInsp();return}}
+ins.addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(el.dataset.vol!==undefined&&building()&&ui.sel&&ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s),v=parseFloat(el.value);if(s&&isFinite(v)){snap();s.vol=clamp(v,0.5,1e5);changed(true)}else renderInsp();return}if(!k||!ui.fs||!ui.sel||!ui.sel.u)return;const u=unitBy(ui.fs,ui.sel.u);if(!u)return;{const w=k==="tag"?renameWhy(u):!building()&&!mine(u)&&!opOf(u.type,k)?"Switch to Build mode to change the design":setWhy(u,k);if(w){toast(w,"w");renderInsp();return}}
  if(el.type==="range"){if(!building())mark(`${u.tag} ${k} ${el.value}`);changed(true);return}
  if(k==="tag"){const t=el.value.trim().slice(0,24);if(!t){el.value=u.tag;return}if(ui.fs.units.some(x=>x!==u&&x.tag===t)){el.classList.add("err");toast("Tag in use","w");return}snap();renameInRules(ui.fs.events,u.tag,t);u.tag=t;el.classList.remove("err");changed(true);return}
  if(building())snap();let v;

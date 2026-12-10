@@ -195,7 +195,7 @@ function learnList(kind) { import("./tasks.js").then(m => modal(`<h3>${kind === 
 
 /* ---------- Exams ---------- */
 add({ id: "exam.join", label: "Join exam…", group: "Exams", icon: "join", words: "take student code", desc: "Enter the exam code, open the exam file, start.", run: () => guardUnsaved(() => joinM(), "joining an exam"), when: R.noExam });
-add({ id: "exam.create", label: "Create exam…", group: "Exams", icon: "exam", words: "instructor new", run: () => builder(null), when: R.noExam });
+add({ id: "exam.create", label: "Create assignment…", short: "Create assignment…", group: "Exams", icon: "exam", words: "instructor new exam problem", desc: "Make an assignment or exam: from the open project, an example, a file or an empty plant.", run: () => builder(null), when: R.noExam });
 add({ id: "exam.manage", label: "Manage exams", group: "Exams", icon: "table", words: "instructor files results", run: () => examsM(), when: R.noExam });
 add({ id: "exam.grade", label: "Grade results…", group: "Exams", icon: "grade", words: "instructor mark", run: () => gradeM(), when: R.noExam });
 add({ id: "exam.diag", label: "Field check", group: "Exams", icon: "diag", palette: false, desc: "Send the field crew to look at the selected equipment. Repairs are ordered in Properties.", run: x => fieldCheck(x.unit), when: crewR });
@@ -214,7 +214,7 @@ add({ id: "view.grid", label: "Grid", group: "View", icon: "grid", run: () => se
 for (const { id, k, off = false, on = true, label, icon, desc } of [
  { id: "view.snap", k: "snapStep", off: 1, on: 10, label: "Snap to grid", icon: "grid", desc: "Move equipment in steps, or freely." },
  { id: "view.ports", k: "ports", off: "ctrl", on: "always", label: "Always show ports", icon: "sensor", desc: "Show free connection points all the time in Build mode, not only while Ctrl is held." },
- { id: "view.compact", k: "density", off: "standard", on: "compact", label: "Compact", icon: "ribbon", desc: "One-row ribbon, smaller text and narrower panels: more room for the flowsheet." },
+ { id: "view.compact", k: "density", off: "standard", on: "compact", label: "Compact", icon: "ribbon", desc: "Smaller text, tighter rows and narrower panels: more room for the flowsheet." },
  { id: "view.guides", k: "guides", label: "Guides", icon: "alignC", desc: "Alignment lines while you move equipment." },
  { id: "view.tags", k: "showTags", label: "Tags", icon: "rename", desc: "Equipment tags on the flowsheet." },
  { id: "view.values", k: "showValues", label: "Values", icon: "metrics", desc: "Live values at equipment." },

@@ -7,9 +7,9 @@
    Replay applies the same log entries at the same step numbers.
    Format 2 exams use the scenario run (scenarios/run.js): permissions, field crew, statistics, cost. Format 1 exams keep
    their original bookkeeping and marking; a gate (also a scenario run) only enforces what a student could do then. */
-import { step, byTag, setFault, repair, initState, alarms, FAULTS } from "../engine.js";
+import { fireRules, UTILS, step, byTag, setFault, repair, initState, alarms, FAULTS } from "../engine.js";
 import { buildBase } from "../scenarios/bases.js";
-import { V2, startOf } from "./package.js";
+import { V2, V3, startOf } from "./package.js";
 import { createRun, commit, act, tick, seal, faultStarted, disturbed, sendJob, sendCheck, crewWhy, note as runNote } from "../scenarios/run.js";
 import { EXAM_V1 } from "../scenarios/policy.js";
 import { ACTIONS, WORK_TIME, jobsFor, fieldReport } from "../scenarios/maintenance.js";
@@ -20,9 +20,10 @@ const S_FIELDS = ["I", "shed", "tr"];                     // runtime state an op
 const SAFETY = { over: "Tank overflow", trip: "Safety trip", relief: "Relief device opened", rupture: "Vessel rupture" };
 const prim = v => v === null || ["number", "string", "boolean"].includes(typeof v);
 
-export const isV2 = ex => ex.pkg.v === V2;
+/** Formats 2 and 3 share the scenario run. */
+export const isV2 = ex => ex.pkg.v >= V2;
 export function startExam(pkg) {
- if (pkg.v === V2) return startV2(pkg);
+ if (pkg.v >= V2) return startV2(pkg);
  const fs = buildBase(pkg.base); fs.name = pkg.title; fs.seed = pkg.seed; delete fs.rng; fs.ev = [];
  fs.units.forEach(u => initState(u));
  const ex = {
@@ -31,9 +32,11 @@ export function startExam(pkg) {
  };
  ex._base = opState(fs); ex.gate = createRun(fs, { policy: EXAM_V1, grace: 0 }); return { fs, ex }
 }
+/** Units that a format 2 objective or the cost calculation reads must exist: they cannot be removed. */
+function policyOf(pkg) { const a = pkg.allow; if (!a || !a.edit) return a; const t = pkg.objectives.filter(o => o.type !== "req" && o.tag).map(o => o.tag); if (pkg.econ && pkg.econ.product) t.push(pkg.econ.product); return { ...a, keep: [...new Set([...(a.keep || []), ...t])] } }
 function startV2(pkg) {
  const fs = startOf(pkg); fs.name = pkg.title; fs.seed = pkg.seed; delete fs.rng; fs.ev = []; fs.units.forEach(u => initState(u));
- const ex = Object.assign(createRun(fs, { policy: pkg.allow, objectives: pkg.objectives, limit: pkg.limit, econ: pkg.objectives.some(o => o.type === "cost") ? pkg.econ : null }), { pkg, fired: {}, diags: [], done: false });
+ const ex = Object.assign(createRun(fs, { policy: policyOf(pkg), objectives: pkg.objectives, limit: pkg.limit, watch: pkg.watch, econ: pkg.objectives.some(o => o.type === "cost" || o.type === "spend") ? pkg.econ : null }), { pkg, fired: {}, diags: [], done: false });
  return { fs, ex }
 }
 /** Permissions and crew of an exam, whatever its format. */
@@ -61,10 +64,25 @@ function applyEntry(fs, e) { const u = byTag(fs, e.tag); if (!u) return; (e.w ==
 
 /** One 0.1 s step plus exam bookkeeping. */
 export function advance(fs, cmp, ex, log) {
+ if (ex.pkg.v >= V3) rules3(fs, cmp, ex, log);
  step(fs, cmp, DT); ex.n++;
- if (isV2(ex)) { events2(fs, ex, log); tick(fs, cmp, ex, log); seal(fs, ex); if (ex.n * DT >= ex.pkg.limit - 1e-9 && !ex.done) { ex.done = true; runNote(ex, "Process run complete", log) } return }
+ if (isV2(ex)) { if (ex.pkg.v < V3) events2(fs, ex, log); tick(fs, cmp, ex, log); seal(fs, ex); if (ex.n * DT >= ex.pkg.limit - 1e-9 && !ex.done) { ex.done = true; runNote(ex, "Process run complete", log) } return }
  tickExam(fs, ex, log); seal(fs, ex.gate); ex._base = ex.gate._base; const c = ex.gate.crew; ex.gate.n = ex.n;
  if (c && ex.n * DT >= c.until) { const u = byTag(fs, c.tag), text = c.kind === "check" ? fieldReport(fs, cmp, u) : ACTIONS[c.a].done + (c.ok ? "" : "; nothing was found wrong with that"); ex.gate.crew = null; ex.gate.reports.push({ t: ex.n * DT, tag: c.tag, text, kind: c.kind, needed: c.ok }); if (log) log(`${c.tag}: ${text}`) }
+}
+/* Format 3: the events of the assignment, kept off the sheet so the student's file does not hold them. Only messages are shown. */
+function rules3(fs, cmp, ex, log) {
+ if (!ex.pkg.rules || !ex.pkg.rules.length) return; fs.events = ex.pkg.rules; const L = fireRules(fs, cmp, DT); delete fs.events;
+ for (const r of L) {
+  ex.fired[r.id] = true;
+  if (r.fault) faultStarted(ex, r.fault.tag, r.fault.k, r.id); else if (r.fixed) { for (const f of ex.faults) if (f.tag === r.fixed && f.repaired === null) f.repaired = ex.n * DT; disturbed(ex, r.l) } else if (r.set || Object.values(UTILS).some(u => r.l.startsWith(u))) disturbed(ex, r.l); else runNote(ex, r.l, log)
+ }
+}
+/** Faults that were certain to come but had not started when the run stopped. */
+export function missedFaults(ex) {
+ if (ex.pkg.v < V3) return ex.pkg.events.filter((e, i) => e.kind === "fault" && !e.when && !ex.fired[i]).length;
+ const R = ex.pkg.rules || [], sure = e => e.on && !e.when.length && (!e.after || (b => !!b && b !== e && sure(b))(R.find(x => x.id === e.after)));
+ return R.filter(e => { try { return sure(e) } catch (_) { return false } }).reduce((a, e) => a + Math.max(0, e.do.filter(x => x.k === "fault").length - ex.faults.filter(f => f.i === e.id).length), 0)
 }
 const due = (fs, ex, e, i) => { if (ex.fired[i] || ex.n * DT < e.t) return false; if (!e.when) return true; const w = byTag(fs, e.when.tag), v = w && w.s.tv; return e.when.op === ">" ? v > e.when.v : v < e.when.v };
 function events2(fs, ex, log) {
@@ -83,7 +101,7 @@ export function sendCrew(fs, ex, tag, a, log) {
 }
 /** The same exam with its disturbances but without faults or operator: what the plant costs when left alone. */
 export function baseline(pkg, compile) {
- const { fs, ex } = startV2({ ...pkg, events: pkg.events.filter(e => e.kind !== "fault") }), cmp = compile(fs); while (!ex.done) advance(fs, cmp, ex);
+ const { fs, ex } = startV2({ ...pkg, events: pkg.events.filter(e => e.kind !== "fault"), ...(pkg.rules ? { rules: pkg.rules.map(e => ({ ...e, do: e.do.filter(a => a.k !== "fault") })) } : {}) }), cmp = compile(fs); while (!ex.done) advance(fs, cmp, ex);
  return { cost: costOf(pkg.econ, ex.meter.q).total, on: ex.prod.on, prod: ex.prod.all, t: pkg.limit }
 }
 const el = (fs, ex) => ex.n * DT;

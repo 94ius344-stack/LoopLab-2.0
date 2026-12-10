@@ -3,15 +3,15 @@
 /* Grading. The score is never taken from the student's file: the instructor's copy replays the exam
    from its action log and scores the replayed run. Every line comes from the whole trajectory. */
 import { compile } from "../engine.js";
-import { replay, DT, isV2 } from "./runner.js";
-import { objectiveLabel, codeOf, OBJ2 } from "./package.js";
+import { replay, DT, isV2, missedFaults } from "./runner.js";
+import { objectiveLabel, codeOf, OBJ2, V3 } from "./package.js";
 import { scoreLines, total, actionStats } from "../assessment/score.js";
 import { reportOf } from "../assessment/report.js";
 
 const pct = x => Math.round(x * 100);
 /** Score lines for a finished (or replayed) run. */
 export function scoreRun(ex) {
- if (isV2(ex)) { const lines = scoreLines(ex, ex.pkg.events.filter((e, i) => e.kind === "fault" && !e.when && !ex.fired[i]).length).map(x => ({ ...x, l: x.o.type === "diag" ? OBJ2.diag.l : objectiveLabel(x.o) })); return { lines, score: total(lines) } }
+ if (isV2(ex)) { const lines = scoreLines(ex, missedFaults(ex)).map(x => ({ ...x, l: x.o.type === "diag" ? OBJ2.diag.l : objectiveLabel(x.o, { units: [...ex.all.values()] }) })); return { lines, score: ex.pkg.v >= V3 && !ex.pkg.marks ? null : total(lines) } }
  const p = ex.pkg, nF = ex.faults.length, wrong = ex.diags.filter(d => !d.correct).length;
  const lines = p.objectives.map((o, i) => {
   const h = ex.hold[i]; let f = 0, why = "";
@@ -48,13 +48,13 @@ export function gradeResult(pkg, res) {
  if (problems.length) return { ok: false, problems };
  const { fs, ex } = replay(pkg, res.log, res.endN, compile);
  const s = scoreRun(ex);
- if (res.claimed !== undefined && res.claimed !== s.score) problems.push(`Score in the file (${res.claimed}) differs from the replay (${s.score}); replay used`);
+ if (res.claimed !== undefined && res.claimed !== null && res.claimed !== s.score) problems.push(`Score in the file (${res.claimed}) differs from the replay (${s.score}); replay used`);
  if (isV2(ex)) {
   const bad = ex.rejected.length; if (bad) problems.push(`${bad} action${bad > 1 ? "s" : ""} in the file ${bad > 1 ? "are" : "is"} not allowed by this exam and had no effect: ${ex.rejected[0].why}`);
   const se = res.session && typeof res.session === "object" ? res.session : {};
-  if (Number.isFinite(se.used) && se.used > pkg.clock + 5) problems.push("The file reports more real time than the exam allows");
+  if (Number.isFinite(se.used) && pkg.clock && se.used > pkg.clock + 5) problems.push("The file reports more real time than the exam allows");
   if (Array.isArray(se.flags)) se.flags.slice(0, 5).forEach(f => problems.push(String(f).slice(0, 160)));
-  return { v: 2, ok: true, problems, student: res.student, at: res.at, minutes: +(ex.n * DT / 60).toFixed(1), finished: ex.done, resumes: Array.isArray(res.resumes) ? res.resumes.length : 0, ...s, report: reportOf(ex, s, { student: res.student, session: se }), fs, ex }
+  return { v: pkg.v, ok: true, met: s.lines.filter(l => l.status === "met").length, of: s.lines.length, problems, student: res.student, at: res.at, minutes: +(ex.n * DT / 60).toFixed(1), finished: ex.done, resumes: Array.isArray(res.resumes) ? res.resumes.length : 0, ...s, report: reportOf(ex, s, { student: res.student, session: se }), fs, ex }
  }
  return { ok: true, problems, student: res.student, at: res.at, minutes: +(ex.n * DT / 60).toFixed(1), finished: ex.done || !!res.finished, resumes: Array.isArray(res.resumes) ? res.resumes.length : 0, ...s, stats: operatorStats(ex), events: ex.events, faults: ex.faults, diags: ex.diags, traj: ex.traj, fs }
 }

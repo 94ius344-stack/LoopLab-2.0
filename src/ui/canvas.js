@@ -4,7 +4,7 @@
 import { TYPES, VARS, PATM, clamp, pHOf, unitBy, vmax, ports, boxOf, route, nearestOnPoly, srcOf, info, fromPct, boxFor, hasNozzles } from "../engine.js";
 import { unitSvg, esc } from "./symbols.js";
 import { ui, $, fmt, pd, building, mobile, settings } from "./state.js";
-import { scn, editable, linkWhy, boardLevel, boardText, command } from "./access.js";
+import { board, editable, linkWhy, boardLevel, boardText, command } from "./access.js";
 
 /* ---------- rendering ---------- */
 export function preview(f){let h="";
@@ -46,7 +46,7 @@ export const setT=(id,t,c)=>{const e=document.getElementById(id);if(e){if(e.text
 export const setF=(id,on)=>{const e=document.getElementById(id);if(e)e.style.fill=on?"var(--eq)":""};
 export const sumF=l=>(l||[]).reduce((a,g)=>a+g.F,0);
 export const outS=(u,p)=>ui.fs.streams.find(s=>s.a[0]===u.id&&s.a[1]===(p||"out"));
-export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=scn();if(ui.fs.view==="draw"){$("clk").textContent="";return}
+export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=board();if(ui.fs.view==="draw"){$("clk").textContent="";return}
  for(const s of ui.fs.streams)setT("sv-"+s.id,!R&&s.s.F>0.005?fmt(s.s.F,2)+" L/s":"");
  for(const u of ui.fs.units){const z=u.s,io=ui.cmp.io[u.id];let t="";
   switch(u.type){

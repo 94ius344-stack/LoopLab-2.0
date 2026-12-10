@@ -26,7 +26,7 @@ function body() {
    row("Confirm before deleting", "Ask before deleting several units, clearing the flowsheet, or removing saved items.", SWT("confirmDelete"));
   case "appearance": return row("Theme", "System follows Windows.", SEG("theme", [["system", "System"], ["light", "Light"], ["dark", "Dark"]])) +
    row("Interface size", "Scales the whole window.", SEG("uiScale", [[90, "90%"], [100, "100%"], [110, "110%"], [125, "125%"]])) +
-   row("Density", "Compact uses a one-row ribbon, smaller text and narrower panels, so more of the window is flowsheet.", SEG("density", [["standard", "Standard"], ["compact", "Compact"]])) +
+   row("Density", "Compact uses smaller text, tighter rows and narrower panels, so more of the window is flowsheet.", SEG("density", [["standard", "Standard"], ["compact", "Compact"]])) +
    row("Typeface", "IBM Plex (bundled) or the Windows system fonts.", SEG("font", [["plex", "IBM Plex"], ["system", "System"]])) +
    row("Reduce motion", "Stops blinking and animated highlights.", SEG("reduceMotion", [["system", "System"], ["on", "On"], ["off", "Off"]]));
   case "workspace": return row("Drawing grid", "Dots on the flowsheet in Build mode.", SWT("grid")) +

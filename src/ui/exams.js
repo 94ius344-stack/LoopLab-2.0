@@ -22,7 +22,11 @@ import { encodeExam, makeResult, encodeResult, decodeResult, createExamStore, jo
 import { reportOf } from "../assessment/report.js";
 import { mmss } from "../assessment/task.js";
 import { openReport } from "./report-ui.js";
-import { sync, crewLine, opWhy } from "./access.js";
+import { sync, crewLine, opWhy, budget } from "./access.js";
+import { startOf } from "../exams/package.js";
+import { replay } from "../exams/runner.js";
+import { ruleText } from "./rules-ui.js";
+import { sanitize, ser } from "../storage/import-export.js";
 import { openBuilder } from "./exam-builder.js";
 
 export const store = createExamStore(globalThis.localStorage);
@@ -46,8 +50,8 @@ export const examCount = () => store.exams().length;
 export function examsM() {
  const L = store.exams();
  modal(`<h3>Exams on this computer</h3><p class="msg">Exams you created here, with the results you have graded. Students need the exam file and its code.</p>
-${L.length ? `<table class="exT">${L.map(p => `<tr><td><b>${esc(p.title)}</b><br><span class="mu">${esc(baseName(p))} · ${p.v === 2 ? `${min(p.clock)} real time` : `${min(p.limit)} process time`}</span></td><td class="code">${esc(p.code)}</td><td class="n">${store.results(p.id).length} results</td><td class="b"><button data-ex="res" data-id="${p.id}">Results</button><button data-ex="file" data-id="${p.id}">Save exam file</button><button data-ex="try" data-id="${p.id}" title="Run the exam yourself. Nothing is recorded.">Try it</button><button data-ex="edit" data-id="${p.id}">Copy &amp; edit</button><button data-ex="del" data-id="${p.id}" class="bad">Delete</button></td></tr>`).join("")}</table>` : `<p class="mu">No exams yet.</p>`}
-<div class="btns"><button data-mclose>Close</button><button class="on" data-ex="new">Create exam…</button></div>`); wide()
+${L.length ? `<table class="exT">${L.map(p => `<tr><td><b>${esc(p.title)}</b><br><span class="mu">${esc(baseName(p))} · ${p.v >= 2 && p.clock ? `${min(p.clock)} real time` : `${min(p.limit)} process time`}</span></td><td class="code">${esc(p.code)}</td><td class="n">${store.results(p.id).length} results</td><td class="b"><button data-ex="res" data-id="${p.id}">Results</button><button data-ex="file" data-id="${p.id}">Save exam file</button><button data-ex="try" data-id="${p.id}" title="Run the exam yourself. Nothing is recorded.">Try it</button><button data-ex="edit" data-id="${p.id}">Copy &amp; edit</button><button data-ex="del" data-id="${p.id}" class="bad">Delete</button></td></tr>`).join("")}</table>` : `<p class="mu">No exams yet.</p>`}
+<div class="btns"><button data-mclose>Close</button><button class="on" data-ex="new">Create assignment…</button></div>`); wide()
 }
 document.addEventListener("click", e => {
  const b = e.target.closest("[data-ex]"); if (!b || !(b.closest("#home") || b.closest("#mbx") || b.closest("#page"))) return;
@@ -91,19 +95,20 @@ async function joinPick() {
  takeFile(r.pkg)
 }
 function takeFile(pkg) {
- pend = pkg; const p = pkg, a = attempts.get(p.code), two = p.v === 2;
+ pend = pkg; const p = pkg, a = attempts.get(p.code), two = p.v >= 2;
  if (a) return a.status === "running" ? modal(`<h3>${esc(p.title)}</h3><p>You started this exam at ${esc(new Date(a.start).toLocaleString())} as ${esc(a.student)}.</p><p class="msg">${a.clock ? "Its clock has been running since then. Continue where you stopped." : "Continue where you stopped."}</p><div class="btns"><button data-mclose>Cancel</button><button class="on" data-ex="cont" data-code="${esc(a.code)}">Continue exam</button></div>`)
   : modal(`<h3>You have already taken this exam</h3><p>${esc(p.title)} · ${esc(a.student)} · ended ${esc(new Date(a.end || a.seen).toLocaleString())}</p><p class="msg">An exam can be taken once on this computer. You can save its result file again.</p><div class="btns"><button data-mclose>Close</button><button class="on" data-ex="cont" data-code="${esc(a.code)}">Open result</button></div>`);
  modal(`<h3>${esc(p.title)}</h3>${steps(3)}<div class="okline">✓ The exam file matches code ${esc(p.code)}.</div>
-${p.brief ? `<p>${esc(p.brief)}</p>` : ""}
-<dl class="exI"><dt>Process</dt><dd>${esc(baseName(p))}</dd>${two ? `<dt>Time allowed</dt><dd>${min(p.clock)} of real time, from Start. It does not stop when you pause, close or reload LoopLab.</dd><dt>Process run</dt><dd>${min(p.limit)} of process time. Time you do not run counts as not achieved.</dd>` : `<dt>Length</dt><dd>${min(p.limit)} of process time</dd>`}</dl>
-<div class="sub">You will be marked on</div><ul class="obl">${objList(p)}</ul>
+${p.brief ? `<p class="pre">${esc(p.brief)}</p>` : ""}
+<dl class="exI"><dt>Process</dt><dd>${esc(baseName(p))}</dd>${two ? `<dt>Time allowed</dt><dd>${p.clock ? `${min(p.clock)} of real time, from Start. It does not stop when you pause, close or reload LoopLab.` : "No time limit. You can close LoopLab and continue later."}</dd><dt>Process run</dt><dd>${min(p.limit)} of process time. Time you do not run counts as not achieved.</dd>` : `<dt>Length</dt><dd>${min(p.limit)} of process time</dd>`}</dl>
+<div class="sub">${p.v >= 3 ? "What the plant must achieve" : "You will be marked on"}</div><ul class="obl">${objList(p)}</ul>
 ${two ? `<div class="sub">What you may do</div><ul class="obl">${describe(p.allow).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
 <label class="blk">Your name<input id="exName" maxlength="60" autocomplete="name" value="${esc(settings.get("studentName"))}"></label>
 <div class="btns"><button data-mclose>Cancel</button><button class="on" data-exgo${settings.get("studentName") ? "" : " disabled"}>Start exam</button></div>`)
 }
-const studentObj = o => o.type === "diag" ? "Find and repair every fault" : objectiveLabel(o);
-const objList = p => { const W = p.objectives.reduce((a, o) => a + o.w, 0); return p.objectives.map(o => `<li>${esc(studentObj(o))} <span class="mu">${Math.round(o.w / W * 100)} %</span></li>`).join("") };
+const plants = new Map(), plantOf = p => { if (p.v < 3) return undefined; if (!plants.has(p.code)) { plants.clear(); plants.set(p.code, startOf({ ...p, sheet: p.sheet && { ...p.sheet, start: "initial" } })) } return plants.get(p.code) };
+const studentObj = (o, p) => o.type === "diag" ? "Find and repair every fault" : objectiveLabel(o, plantOf(p));
+const objList = p => { const W = p.objectives.reduce((a, o) => a + (o.w || 0), 0); return p.objectives.map(o => `<li>${esc(studentObj(o, p))}${W && (p.v < 3 || p.marks) ? ` <span class="mu">${Math.round((o.w || 0) / W * 100)} %</span>` : ""}</li>`).join("") };
 $("mbx").addEventListener("click", e => {
  if (e.target.closest("[data-jn1]")) { const v = $("exCode").value, c = normCode(v); joinCode = v.trim(); if (!c) { joinM(v.trim() ? "That is not an exam code. Codes look like LOOP-7KQ2-M9X (letters and digits; no I, L, O or U)." : "Enter the exam code."); return } joinCode = c; joinFileM() }
  if (e.target.closest("[data-jnback]")) joinM();
@@ -139,6 +144,7 @@ function enter(code, fresh) {
 function show(fs, ex, p) {
  off(); $("page").classList.remove("on"); openSheet(fs, "sim", null);
  ui.exam = ex; ui.file = { kind: "exam", name: p.title }; document.documentElement.classList.add("tasking"); ui.hist = []; ui.cmp = compile(fs); if (opWhy("speed")) ui.speed = 1; renderExamPanel(true); poke();
+ if (!fs.units.length && ui.running && !opWhy("pause")) { toggleRun(true); toast("The process is paused while you build. Start it when the plant is ready") }
  if (location.hash !== "#exam") history.replaceState(null, "", "#exam"); lastPersist = -1e9
 }
 /** The instructor runs the exam: same plant, rules and clock, no attempt and no result file. */
@@ -190,10 +196,10 @@ let sig = "";
 function renderExamPanel(force) {
  const el = $("taskP"), ex = ui.exam; if (!ex) return; const p = ex.pkg, two = isV2(ex), over = ex.done || ex.finished, left = Math.max(0, p.limit - ex.n * DT), st = clock ? clock.state() : { left: null }, crew = crewLine(), R = (ex.gate || ex).reports, rep = R[R.length - 1];
  const c = el.querySelector(".tk-c"), q = el.querySelector(".tk-p"), real = st.left === null ? mmss(left) : mmss(Math.ceil(st.left)), low = st.left !== null && st.left < 120 && !over; if (c) { if (c.textContent !== real) c.textContent = real; c.classList.toggle("low", low) } if (q) q.textContent = `Process ${mmss(ex.n * DT)} of ${mmss(p.limit)}`;
- const s = [p.code, R.length, crew, over, ex.saved].join(); if (!force && s === sig) return; sig = s;
+ const bu = budget(), s = [p.code, R.length, crew, over, ex.saved, bu && bu.left].join(); if (!force && s === sig) return; sig = s;
  el.innerHTML = `<div class="tk"><div class="tk-k"><span>${ex.trial ? "Trial run" : "Exam"} · ${esc(p.code)}</span></div><div class="tk-t">${esc(p.title)}</div>
-<div class="tk-clk"><b class="tk-c">${real}</b><span>${two ? "real time left" : "process time left"}</span>${two ? `<span class="tk-p">Process ${mmss(ex.n * DT)} of ${mmss(p.limit)}</span>` : ""}</div>${p.brief ? `<p class="tk-b">${esc(p.brief)}</p>` : ""}
-<ul class="tk-s">${p.objectives.map(o => `<li>${esc(studentObj(o))}</li>`).join("")}</ul>
+<div class="tk-clk"><b class="tk-c">${real}</b><span>${two && st.left !== null ? "real time left" : "process time left"}</span>${two ? `<span class="tk-p">Process ${mmss(ex.n * DT)} of ${mmss(p.limit)}</span>` : ""}</div>${p.brief ? `<p class="tk-b">${esc(p.brief)}</p>` : ""}
+<ul class="tk-s">${p.objectives.map(o => `<li>${esc(studentObj(o, p))}</li>`).join("")}</ul>${bu ? `<div class="tk-st" style="color:var(--tx-2)">Budget left: ${+bu.left.toFixed(2)} of ${bu.cap} ${esc(bu.cur)}</div>` : ""}
 ${two ? `<details class="tk-al"><summary>What you may do</summary><ul>${describe(p.allow).map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
 ${crew ? `<div class="tk-st">${esc(crew)}</div>` : rep ? `<div class="tk-r"><b>${esc(rep.tag)}</b> ${esc(rep.text)}</div>` : ""}
 <div class="btns">${over ? `<button class="on" data-xk="result">${ex.trial ? "Report" : "Result"}</button>` : `<button data-xk="finish">${ex.trial ? "End trial" : "Finish and hand in"}</button>`}</div></div>`
@@ -238,19 +244,19 @@ export function leaveExam(next) {
 
 /* ---------- instructor: grade and review ---------- */
 function resultsM(p, note) {
- const R = store.results(p.id).slice().sort((a, b) => b.score - a.score);
+ const R = store.results(p.id).slice().sort((a, b) => (b.score ?? b.met ?? 0) - (a.score ?? a.met ?? 0));
  modal(`<h3>Results · ${esc(p.title)}</h3><div class="codeB sm">${esc(p.code)}</div>
-<div class="sub">Exam (instructor view)</div><p>${esc(baseName(p))} · ${p.v === 2 ? `${min(p.clock)} real time · ` : ""}${min(p.limit)} process time · seed ${p.seed}</p>
-<table class="db-t">${p.events.map(e => `<tr><td>${esc(eventLabel(e))}</td><td class="n">${mmss(e.t)}</td></tr>`).join("") || "<tr><td>No events</td></tr>"}</table>
+<div class="sub">Exam (instructor view)</div><p>${esc(baseName(p))} · ${p.v >= 2 && p.clock ? `${min(p.clock)} real time · ` : ""}${min(p.limit)} process time · seed ${p.seed}</p>
+<table class="db-t">${(p.v >= 3 ? (p.rules || []).filter(e => e.on).map(e => `<tr><td><b>${esc(e.n)}</b> ${esc(ruleText(plantOf(p), p.rules, e))}</td></tr>`) : p.events.map(e => `<tr><td>${esc(eventLabel(e))}</td><td class="n">${mmss(e.t)}</td></tr>`)).join("") || "<tr><td>No events</td></tr>"}</table>
 <div class="sub">Students</div>${note ? `<div class="errs">${note}</div>` : ""}
-${R.length ? `<table class="db-t rs">${R.map(r => `<tr data-rk="${esc(r.key)}"><td><b>${esc(r.student)}</b>${r.problems.length ? ` <span class="warnT" title="${esc(r.problems.join("; "))}">⚠</span>` : ""}</td><td class="w">${r.minutes} min${r.finished ? "" : " (stopped early)"}</td><td class="n"><b>${r.score}</b> measured</td><td class="n">${r.fb && Number.isFinite(r.fb.mark) ? `<b>${r.fb.mark}</b> your mark` : ""}</td><td class="n"><button data-rv="${esc(r.key)}">Review</button></td></tr>`).join("")}</table>` : `<p class="mu">No results yet.</p>`}
+${R.length ? `<table class="db-t rs">${R.map(r => `<tr data-rk="${esc(r.key)}"><td><b>${esc(r.student)}</b>${r.problems.length ? ` <span class="warnT" title="${esc(r.problems.join("; "))}">⚠</span>` : ""}</td><td class="w">${r.minutes} min${r.finished ? "" : " (stopped early)"}</td><td class="n">${r.score === null ? `<b>${r.met} of ${r.of}</b> achieved` : `<b>${r.score}</b> measured`}</td><td class="n">${r.fb && Number.isFinite(r.fb.mark) ? `<b>${r.fb.mark}</b> your mark` : ""}</td><td class="n"><button data-rv="${esc(r.key)}">Review</button></td></tr>`).join("")}</table>` : `<p class="mu">No results yet.</p>`}
 <div class="btns"><button data-mclose>Close</button><button class="on" data-radd="${p.id}">Add result files…</button></div>`);
  wide()
 }
 $("mbx").addEventListener("click", e => {
  const add = e.target.closest("[data-radd]"), rv = e.target.closest("[data-rv]"), bk = e.target.closest("[data-rback]");
  if (add) addResults(store.exams().find(x => x.id === add.dataset.radd));
- if (rv) { const p = currentExam(rv); const r = p && store.results(p.id).find(x => x.key === rv.dataset.rv); if (r) { if (r.v === 2) review2(p, r); else reviewM(p, r) } }
+ if (rv) { const p = currentExam(rv); const r = p && store.results(p.id).find(x => x.key === rv.dataset.rv); if (r) { if (r.v >= 2) review2(p, r); else reviewM(p, r) } }
  if (bk) { const p = store.exams().find(x => x.id === bk.dataset.rback); if (p) resultsM(p) }
 });
 const currentExam = el => { const id = (el.closest("#mbx").querySelector("[data-radd],[data-rback]") || {}).dataset; return id && store.exams().find(x => x.id === (id.radd || id.rback)) };
@@ -263,8 +269,8 @@ async function addResults(p) {
   const d = decodeResult(f.text); if (d.error) { msgs.push(`${esc(f.name)}: ${esc(d.error)}`); continue }
   let g; try { g = gradeResult(p, d.res) } catch (er) { msgs.push(`${esc(f.name)}: could not be replayed (${esc(er.message)})`); continue } if (!g.ok) { msgs.push(`${esc(f.name)}: ${esc(g.problems.join("; "))}`); continue }
   const { fs, ex, report, ...keep } = g, { log, endN, session, claimed, resumes } = d.res, old = store.results(p.id).find(x => x.student === g.student && JSON.stringify(x.log) === JSON.stringify(log));
-  if (keep.v === 2) { delete keep.lines; keep.file = { session, claimed, resumes } }
-  if (store.saveResult(p.id, { ...keep, log, endN, ...(old && old.fb ? { fb: old.fb } : {}) }) === false) msgs.push(`${esc(f.name)}: marked ${g.score}, but this browser's storage is full, so it was not kept`); else n++
+  if (keep.v >= 2) { delete keep.lines; keep.file = { session, claimed, resumes } }
+  if (store.saveResult(p.id, { ...keep, log, endN, ...(old && old.fb ? { fb: old.fb } : {}) }) === false) msgs.push(`${esc(f.name)}: replayed, but this browser's storage is full, so it was not kept`); else n++
  }
  resultsM(p, (n ? `${n} result${n > 1 ? "s" : ""} marked.` : "") + (msgs.length ? `<br>${msgs.join("<br>")}` : ""))
 }
@@ -275,8 +281,15 @@ async function review2(p, r) {
  off(); const fb = r.fb || {}, se = g.report.session || {}, D = x => x ? new Date(x).toLocaleString() : "—";
  openReport(g.report, { review: true, title: r.student, sub: `${p.title} · ${p.code}`, close: "Back to results", onClose: () => resultsM(p),
   head: `${g.problems.length ? `<div class="errs">${g.problems.map(esc).join("<br>")}</div>` : ""}<p class="note">Replayed and marked on this computer. Started ${esc(D(se.start))}, ended ${esc(D(se.end))}, as recorded by the student's computer${g.resumes ? `; LoopLab was reopened ${g.resumes} time${g.resumes > 1 ? "s" : ""}` : ""}.</p>
-<div class="rp-fb"><label class="blk">Your feedback<textarea id="fbT" maxlength="2000" placeholder="Discussion notes, questions to ask, comments for the student">${esc(fb.text || "")}</textarea></label><div class="r"><label>Your mark <input id="fbM" type="number" min="0" max="100" step="1" value="${fb.mark ?? ""}" placeholder="—"> / 100</label><span class="mu">Optional. The measured score (${g.score}) is kept beside it.</span></div></div>`,
-  buttons: [{ l: "Save feedback", on: true, f: () => { const m = $("fbM").value.trim(), v = m === "" ? null : +m; if (v !== null && !(v >= 0 && v <= 100)) { toast("The mark must be between 0 and 100", "w"); return } r.fb = { text: $("fbT").value.trim(), mark: v, at: new Date().toISOString() }; if (store.saveResult(p.id, r) === false) toast("Could not save: storage is full or blocked", "w"); else toast("Feedback saved") } }, { l: "Print or save as PDF", f: () => window.print() }] })
+<div class="rp-fb"><label class="blk">Your feedback<textarea id="fbT" maxlength="2000" placeholder="Discussion notes, questions to ask, comments for the student">${esc(fb.text || "")}</textarea></label><div class="r"><label>Your mark <input id="fbM" type="number" min="0" max="100" step="1" value="${fb.mark ?? ""}" placeholder="—"> / 100</label><span class="mu">Optional.${g.score === null ? "" : ` The measured score (${g.score}) is kept beside it.`}</span></div><div class="r"><label>Open the student's plant as it was at minute <input id="fbN" type="number" min="0" step="0.5" value="${g.minutes}"></label><button id="fbO">Open in the sandbox</button></div></div>`,
+  buttons: [{ l: "Save feedback", on: true, f: () => { const m = $("fbM").value.trim(), v = m === "" ? null : +m; if (v !== null && !(v >= 0 && v <= 100)) { toast("The mark must be between 0 and 100", "w"); return } r.fb = { text: $("fbT").value.trim(), mark: v, at: new Date().toISOString() }; if (store.saveResult(p.id, r) === false) toast("Could not save: storage is full or blocked", "w"); else toast("Feedback saved") } }, { l: "Print or save as PDF", f: () => window.print() }] });
+ $("fbO").onclick = () => openAt(p, r, +$("fbN").value)
+}
+/** The replayed plant at a chosen minute, as a project of the instructor's: to look at it, run on from there or try alternatives. */
+function openAt(p, r, m) {
+ if (!(m >= 0)) { toast("Enter a minute of process time", "w"); return } const { fs } = replay(p, r.log, Math.min(r.endN, Math.round(m * 600)), compile), f = sanitize(JSON.parse(ser(fs))).f;
+ for (const L of ["units", "streams"]) f[L].forEach(o => { const q = fs[L].find(x => x.id === o.id); if (q) { o.s = JSON.parse(JSON.stringify(q.s)); if (q.fault) o.fault = q.fault } }); f.name = `${r.student}: ${p.title}`.slice(0, 60); f.t = fs.t; f.ev = [];
+ $("page").classList.remove("on"); openSheet(f, "sim", null); ui.mod = true; poke(); toast(`Plant of ${r.student} at ${mmss(Math.round(fs.t))}. Changes here do not affect the result`)
 }
 function reviewM(p, r) {
  const st = r.stats, T = t => t === null || t === undefined ? "—" : mmss(t);
@@ -302,4 +315,4 @@ function spark(tr, tag, p) {
  return `<div class="sk"><div class="mu">${esc(tag)}<span>${+lo.toFixed(2)} – ${+hi.toFixed(2)}</span></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bands.map(o => `<rect class="band" x="0" width="${W}" y="${Y(o.hi)}" height="${Y(o.lo) - Y(o.hi)}"/>`).join("")}${pid ? `<path class="sp" d="${path(sp)}"/>` : ""}<path class="pv" d="${path(v)}"/></svg></div>`
 }
 /** Grade results for an exam chosen from a list (Exams › Grade results). */
-export function gradeM() { const L = store.exams(); if (!L.length) { modal(`<h3>Grade results</h3><p class="msg">There are no exams on this computer. Results can only be graded on the computer where the exam was created.</p><div class="btns"><button data-mclose>Close</button><button class="on" data-ex="new">Create exam…</button></div>`); return } if (L.length === 1) { resultsM(L[0]); return } examsM() }
+export function gradeM() { const L = store.exams(); if (!L.length) { modal(`<h3>Grade results</h3><p class="msg">There are no exams on this computer. Results can only be graded on the computer where the exam was created.</p><div class="btns"><button data-mclose>Close</button><button class="on" data-ex="new">Create assignment…</button></div>`); return } if (L.length === 1) { resultsM(L[0]); return } examsM() }

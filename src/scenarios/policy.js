@@ -6,9 +6,17 @@
    add    what may be added (ADDS). Added items belong to the student: they can be set up, moved and removed
    maint  the field crew may be sent to equipment
    lock   original units that may not be operated or worked on at all
-   Everything on the sheet when the scenario starts is protected: it cannot be deleted, moved, renamed, rewired or
+   Assignments (exam format 3) may add:
+     edit   true: the student may remove, move and redesign the original plant, except units in keep and lock
+     keep   original units that must stay as designed, but may be operated as ops allows
+     max    { unit type: how many of it may be added } (0 = none; absent = no limit)
+     budget { cap, cur, price: { unit type: cost } } for added equipment
+     see    true: process values are shown everywhere, not only where an instrument measures them
+   Without edit, everything on the sheet when the scenario starts is protected: it cannot be deleted, moved, renamed, rewired or
    re-configured, whatever the policy says. No policy (null) means no restrictions: the sandbox.
    Every function returns "" when the action is allowed, or the reason it is not. */
+
+import { TYPES } from "../core/types.js";
 
 export const OPS = {
  sp: "Set points and ratios",
@@ -73,11 +81,11 @@ function portOp(u, port) { const o = PORT_OP[port]; return (o && typeof o === "o
 /** May a pipe (k "p") or signal (k "s") be added from unit a to port bp of unit b? own(id) tells added units. */
 export function canLink(pol, k, a, b, bp, own, taken) {
  if (!pol) return "";
- if (!own(a.id) && !own(b.id)) return "Both ends belong to the original plant: it cannot be rewired";
+ if (!pol.edit && !own(a.id) && !own(b.id)) return "Both ends belong to the original plant: it cannot be rewired";
  if (taken) return "That port already has an original connection";
  const ends = [a, b].filter(u => !own(u.id)); for (const u of ends) if (pol.lock.includes(u.tag) && !(k === "s" && u === a)) return `${u.tag} may not be changed in this scenario`;
- if (k === "p") return pol.add.includes("aux") || pol.add.includes("plant") ? "" : no("Adding pipes");
- if (!pol.add.includes("ctl") && ![a, b].every(u => own(u.id) || u.type === "tx")) return no("Adding signals");
+ if (k === "p") return pol.edit || pol.add.includes("aux") || pol.add.includes("plant") ? "" : no("Adding pipes");
+ if (!pol.edit && !pol.add.includes("ctl") && ![a, b].every(u => own(u.id) || u.type === "tx")) return no("Adding signals");
  return own(b.id) ? "" : canOp(pol, portOp(b, bp))
 }
 
@@ -88,6 +96,10 @@ export function checkPolicy(p, tags) {
  if (!Array.isArray(p.add) || p.add.some(k => !ADDS[k])) e.push("Permissions: unknown equipment group");
  if (typeof p.maint !== "boolean") e.push("Permissions: field work must be on or off");
  if (!Array.isArray(p.lock) || p.lock.some(t => !tags.includes(t))) e.push("Permissions: locked unit not found");
+ if (p.edit !== undefined && typeof p.edit !== "boolean") e.push("Permissions: editing must be on or off");
+ if (p.keep !== undefined && (!Array.isArray(p.keep) || p.keep.some(t => !tags.includes(t)))) e.push("Permissions: protected unit not found");
+ if (p.max !== undefined && (!p.max || typeof p.max !== "object" || Object.entries(p.max).some(([k, n]) => !Object.hasOwn(TYPES, k) || !(Number.isInteger(n) && n >= 0)))) e.push("Permissions: the number of items must be 0 or more");
+ if (p.budget !== undefined && (!p.budget || !(p.budget.cap >= 0) || !p.budget.price || typeof p.budget.price !== "object" || Object.entries(p.budget.price).some(([k, n]) => !Object.hasOwn(TYPES, k) || !(Number.isFinite(n) && n >= 0)))) e.push("Budget: enter a limit and prices of 0 or more");
  return e
 }
 /** Short lines for the student: what may be done here. */
@@ -97,6 +109,9 @@ export function describe(p) {
  const L = [`Operate: ${p.ops.filter(k => k !== "pause" && k !== "speed").map(k => low(OPS[k])).join(", ") || "nothing"}`];
  L.push(`Add: ${p.add.map(k => low(ADDS[k])).join("; ") || "nothing"}`);
  L.push(p.maint ? "Field crew: available" : "Field crew: not available");
+ if (p.edit) L.push(`Change the original plant: yes${(p.keep || []).length ? `, except ${p.keep.join(", ")}` : ""}`);
+ const M = Object.entries(p.max || {}); if (M.length) L.push(`At most: ${M.map(([k, n]) => `${n} × ${low(TYPES[k].n)}`).join(", ")}`);
+ if (p.budget) L.push(`Budget for new equipment: ${p.budget.cap}${p.budget.cur ? ` ${p.budget.cur}` : ""}`);
  if (p.lock.length) L.push(`Locked: ${p.lock.join(", ")}`);
  if (!p.ops.includes("pause")) L.push("The process cannot be paused");
  return L
