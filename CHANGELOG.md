@@ -2,6 +2,10 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### After 2.0.0-beta.10
+
+- Fixed: behind a closed valve a mixer or tee showed about 44 barg, and without inflow about -1 barg. It now shows the pressure the pumps or the supply can deliver, or the outlet pressure when the line drains. High-pressure alarms and trips no longer act on the wrong value. All 70 runs of the built-in examples and their experiments give identical results before and after.
+
 ### Test release 2.0.0-beta.10 (2026-12-10)
 
 - Alarm system. New alarms blink until they are acknowledged (Ack, or F8 for all). Alarms have three priorities, and the first one of a group is marked.

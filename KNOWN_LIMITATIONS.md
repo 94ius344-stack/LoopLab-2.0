@@ -19,7 +19,7 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 
 ## Platform
 - Alarms: equipment alarms have fixed priorities, and the alarm history is not saved with the project (save it as CSV). The alarm system follows common practice; no conformity with a standard is claimed.
-- Pressure display: when the outlet of a mixer or tee is fully closed behind a running pump, the pressure there can read about 44 barg instead of the pump's shut-off pressure. High-pressure alarms and trips on that point then act on the wrong value.
+- A positive displacement pump against a closed valve rises to the 45 bar(a) limit of the model, and a fixed-flow feed to its nominal 40 bar(a). Use a relief valve or a pressure source if the pressure there matters.
 - Made for desktop windows. Below 1000 px wide the alarm list is hidden and the inspector replaces the tag list while something is selected.
 - Process time is paced by a wall-clock timer, so it keeps the chosen speed while the window is hidden. If a very large sheet cannot keep up at 20×, at most 30 s of backlog is kept and the status bar shows "behind".
 - Tested in a Chromium-based browser only. The desktop .exe will embed Chromium, so other browsers are not a target.

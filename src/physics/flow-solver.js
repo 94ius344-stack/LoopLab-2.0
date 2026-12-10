@@ -55,8 +55,21 @@ export function conductances(segs, dt, dyn) {
   }
   const a = g.a.u; if (!dyn && a.type === "tank" && a.s.V <= 0.5) zero = true;
   g.zero = zero; g.G = zero ? 0 : 1 / inv; g.lin = inv; g.qa = qa; g.qg = qg; g.gas = gas; g.H = H;
-  g.cap = Math.min(g.cap ?? Infinity, a.type === "feed" && a.p.mode === "F" ? Math.max(0, a.p.F) : Infinity)
+  g.cap = Math.min(g.cap ?? Infinity, a.type === "feed" && a.p.mode === "F" ? Math.max(0, a.p.F) : Infinity);
+  g.live = !zero && g.cap > 0     // could pass flow if the pressures allowed it (balanceFlows lowers cap later, not this)
  }
+}
+
+/** Pressure of a junction through which nothing can flow, or undefined when flow is possible. Without flow every pressure in a
+    range satisfies the mass balance, so the balance alone cannot give it. An inlet presses the junction up to the highest
+    pressure it can deliver (pump shut-off); without one it drains to the lowest pressure behind an open outlet; closed in on
+    all sides it keeps its pressure. Both follow from the rule that nothing flows backwards. */
+function stagnant(I, O, P0) {
+ let up = -Infinity, dn = Infinity;
+ for (const g of I) if (g.live) up = Math.max(up, PA(g) + g.H);
+ for (const g of O) if (g.b && g.live) dn = Math.min(dn, PB(g) - g.H);
+ if (up > dn) return undefined;
+ return Math.max(0.01, Math.min(45, up > -Infinity ? up : dn < Infinity ? dn : P0))
 }
 
 /** Gauss–Seidel sweeps over junctions; each junction pressure by bisection on its mass balance. */
@@ -66,6 +79,7 @@ export function solveJunctions(juncs, io) {
   for (const j of juncs) {
    const I = io[j.id].ins, O = io[j.id].outs; if (!I.length && !O.length) continue;
    const net = P => { let n = 0; for (const g of I) n += flowOf(g, PA(g), P); for (const g of O) n -= g.b ? flowOf(g, P, PB(g)) : 0; return n }; const P0 = j.s.P;
+   const still = stagnant(I, O, P0); if (still !== undefined) { j.s.P = still; mv = Math.max(mv, Math.abs(still - P0)); continue }
    let lo = Math.max(0.01, P0 - 0.5), hi = P0 + 0.5; if (!(net(lo) > 0 && net(hi) < 0)) { lo = 0.01; hi = 45; if (net(lo) <= 0) { j.s.P = lo; mv = Math.max(mv, Math.abs(lo - P0)); continue } if (net(hi) >= 0) { j.s.P = hi; mv = Math.max(mv, Math.abs(hi - P0)); continue } }
    for (let k = 0; k < 40 && hi - lo > 1e-6; k++) { const m = (lo + hi) / 2; if (net(m) > 0) lo = m; else hi = m } j.s.P = (lo + hi) / 2; mv = Math.max(mv, Math.abs(j.s.P - P0))
   }
