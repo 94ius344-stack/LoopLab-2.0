@@ -54,3 +54,7 @@ log, so a result file edited by hand gains nothing.
 
 1 policy, run, crew · 2 troubleshooting · 3 exams and timer · 4 economics · 5 report · 6 home screen · 7 browser checks, docs.
 Not included: packaging.
+
+## Status
+
+All seven steps are implemented (2026-12-10).

@@ -264,7 +264,7 @@ html.compact .rcol{grid-template-rows:repeat(3,19px)}html.compact .rb.S,html.com
 .rp-mk{margin:-4px 0 14px;padding-left:22px;font-size:var(--fs-sm);columns:2}.rp-d summary{cursor:pointer;margin:12px 0;font-weight:var(--fw-med)}
 .page nav .rp-b{display:grid;gap:6px;padding:16px}.page nav .rp-b button{border:1px solid var(--line-strong);justify-content:center;background:var(--bg-panel)}.page nav .rp-b button.on{background:var(--acc);color:var(--acc-tx);box-shadow:none}
 .rp-fb{display:grid;gap:8px;margin:0 0 22px;padding:12px 14px;background:var(--bg-panel);border:1px solid var(--line)}.rp-fb textarea{min-height:64px}.rp-fb textarea,.xb textarea{font:inherit}.rp-fb .r{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.rp-fb input[type=number]{width:90px}
-@media print{.page nav{display:none}.page{position:static;display:block}.page .pc{overflow:visible}}
+@media print{html,body{height:auto;overflow:visible;background:#fff}#app,#modal,.toast{display:none!important}.page nav{display:none}.page.on{position:static;display:block;height:auto;background:#fff}.page .pc{overflow:visible;height:auto}.page svg,.page tr{break-inside:avoid}}
 /* exam builder */
 .xb section>label.blk{margin:0 0 12px}.xb-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:4px 0 10px}.xb-g label{display:grid;gap:4px;font-size:var(--fs-sm);color:var(--tx-2);align-content:end}.xb-c{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 16px}.xb .btns.l button{flex:0 0 auto}.xb .bt{margin-bottom:4px}.xb .bt td.wh{align-items:center}.xb .errs{margin-bottom:18px}
 

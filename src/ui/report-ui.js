@@ -107,3 +107,7 @@ $("page").addEventListener("click", e => {
  const g = e.target.closest("[data-rpgo]"); if (g) { const s = $(g.dataset.rpgo); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); return }
  const b = e.target.closest("[data-rpb]"); if (b && cur) cur.buttons[+b.dataset.rpb].f()
 });
+/* Paper is white: print with the light theme, whatever the screen uses. */
+let was;
+addEventListener("beforeprint", () => { was = document.documentElement.dataset.theme; document.documentElement.dataset.theme = "light" });
+addEventListener("afterprint", () => { if (was === undefined) delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = was });

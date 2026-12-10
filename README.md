@@ -20,8 +20,10 @@ LoopLab is a teaching simulator. It is not a design tool; see [docs/ENGINEERING_
   - watch trends and alarms
   - rewind, and take snapshots
   - compare control performance (IAE, ISE, overshoot, settling time, valve travel) against a reference run
-- **Learn:** six guided lessons and ten troubleshooting scenarios.
-- **Exams:** an instructor builds an exam and gives students a file plus a code. Students return a result file. The instructor's copy marks it by replaying the student's actions step by step.
+- **Learn:** six guided lessons and ten troubleshooting scenarios. Troubleshooting happens in the plant: inspect, trend, add an instrument, send the field crew, repair, recover.
+- **Exams:** an instructor builds an exam (process, faults, objectives, permissions, real-time limit, optional operating cost) and gives students a file plus a code. Students return a result file. The instructor's copy marks it by replaying the student's actions step by step, and shows a full performance report.
+
+The sandbox, troubleshooting and exams share one workspace. A scenario only adds rules about what may be changed; the sandbox has none.
 
 Everything runs offline. Projects, settings and exam records stay on your computer.
 
@@ -48,8 +50,8 @@ This runs `node --test tests/`; tested with Node 26. It includes an exact regres
 | Path | Contents |
 |---|---|
 | `src/core`, `src/physics`, `src/control`, `src/instruments`, `src/safety` | simulation engine, re-exported by `src/engine.js`; no DOM |
-| `src/scenarios` | examples, lessons, troubleshooting scenarios |
-| `src/exams`, `src/assessment` | exam packages, deterministic replay, grading |
+| `src/scenarios` | examples, lessons, troubleshooting scenarios, permissions and the scenario run |
+| `src/exams`, `src/assessment`, `src/economics` | exam packages, exam clock, deterministic replay, grading, reports, operating cost |
 | `src/storage`, `src/app` | file format, settings, commands, layouts |
 | `src/ui` | the application (ribbon, canvas, panels) |
 | `tests/` | automated tests |
@@ -60,6 +62,7 @@ This runs `node --test tests/`; tested with Node 26. It includes an exact regres
 ## Documentation
 
 - [docs/ENGINEERING_MODEL.md](docs/ENGINEERING_MODEL.md): what is simulated, assumptions, valid conclusions
+- [docs/WORKSPACE_PLAN.md](docs/WORKSPACE_PLAN.md): how scenarios, permissions and marking work
 - [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)
 - [CHANGELOG.md](CHANGELOG.md)
 - In the app: Help (F1)

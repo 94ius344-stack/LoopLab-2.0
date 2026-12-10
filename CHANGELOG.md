@@ -2,6 +2,14 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Sandbox-centred workspace (2026-12-10)
+
+- **One workspace.** Sandbox, troubleshooting and exams use the same canvas, palette, faceplates, trends and alarms. Scenarios add permissions, checked on the control, in the action and before every simulation step. The sandbox has no restrictions.
+- **Troubleshooting** is done in the plant: field checks, added instruments and repair jobs replace the diagnosis form.
+- **Exams, format 2:** own flowsheets, permissions, several objectives, operating cost, real-time clock that survives pause, reload and closing, one attempt per code on a computer. Format 1 exams and results still open and keep their marking.
+- **Performance report** from the replayed run: category scores, trends with limits, faults, actions, cost, timeline. Instructors can add feedback and a mark beside the measured score.
+- **Start screen:** project cards drawn from the actual flowsheets, and a library with subject and difficulty filters.
+
 ### Finalization pass (2026-12-09)
 
 **Engineering**

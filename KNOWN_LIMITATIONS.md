@@ -26,15 +26,19 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - Exams travel as files (exam file to the student, result file back). There is no online exam server or shared code lookup.
 - Exam files are scrambled so faults are not readable in a text editor, but this is not encryption: someone with the source code can read them.
 - Marking re-runs the student's recorded actions on the instructor's computer, so a score edited in the result file is ignored. A student who edits the action log changes their own run, not their mark of another run.
-- No identity checks: the student types their name. No time-of-day limits or proctoring.
+- No identity checks: the student types their name. No start dates or proctoring.
 - Event times are fixed or simple conditions (one measurement above/below a value).
 - Graded results and exams are kept on the instructor's computer only (browser storage). Deleting app data deletes them.
-- If LoopLab closes during an exam, the next start offers to resume it exactly (rebuilt by replaying the action log). This is a convenience, not a security measure: a student can still abandon an attempt and start again from the exam file. Each resume is recorded in the result and shown to the instructor.
+- The exam clock runs in real time from Start and survives pausing, reloading and closing. It and the one-attempt-per-code rule are stored on the student's computer, so clearing the app's data, using another browser or computer, or editing the stored record gets around them. Setting the computer clock back gains no time and is noted in the result. Start and end times in a result file are the student computer's own.
+- Every reopening is recorded in the result and shown to the instructor.
+- Exams made before this version (format 1) keep their process-time clock, full operating freedom and original marking.
+- Operating cost covers simulated consumption only and field repair jobs, at prices the instructor sets. No capital or operating labour cost. The automatic comparison is the same plant without faults and without an operator, not an optimum.
+- "Helpful" and "harmful" actions in the report come from comparing the time outside limits before and after the action. Two actions close together cannot be separated.
 
 ## Learn and Troubleshoot
 - Scenario faults are defined in client code; a student can read them with developer tools.
 - Repairs are instant once the 60 s crew delay ends; there is no work-permit or isolation step.
-- Diagnosis accepts one fault per scenario; no multiple-fault scenarios yet.
+- Troubleshooting scenarios contain one fault each. Exams can contain several.
 - Progress is kept in this browser only (localStorage).
 
 ## Not implemented
@@ -47,3 +51,6 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - Chemical pH values are representative for the simplified pH model (0–14), not measured values of the concentrated product.
 - Hazard notes are reference text only. No ORP or conductivity measurement.
 - Manual linking: ports appear while Ctrl is held; touch screens have no Ctrl, so on small touch screens ports show on the selected unit.
+
+## Start screen
+- A project file on disk is not read until it is opened, so its thumbnail is the drawing from when LoopLab last opened or saved it (16 kept). Other files show a placeholder.
