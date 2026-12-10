@@ -152,7 +152,7 @@ SUMMARY
 - dist\LoopLab\LoopLab.exe: 128 app files inside.
   - It was built but not launched.
   - If an older LoopLab.exe from dist was running during the build, close it and run the build again.
-- Commits on local master (not pushed): ee34823, 45e26a7, 05921c2.
+- Commits on local master (not pushed): ee34823, 45e26a7, 05921c2, plus this report.
 - New docs: docs/CHEMISTRY_MODEL.md and this report.
 - Updated docs: README, CHANGELOG, KNOWN_LIMITATIONS, ENGINEERING_MODEL, SOURCES_AND_CHEMICALS.
 - Cleanup:
