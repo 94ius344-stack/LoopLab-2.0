@@ -187,11 +187,11 @@ html.compact .rcol{grid-template-rows:repeat(3,19px)}html.compact .rb.S,html.com
 .doc ul,.doc ol{padding-left:22px}
 
 /* ---------- start screen ---------- */
-.start{display:grid;grid-template-columns:minmax(220px,260px) minmax(0,1.3fr) minmax(0,1fr);gap:0;height:100%;min-height:520px}
+.start{display:grid;grid-template-columns:252px minmax(0,1fr) 320px;gap:0;height:100%;min-height:520px}
 .start>section{padding:18px 20px;overflow:auto;border-right:1px solid var(--line)}
 .start>section:last-child{border-right:0}
 .start .s1{background:var(--bg-sunken)}
-.start h2{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.09em;color:var(--tx-3);margin:18px 0 8px;font-weight:var(--fw-bold);display:flex;align-items:center;gap:8px}
+.start h2{color:var(--tx-2);font-size:var(--fs-md);margin:24px 0 10px;font-weight:var(--fw-bold);display:flex;align-items:center;gap:8px}
 .start h2:first-child{margin-top:0}
 .start h2 .sp{flex:1}.start h2 button{min-height:20px;font-size:var(--fs-xs);text-transform:none;letter-spacing:0;font-weight:var(--fw-reg)}
 .sbig{display:grid;gap:4px}
@@ -263,7 +263,17 @@ html.compact .rcol{grid-template-rows:repeat(3,19px)}html.compact .rb.S,html.com
 .rp-c .hv line{stroke:var(--tx-3)}.rp-c .hv circle{fill:var(--bg-panel);stroke-width:2}.rp-tip{position:absolute;top:24px;display:none;background:var(--bg-panel);border:1px solid var(--line-strong);padding:5px 8px;font-size:var(--fs-xs);pointer-events:none;box-shadow:var(--shadow);white-space:nowrap}.rp-tip.on{display:grid;gap:2px}.rp-tip i{margin-left:0}
 .rp-mk{margin:-4px 0 14px;padding-left:22px;font-size:var(--fs-sm);columns:2}.rp-d summary{cursor:pointer;margin:12px 0;font-weight:var(--fw-med)}
 .page nav .rp-b{display:grid;gap:6px;padding:16px}.page nav .rp-b button{border:1px solid var(--line-strong);justify-content:center;background:var(--bg-panel)}.page nav .rp-b button.on{background:var(--acc);color:var(--acc-tx);box-shadow:none}
-.rp-fb{display:grid;gap:8px;margin:0 0 22px;padding:12px 14px;background:var(--bg-panel);border:1px solid var(--line)}.rp-fb textarea{min-height:64px}.rp-fb .r{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.rp-fb input[type=number]{width:90px}
+.rp-fb{display:grid;gap:8px;margin:0 0 22px;padding:12px 14px;background:var(--bg-panel);border:1px solid var(--line)}.rp-fb textarea{min-height:64px}.rp-fb textarea,.xb textarea{font:inherit}.rp-fb .r{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.rp-fb input[type=number]{width:90px}
 @media print{.page nav{display:none}.page{position:static;display:block}.page .pc{overflow:visible}}
 /* exam builder */
 .xb section>label.blk{margin:0 0 12px}.xb-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:4px 0 10px}.xb-g label{display:grid;gap:4px;font-size:var(--fs-sm);color:var(--tx-2);align-content:end}.xb-c{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 16px}.xb .btns.l button{flex:0 0 auto}.xb .bt{margin-bottom:4px}.xb .bt td.wh{align-items:center}.xb .errs{margin-bottom:18px}
+
+/* project cards */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px 16px}
+.pcard{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:3px;min-width:0;min-height:0;padding:0;border:0;background:transparent;text-align:left;font-weight:var(--fw-reg);color:var(--tx);cursor:pointer;white-space:normal}.pcard:hover{background:transparent}.pcard .o{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-height:0;padding:0;border:0;background:transparent;text-align:left;font-weight:var(--fw-reg);white-space:normal}
+.pcard .th{display:block;height:130px;padding:4px 8px;margin-bottom:5px;background:var(--bg-canvas);border:1px solid var(--line);overflow:hidden}.pcard:hover .th,.pcard:focus-visible .th,.pcard .o:focus-visible .th{border-color:var(--acc)}.pcard .th svg{width:100%;height:100%;display:block;pointer-events:none}.pcard .th0{display:grid;place-items:center;height:100%;color:var(--tx-3)}.pcard .th0 svg{width:28px;height:28px}
+.pcard b{font-weight:var(--fw-bold);font-size:var(--fs-md);overflow:hidden;text-overflow:ellipsis}.pcard .d{font-size:var(--fs-sm);color:var(--tx-2);line-height:1.4}.pcard .m{font-size:var(--fs-xs);color:var(--tx-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard>.b{position:absolute;right:5px;top:5px;display:flex;gap:2px;opacity:0}.pcard:hover>.b,.pcard:focus-within>.b{opacity:1}.pcard>.b button{width:26px;min-height:26px;padding:0;background:var(--bg-panel)}.pcard>.b button.on{color:var(--acc)}.pcard:has(>.b .on)>.b{opacity:1}
+.page .pc.lib>div{max-width:none}.lib input[type=search]{width:min(360px,100%)}.lib .pgrid{margin-bottom:10px}
+
+.pcard .th text{display:none}.pcard .th path,.pcard .th circle,.pcard .th rect,.pcard .th ellipse{stroke-width:2.6}.pcard .th .sgl{stroke-width:1.6}

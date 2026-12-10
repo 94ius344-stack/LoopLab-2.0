@@ -30,7 +30,7 @@ export function openSheet(f,m,task){examLeaving();rec.clear();ui.task=task||null
 export function openScenario(id){const s=SCN.find(x=>x.id===id);if(!s)return goHome();const f=s.build();settle(f,900);f.scn=id;f.ev=[];openSheet(f,"sim");ui.file={kind:"example",ref:id,name:s.title};recents.touch({kind:"example",ref:id,name:s.title});poke();if(location.hash!=="#"+id)history.replaceState(null,"","#"+id)}
 export function newBlank(){const f=newSheet("New project");f.model={...MODEL_NEW};openSheet(f,"build");if(location.hash!=="#blank")history.replaceState(null,"","#blank")}
 /** Back to the start screen (the project closes). */
-export function goHome(){examLeaving();ui.exam=null;ui.task=null;ui.running=false;document.documentElement.classList.remove("tasking");show("home");renderStart();if(location.hash&&location.hash!=="#home")history.replaceState(null,"","#home")}
+export function goHome(){examLeaving();if(ui.task||ui.exam)ui.mod=false;ui.exam=null;ui.task=null;ui.running=false;document.documentElement.classList.remove("tasking");show("home");renderStart();if(location.hash&&location.hash!=="#home")history.replaceState(null,"","#home")}
 /** Close the project, asking about unsaved work first. */
 export function closeProject(){guardUnsaved(()=>{ui.mod=false;goHome()},"closing the project")}
 export const loadMine=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(a)?a.filter(x=>x&&typeof x.name==="string"&&typeof x.data==="string"):[]}catch(_){return[]}};

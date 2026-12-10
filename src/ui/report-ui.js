@@ -47,13 +47,13 @@ function marks(R) { const M = [...R.faults.map(f => ({ t: f.t, l: `${f.tag}: ${f
 function overview(R, o) {
  const nF = R.faults.length, fixed = R.faults.filter(f => f.repaired !== null).length, k = [["Process time", T(R.t), R.limit && !/recovered|gave/.test(R.status) ? `of ${T(R.limit)}` : ""]];
  if (R.session && Number.isFinite(R.session.used)) k.push(["Real time", T(R.session.used), R.session.allowed ? `of ${T(R.session.allowed)}` : ""]);
- if (R.quality !== null) k.push(["Product quality", P(R.quality), "of the time on specification"]);
+ if (R.quality !== null) k.push(["Product quality", P(R.quality), R.t < R.limit - 1 ? "of the required time on specification" : "of the time on specification"]);
  if (R.steady !== null) k.push(["Inside all limits", P(R.steady), "of the time run"]);
  if (nF) k.push(["Faults repaired", `${fixed} / ${nF}`, ""]);
  k.push(["Safety events", String(R.safety.length), R.safety.length ? R.safety.map(s => s.tag).join(", ") : "none"]);
  if (R.econ) k.push(["Operating cost", `${N(R.econ.total, 4)} ${esc(R.econ.cur)}`, R.econ.on > 0 ? `${N(R.econ.total / R.econ.on)} per m³ of good product` : "no product on specification"]);
  return `<section id="rp-over"><div class="rp-top"><div class="rp-g"><span>${o.review ? "Measured score" : "Grade"}</span><b>${R.score}</b><em>/ 100</em><small>${esc(STATUS[(R.session && R.session.status) || R.status] || R.status)}</small></div>
-<div class="rp-cat">${R.cats.map(c => `<div><span>${esc(c.cat)}</span>${meter(c.f)}<b>${N(c.f * 100)} %</b><em>weight ${N(c.w)}</em></div>`).join("")}</div></div>
+<div class="rp-cat">${R.cats.map(c => `<div><span>${esc(c.cat)}</span>${meter(c.f)}<b>${P(c.f)}</b><em>weight ${N(c.w)}</em></div>`).join("")}</div></div>
 <dl class="rp-k">${k.map(([l, v, s]) => `<div><dt>${l}</dt><dd>${v}</dd><small>${esc(s)}</small></div>`).join("")}</dl>
 ${R.good.length || R.weak.length ? `<div class="rp-2"><div><h3>Went well</h3><ul>${R.good.map(x => `<li>${esc(x)}</li>`).join("") || "<li>Nothing recorded</li>"}</ul></div><div><h3>To improve</h3><ul>${R.weak.map(x => `<li>${esc(x)}</li>`).join("") || "<li>Nothing recorded</li>"}</ul></div></div>` : ""}
 <h3>How the score is made up</h3>${tbl(["Objective", "Result", "Points"], R.lines.map(l => [esc(l.l), esc(l.why), `${N(l.v)} / ${N(l.w)}`]), "n3")}</section>`

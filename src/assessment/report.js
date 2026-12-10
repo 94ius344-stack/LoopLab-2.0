@@ -75,7 +75,8 @@ function strengths(R, run) {
 function weaknesses(R, run) {
  const L = [];
  for (const f of R.faults) if (f.repaired === null) L.push(`${f.tag} was not repaired`);
- for (const b of R.bands) if (b.f < 0.8) L.push(`${b.tag} outside its limits for ${T(b.out)}`);
+ if (R.limit && R.t < R.limit * 0.98) L.push(`${T(R.limit - R.t)} of the process run was not completed`);
+ for (const b of R.bands) if (b.f < 0.8 && b.out >= 1) L.push(`${b.tag} outside its limits for ${T(b.out)}`);
  for (const x of R.safety) L.push(`${x.l}: ${x.tag} at ${T(x.t0)}`);
  const u = unneeded(run); if (u) L.push(`${u} repair job${u > 1 ? "s" : ""} on equipment that was not at fault`);
  if (R.left.length) L.push(`Left in manual: ${R.left.join(", ")}`);

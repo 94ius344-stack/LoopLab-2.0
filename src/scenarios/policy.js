@@ -92,9 +92,10 @@ export function checkPolicy(p, tags) {
 }
 /** Short lines for the student: what may be done here. */
 export function describe(p) {
+ const low = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
  if (!p) return ["No restrictions"];
- const L = [`Operate: ${p.ops.filter(k => k !== "pause" && k !== "speed").map(k => OPS[k].toLowerCase()).join(", ") || "nothing"}`];
- L.push(`Add: ${p.add.map(k => ADDS[k].toLowerCase()).join("; ") || "nothing"}`);
+ const L = [`Operate: ${p.ops.filter(k => k !== "pause" && k !== "speed").map(k => low(OPS[k])).join(", ") || "nothing"}`];
+ L.push(`Add: ${p.add.map(k => low(ADDS[k])).join("; ") || "nothing"}`);
  L.push(p.maint ? "Field crew: available" : "Field crew: not available");
  if (p.lock.length) L.push(`Locked: ${p.lock.join(", ")}`);
  if (!p.ops.includes("pause")) L.push("The process cannot be paused");

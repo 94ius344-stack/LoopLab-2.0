@@ -130,9 +130,9 @@ function enter(code, fresh) {
  const a = attempts.get(code), r = a && joinExam(a.file, a.code);
  if (!a || r.error) { modal(`<h3>This exam cannot be opened</h3><p class="msg">The copy stored on this computer is damaged (${esc(r ? r.error : "not found")}). Tell your instructor.</p><div class="btns"><button data-mclose class="on">Close</button></div>`); return }
  const p = r.pkg; let run; try { run = a.n || a.log.length ? resumeExam(p, a.log, a.n, compile) : startExam(p) } catch (err) { modal(`<h3>Could not continue the exam</h3><p class="msg">${esc(err.message || err)}</p><div class="btns"><button data-mclose class="on">Close</button></div>`); return }
- const { fs, ex } = run; if (!fresh && a.status === "running") a.resumes.push({ n: a.n, at: new Date().toISOString() });
+ const { fs, ex } = run; clock = createClock(a, env); if (!fresh && a.status === "running" && !clock.state().over) a.resumes.push({ n: a.n, at: new Date().toISOString() });
  ex.student = a.student; ex.resumes = a.resumes; ex.att = a; ex.saved = a.saved; ex.finished = a.status !== "running"; a.win = WIN;
- clock = createClock(a, env); show(fs, ex, p); attempts.save(a);
+ show(fs, ex, p); attempts.save(a);
  if (ex.finished || ex.done) { finish(); return } if (clock.tick().over) { expire(); return }
  if (!fresh) toast(`Exam continued at ${mmss(ex.n * DT)} process time`)
 }

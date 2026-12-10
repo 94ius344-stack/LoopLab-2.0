@@ -44,7 +44,7 @@ export function createClock(a, env) {
   },
   state: () => ({ used: a.used, left: a.clock ? Math.max(0, a.clock - a.used) : null, over: !!a.clock && a.used >= a.clock }),
   /** status: "completed" | "submitted" | "expired" */
-  stop(status) { if (a.status !== "running") return; c.tick(); a.status = status; a.end = env.now() }
+  stop(status) { if (a.status !== "running") return; c.tick(); a.status = status; a.end = status === "expired" && a.clock ? Math.min(env.now(), a.start + a.clock * 1000) : env.now() }
  };
  return c
 }

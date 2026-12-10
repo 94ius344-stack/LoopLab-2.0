@@ -4,14 +4,14 @@
    from its action log and scores the replayed run. Every line comes from the whole trajectory. */
 import { compile } from "../engine.js";
 import { replay, DT, isV2 } from "./runner.js";
-import { objectiveLabel, codeOf } from "./package.js";
+import { objectiveLabel, codeOf, OBJ2 } from "./package.js";
 import { scoreLines, total, actionStats } from "../assessment/score.js";
 import { reportOf } from "../assessment/report.js";
 
 const pct = x => Math.round(x * 100);
 /** Score lines for a finished (or replayed) run. */
 export function scoreRun(ex) {
- if (isV2(ex)) { const lines = scoreLines(ex, ex.pkg.events.filter((e, i) => e.kind === "fault" && !e.when && !ex.fired[i]).length).map(x => ({ ...x, l: objectiveLabel(x.o) })); return { lines, score: total(lines) } }
+ if (isV2(ex)) { const lines = scoreLines(ex, ex.pkg.events.filter((e, i) => e.kind === "fault" && !e.when && !ex.fired[i]).length).map(x => ({ ...x, l: x.o.type === "diag" ? OBJ2.diag.l : objectiveLabel(x.o) })); return { lines, score: total(lines) } }
  const p = ex.pkg, nF = ex.faults.length, wrong = ex.diags.filter(d => !d.correct).length;
  const lines = p.objectives.map((o, i) => {
   const h = ex.hold[i]; let f = 0, why = "";

@@ -1,52 +1,84 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
-/* Start screen: compact, three columns. Start (new, open, examples), Recent and pinned projects with crash
-   recovery, and Learning / Exams / Help. Every button runs a command from the registry. */
+/* Start screen: projects as flowsheet thumbnails (recent, saved, examples), starting actions on the left, learning and
+   exams on the right. The whole library opens as a page with filters. Every action button runs a command. */
 import { ALL_SCN as SCN } from "../scenarios/catalog.js";
+import { EXAMPLE_INFO, LEVEL, SUBJECTS } from "../scenarios/example-info.js";
 import { esc } from "./symbols.js";
 import { $ } from "./state.js";
 import { ico } from "./icons.js";
 import { C, ctx, poke } from "./registry.js";
-import { recents, recovery, openRecent, recoverNow } from "./files.js";
-import { learnProgress, learnRows } from "./tasks.js";
-import { examCount } from "./exams.js";
-import { openScenario } from "./sheets.js";
+import { recents, recovery, openRecent, recoverNow, guardUnsaved } from "./files.js";
+import { learnProgress, learnRows, taskById } from "./tasks.js";
+import { examCount, attemptHTML } from "./exams.js";
+import { openScenario, loadMine } from "./sheets.js";
+import { exampleThumb, baseThumb, savedThumb, fileThumb, dropThumb } from "./thumbs.js";
 
-const KIND = { file: ["open", "File"], library: ["save", "Library"], example: ["book", "Example"], task: ["lesson", "Lesson"] };
-let ltab = "lessons";
+const FIRST = ["level", "fb", "hx", "fffb", "cascade", "neutral"];      // shown on the start screen; the library has all
+let ltab = "lessons", lib = { subject: "", level: 0, q: "" };
 const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(t).toLocaleDateString() };
 const act = (id, icon, label, sub) => { const k = C.keyOf(id), st = C.state(id, ctx()); return `<button class="sa" data-cmd="${id}"${st.enabled ? "" : ` aria-disabled="true" title="${esc(st.reason)}"`}>${ico(icon)}<span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${k ? `<kbd>${k}</kbd>` : "<span></span>"}</button>` };
 const bar = (d, t) => `<div class="bar"><i style="width:${t ? d / t * 100 : 0}%"></i></div>`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+/* ---------- cards ---------- */
+const exCard = s => { const i = EXAMPLE_INFO[s.id]; return `<button class="pcard" data-scn="${s.id}"><span class="th">${exampleThumb(s.id)}</span><b>${esc(s.title)}</b><span class="d">${esc(i ? i.d : "")}</span><span class="m">${i ? `${esc(i.subject)} · ${LEVEL[i.level]}` : esc(s.kind)}</span></button>` };
+const mineCard = m => `<button class="pcard" data-mine="${esc(m.name)}"><span class="th">${savedThumb(m)}</span><b>${esc(m.name)}</b><span class="m">Saved ${esc(ago(m.t))}</span></button>`;
+function recentCard(e) {
+ const t = e.kind === "task" ? taskById(e.ref) : null, mine = e.kind === "library" ? loadMine().find(x => x.name === e.ref) : null;
+ const th = e.kind === "example" && SCN.some(s => s.id === e.ref) ? exampleThumb(e.ref) : t ? baseThumb(t.base) : mine ? savedThumb(mine) : fileThumb(e.id);
+ const k = t ? t.kind === "fault" ? "Troubleshooting" : "Lesson" : { file: e.file || "File", library: "Library", example: "Example" }[e.kind] || "";
+ return `<div class="pcard"><button class="o" data-rec="${esc(e.id)}" title="Open ${esc(e.name)}"><span class="th">${th}</span><b>${esc(e.name)}</b><span class="m">${esc(k)} · ${esc(ago(e.t))}</span></button><span class="b"><button data-pin="${esc(e.id)}" class="${e.pinned ? "on" : ""}" title="${e.pinned ? "Unpin" : "Keep at the front"}" aria-label="${e.pinned ? "Unpin" : "Pin"} ${esc(e.name)}">${ico("pin")}</button><button data-unrec="${esc(e.id)}" title="Remove from this list (the project itself is not deleted)" aria-label="Remove ${esc(e.name)} from the list">${ico("x")}</button></span></div>`
+}
 
 export function renderStart() {
- const R = recents.list(), pin = R.filter(e => e.pinned), rest = R.filter(e => !e.pinned), rc = recovery.load(), P = learnProgress(), nx = examCount();
- const row = e => { const [ic, k] = KIND[e.kind] || ["open", ""]; return `<div class="rr">${ico(ic)}<button class="o" data-rec="${esc(e.id)}" title="Open ${esc(e.name)}">${esc(e.name)}<small>${esc(k)}${e.file ? " · " + esc(e.file) : ""}</small></button><span class="w">${esc(ago(e.t))}</span><span class="b"><button data-pin="${esc(e.id)}" class="${e.pinned ? "on" : ""}" title="${e.pinned ? "Unpin" : "Pin to the top"}" aria-label="${e.pinned ? "Unpin" : "Pin"}">${ico(e.pinned ? "pin" : "pin")}</button><button data-unrec="${esc(e.id)}" title="Remove from this list (the project itself is not deleted)" aria-label="Remove from list">${ico("x")}</button></span></div>` };
+ const L = recents.list(), R = [...L.filter(e => e.pinned), ...L.filter(e => !e.pinned)], rc = recovery.load(), P = learnProgress(), nx = examCount(), M = loadMine();
  $("home").innerHTML = `<div class="start">
 <section class="s1"><div class="sbrand"><span class="brand"><i></i>LoopLab</span><span class="v">2.0</span></div>
-<h2>Start</h2><div class="sbig">${act("file.new", "new", "New project", "Blank flowsheet")}${act("file.open", "open", "Open…", "A .looplab project file")}${act("file.paste", "import", "Paste project text", "From Copy as text or LoopLab 1.0")}</div>
+<div class="sbig">${act("file.new", "new", "New project", "Blank flowsheet")}${act("file.open", "open", "Open…", "Project file")}${act("file.paste", "import", "Paste project text")}</div>
+<h2>Exams</h2><div class="sbig">${act("exam.join", "join", "Join exam", "Code and exam file")}${act("exam.create", "exam", "Create exam", "For instructors")}${nx ? act("exam.manage", "table", `Manage exams (${nx})`, "Files, results, review") : ""}</div>
+<h2>Help</h2><div class="sbig">${act("help.start", "book", "Getting started")}${act("help.docs", "help", "Documentation")}${act("help.about", "info", "About")}</div>
 <div class="sfoot">© 2026 Nour Mustafa. All rights reserved.<br>LoopLab — Process Control Training &amp; Simulation.</div></section>
-<section>${rc ? `<div class="recov"><b>${ico("recover")} Unsaved work found</b><p>“${esc(rc.name)}”, autosaved ${esc(ago(rc.t))} (${esc(new Date(rc.t).toLocaleString())}). LoopLab was closed before it was saved.</p><div class="btns"><button data-rcv="discard">Discard</button><button class="on" data-rcv="open">Recover</button></div></div>` : ""}
-${pin.length ? `<h2>Pinned</h2><div class="rlist">${pin.map(row).join("")}</div>` : ""}
-<h2>Recent<span class="sp"></span>${rest.length ? `<button data-recclear title="Clear the list (pinned projects stay)">Clear</button>` : ""}</h2>
-<div class="rlist">${rest.length ? rest.map(row).join("") : `<div class="rempty">Projects you open or save appear here.</div>`}</div>
-<h2>Examples</h2><div class="exl">${SCN.map(s => `<button class="lr" data-scn="${s.id}" title="Open the example “${esc(s.title)}”"><span class="k">${esc(s.kind)}</span><span class="t">${esc(s.title)}</span></button>`).join("")}</div></section>
-<section><h2>Learning</h2>
+<section class="s2">${attemptHTML()}${rc ? `<div class="recov"><b>Unsaved work found</b><p>“${esc(rc.name)}”, autosaved ${esc(ago(rc.t))} (${esc(new Date(rc.t).toLocaleString())}). LoopLab was closed before it was saved.</p><div class="btns"><button data-rcv="discard">Discard</button><button class="on" data-rcv="open">Recover</button></div></div>` : ""}
+${R.length ? `<h2>Recent<span class="sp"></span><button data-recclear title="Clear the list (pinned projects stay)">Clear</button></h2><div class="pgrid">${R.map(recentCard).join("")}</div>` : ""}
+${M.length ? `<h2>Saved projects<span class="sp"></span>${M.length > 4 ? `<button data-lib>All ${M.length}</button>` : ""}</h2><div class="pgrid">${M.slice(0, 4).map(mineCard).join("")}</div>` : ""}
+<h2>Examples<span class="sp"></span><button data-lib>Browse all ${SCN.length}</button></h2><div class="pgrid">${FIRST.map(id => exCard(SCN.find(s => s.id === id))).join("")}</div></section>
+<section class="s3"><h2>Learning</h2>
 ${P.next || P.last ? act("learn.resume", "resume", "Resume learning", (P.next || P.last).title) : ""}
 <div class="prog"><span>Lessons</span><span class="n">${P.lessons.done} / ${P.lessons.total}</span>${bar(P.lessons.done, P.lessons.total)}<span>Troubleshooting</span><span class="n">${P.faults.done} / ${P.faults.total}</span>${bar(P.faults.done, P.faults.total)}</div>
 <div class="ltabs"><button data-lt="lessons" class="${ltab === "lessons" ? "on" : ""}">Lessons</button><button data-lt="faults" class="${ltab === "faults" ? "on" : ""}">Troubleshooting</button></div>
-<div class="llist">${learnRows(ltab)}</div>
-<h2>Exams</h2><div class="xgrid">${act("exam.join", "join", "Join exam", "Code + exam file")}${act("exam.create", "exam", "Create exam", "For instructors")}</div>
-${nx ? act("exam.manage", "table", `Manage exams (${nx})`, "Exam files and results") : ""}
-<h2>Help</h2><div class="xgrid">${act("help.start", "book", "Getting started")}${act("help.keys", "keys", "Shortcuts")}${act("help.docs", "help", "Documentation")}${act("help.about", "info", "About")}</div>
-</section></div>`
+<div class="llist">${learnRows(ltab)}</div></section></div>`
+}
+
+/* ---------- library page ---------- */
+function list() {
+ const q = lib.q.trim().toLowerCase(), hit = (...t) => !q || t.join(" ").toLowerCase().includes(q), M = loadMine().filter(m => lib.subject === "mine" || !lib.subject && !lib.level ? hit(m.name) : false);
+ const E = lib.subject === "mine" ? [] : SCN.filter(s => { const i = EXAMPLE_INFO[s.id] || {}; return (!lib.subject || i.subject === lib.subject) && (!lib.level || i.level === lib.level) && hit(s.title, s.kind, i.subject, i.d) });
+ return (M.length ? `<h3>Saved projects</h3><div class="pgrid">${M.map(mineCard).join("")}</div>` : "") + (E.length ? `<h3>${plural(E.length, "example")}</h3><div class="pgrid">${E.map(exCard).join("")}</div>` : "") || `<p>${lib.subject === "mine" && !q ? "Projects you save to the library appear here." : "Nothing matches."}</p>`
+}
+export function openLibrary() {
+ const p = $("page"), nav = (k, v, l) => `<button data-f="${k}|${esc(v)}" class="${String(lib[k]) === String(v) ? "on" : ""}">${esc(l)}</button>`; p.dataset.kind = "library"; p.classList.add("on");
+ p.innerHTML = `<nav aria-label="Library filters"><button class="back" data-libx>${ico("x")} Close library</button><h2>Library</h2>${nav("subject", "", "Everything")}${nav("subject", "mine", "Saved projects")}<div class="ng">Subject</div>${SUBJECTS.map(s => nav("subject", s, s)).join("")}<div class="ng">Difficulty</div>${nav("level", 0, "Any")}${[1, 2, 3].map(n => nav("level", n, LEVEL[n])).join("")}</nav><div class="pc lib"><input id="libq" type="search" placeholder="Search projects" aria-label="Search projects" value="${esc(lib.q)}"><div id="libL">${list()}</div></div>`; poke()
+}
+$("page").addEventListener("input", e => { if (e.target.id === "libq") { lib.q = e.target.value; $("libL").innerHTML = list() } });
+$("page").addEventListener("click", e => {
+ if ($("page").dataset.kind !== "library") return; const b = e.target.closest("button"); if (!b) return;
+ if (b.dataset.libx !== undefined) { $("page").classList.remove("on"); poke() }
+ else if (b.dataset.f) { const [k, v] = b.dataset.f.split("|"); lib[k] = k === "level" ? +v : v; openLibrary() }
+ else if (b.dataset.scn || b.dataset.mine !== undefined) { $("page").classList.remove("on"); pick(b) }
+});
+function pick(b) {
+ if (b.dataset.scn) guardUnsaved(() => openScenario(b.dataset.scn), "opening another project");
+ else guardUnsaved(() => { const n = b.dataset.mine; openRecent(recents.touch({ kind: "library", ref: n, name: n }).id) }, "opening another project")
 }
 $("home").addEventListener("click", e => {
  const b = e.target.closest("button"); if (!b) return;
  if (b.dataset.rec) openRecent(b.dataset.rec);
  else if (b.dataset.pin) { recents.pin(b.dataset.pin); renderStart() }
- else if (b.dataset.unrec) { recents.remove(b.dataset.unrec); renderStart() }
+ else if (b.dataset.unrec) { recents.remove(b.dataset.unrec); dropThumb(b.dataset.unrec); renderStart() }
  else if (b.dataset.recclear !== undefined) { recents.clear(true); renderStart() }
- else if (b.dataset.scn) openScenario(b.dataset.scn);
+ else if (b.dataset.scn || b.dataset.mine !== undefined) pick(b);
+ else if (b.dataset.lib !== undefined) { lib = { subject: "", level: 0, q: "" }; openLibrary() }
  else if (b.dataset.lt) { ltab = b.dataset.lt; renderStart() }
  else if (b.dataset.rcv === "open") recoverNow();
  else if (b.dataset.rcv === "discard") { recovery.clear(); renderStart(); poke() }

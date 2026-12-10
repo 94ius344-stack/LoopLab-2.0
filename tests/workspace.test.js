@@ -196,3 +196,23 @@ test("a harmful change is told apart from a helpful one", () => {
  const p = EX2({ events: [], objectives: [{ type: "quality", tag: "TT-3", lo: 33, hi: 37, w: 1 }], econ: undefined }), a = live2(p, (fs, ex, st) => { const t = ex.n * DT; if (t >= 100 && !st.a) { st.a = 1; U(fs, "TIC-3").p.sp = 45 } if (t >= 400 && !st.b) { st.b = 1; U(fs, "TIC-3").p.sp = 35 } });
  const R = reportOf(a.ex, scoreRun(a.ex)); assert.deepEqual(R.acts.map(x => x.effect), ["bad", "good"]); assert.equal(R.stats.spChanges, 2); assert.ok(act && tick && replay)
 });
+
+/* ---------- found while using the app ---------- */
+test("a recovered plant is reported on the time it took, and the report does not change afterwards", () => {
+ const def = FAULT_TASKS[0], { fs, task, run, r } = playLive(def, (fs, task, run, st) => { def.solve(fs, task, { el: fs.t - task.t0, diagnose: d => { st.go = d } }); if (st.go && !run.crew && run.faults.length && !st.job) { st.job = 1; sendJob(fs, run, st.go.tag, jobFor(st.go.k)) } });
+ assert.ok(r.report.bands[0].f > 0.9, String(r.report.bands[0].f)); assert.equal(r.report.limit, run.limit); assert.ok(!r.report.weak.some(x => /outside its limits/.test(x)));
+ const n = r.report.ser.length, c = E.compile(fs); for (let i = 0; i < 600; i++) { commit(fs, run); E.step(fs, c, 0.1); tickLive(fs, c, task) } assert.equal(r.report.ser.length, n)
+});
+test("setting up an added instrument is not an operating change", async () => {
+ const { interventions } = await import("../src/assessment/report.js"), run = { objectives: [], log: [{ n: 1, add: { id: "u90", type: "tx", tag: "LT-9" } }, { n: 5, tag: "LT-9", w: "p", f: "tg", v: "u2" }, { n: 50, tag: "LIC-101", w: "p", f: "sp", v: 55 }] };
+ assert.deepEqual(interventions(run).map(x => x.l), ["LIC-101 set point 55"])
+});
+test("an exam that ran out while LoopLab was closed ended at its deadline", () => {
+ const e = env0(), A = createAttempts(e), { a } = A.begin({ code: "C", clock: 600 }, "S", ""); A.save(a); e.go(5000); const c = createClock(A.get("C"), e); assert.ok(c.state().over); const b = A.get("C"), d = createClock(b, e); d.stop("expired"); assert.equal(b.end - b.start, 600e3); assert.equal(b.used, 600)
+});
+test("every example has library information", async () => { const { ALL_SCN } = await import("../src/scenarios/catalog.js"), { EXAMPLE_INFO, LEVEL } = await import("../src/scenarios/example-info.js"); for (const x of ALL_SCN) { const i = EXAMPLE_INFO[x.id]; assert.ok(i && i.d && i.subject && LEVEL[i.level], x.id) } });
+test("the app sends every scenario change through the same gate", async () => {
+ const { readFileSync } = await import("node:fs"), src = f => readFileSync(new URL(`../src/ui/${f}`, import.meta.url), "utf8");
+ assert.match(src("edit.js"), /if\(scn\(\)\)\{quiet=true;const no=sync\(\)/); assert.match(src("sim.js"), /if\(scn\(\)\)sync\(\)/); assert.match(src("exams.js"), /const no = sync\(\)/);
+ for (const f of ["fix", "fixAll", "disturbM"]) assert.match(src("simtools.js"), new RegExp(`function ${f}\\([^)]*\\) \\{\\s*if \\(!sandbox\\(\\)`))
+});

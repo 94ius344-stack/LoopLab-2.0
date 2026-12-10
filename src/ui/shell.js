@@ -116,7 +116,7 @@ const renderQA = () => { $("qa").innerHTML = ["file.save", "edit.undo", "edit.re
 const mi = id => { const c = C.get(id); if (!c) return ""; const k = C.keyOf(id); return `<button class="mi" data-cmd="${id}" role="menuitem">${ico(c.icon || "more")}<span>${esc(c.label)}</span>${k ? `<kbd>${k}</kbd>` : "<span></span>"}</button>` };
 export function openAppMenu() {
  const R = recents.list().slice(0, 6);
- $("menu").innerHTML = ["file.new", "file.open"].map(mi).join("") + (R.length ? `<div class="mh">Recent</div>` + R.map(e => `<button class="mi" data-recm="${esc(e.id)}" role="menuitem">${ico(e.pinned ? "pin" : "open")}<span>${esc(e.name)}</span><span class="mrec">${esc(e.kind)}</span></button>`).join("") : "") +
+ $("menu").innerHTML = ["file.new", "file.open", "file.library"].map(mi).join("") + (R.length ? `<div class="mh">Recent</div>` + R.map(e => `<button class="mi" data-recm="${esc(e.id)}" role="menuitem">${ico(e.pinned ? "pin" : "open")}<span>${esc(e.name)}</span><span class="mrec">${esc(e.kind)}</span></button>`).join("") : "") +
   "<hr>" + ["file.save", "file.saveAs", "file.saveLib", "file.export"].map(mi).join("") + "<hr>" + ["file.copyText", "file.paste"].map(mi).join("") + "<hr>" + ["file.close"].map(mi).join("") + "<hr>" + ["app.settings", "help.docs", "help.about"].map(mi).join("");
  $("appB").classList.add("on"); popAt($("menu"), $("appB")); refresh(); const f = $("menu").querySelector(".mi"); if (f) f.focus()
 }

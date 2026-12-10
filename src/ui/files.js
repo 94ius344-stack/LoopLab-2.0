@@ -13,6 +13,7 @@ import { poke } from "./registry.js";
 import { openSheet, openScenario, modal, toast, loadMine, saveMine } from "./sheets.js";
 import { openTask, taskById } from "./tasks.js";
 import { ALL_SCN as SCN } from "../scenarios/catalog.js";
+import { keepThumb } from "./thumbs.js";
 
 export const recents = createRecents(localStorage, () => settings.get("recentMax"));
 export const recovery = createRecovery(localStorage);
@@ -71,7 +72,7 @@ export function sheetFrom(text) {
  try { return sanitize(raw) } catch (_) { throw new Error("This file is not a LoopLab project.") }
 }
 function opened(f, file, drop) {
- openSheet(f, "build"); ui.file = file; ui.mod = false; poke();
+ openSheet(f, "build"); ui.file = file; ui.mod = false; poke(); if (file.recentId && (file.kind === "file" || file.kind === "upload")) keepThumb(file.recentId, f);
  if (drop) toast(`Opened · ${drop} damaged item${drop > 1 ? "s" : ""} left out`, "w")
 }
 export async function openProjectFile() {
@@ -137,7 +138,7 @@ export async function exportProject() {
  if (r.cancelled) return false; if (!r.ok) { fail("Could not export", r.error); return false }
  toast(r.download ? `Download started: ${r.name}` : `Exported a copy to ${r.name}`); return true
 }
-function didSave(msg) { ui.mod = false; recovery.clear(); toast(msg); poke(); return true }
+function didSave(msg) { if (ui.file && ui.file.kind === "file" && ui.file.recentId) keepThumb(ui.file.recentId, ui.fs); ui.mod = false; recovery.clear(); toast(msg); poke(); return true }
 function syncName() { const v = $("nmI").value.trim().slice(0, 60); if (v) ui.fs.name = v }
 
 /* ---------- unsaved changes ---------- */

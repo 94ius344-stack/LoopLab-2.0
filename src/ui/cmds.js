@@ -60,6 +60,8 @@ add({ id: "file.paste", label: "Paste project text", group: "File", icon: "impor
 add({ id: "file.close", label: "Close project", group: "File", icon: "close", words: "home start", desc: "Close the project and return to the start screen.", run: () => leaveExam(closeProject), when: R.open });
 add({ id: "file.home", label: "Start screen", group: "File", icon: "home", words: "home recent", desc: "Show the start screen (closes the project).", run: () => leaveExam(closeProject), when: R.open, palette: false });
 
+add({ id: "file.library", label: "Example library", group: "File", icon: "book", words: "browse examples saved projects", desc: "Browse every example and the projects saved in LoopLab.", run: () => import("./start.js").then(m => m.openLibrary()), when: R.noExam });
+
 /* ---------- Edit ---------- */
 add({ id: "edit.undo", label: "Undo", group: "Edit", icon: "undo", keys: "Ctrl+Z", run: () => undo(), when: need(R.build, () => ui.undoS.length > 0 || "Nothing to undo") });
 add({ id: "edit.redo", label: "Redo", group: "Edit", icon: "redo", keys: "Ctrl+Y", run: () => redo(), when: need(R.build, () => ui.redoS.length > 0 || "Nothing to redo") });
