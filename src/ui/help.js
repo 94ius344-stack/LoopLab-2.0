@@ -11,7 +11,7 @@ import { esc } from "./symbols.js";
 import { ico } from "./icons.js";
 import { C, poke } from "./registry.js";
 
-export const APP_VERSION = "2.0.0-beta.2";
+export const APP_VERSION = "2.0.0-beta.3";
 const GH = "https://github.com/94ius344-stack", LI = "https://www.linkedin.com/in/nour-m-41aa40363/";
 const k = id => { const s = C.keyOf(id); return s ? `<kbd>${esc(s)}</kbd>` : "" };
 const cmd = (id, t) => `<button class="lnk" data-cmd="${id}">${esc(t || C.get(id).label)}</button>`;
@@ -52,7 +52,7 @@ const TOPICS = [
 <li>${cmd("sim.fault")}: make equipment fail now. Available faults: ${Object.values(FAULTS).map(f => esc(f.l)).join(", ")}. ${cmd("fault.repair")} or ${cmd("sim.repairAll")} clears them.</li>
 <li>${cmd("sim.snapshot")} ${k("sim.snapshot")} keeps the whole process state. The History panel also keeps an automatic point every 10 s of process time (the last 5 minutes), so you can rewind after a mistake.</li></ul>`],
  ["learn", "Lessons and assignments", "lesson", () => `<p>${cmd("learn.lessons")} teach one idea at a time with a goal that LoopLab checks while you work.</p>
-<h3>Assignments</h3><p>${cmd("learn.asg")} are engineering problems. You get a plant that does not do its job yet, what it must achieve, and a free hand with instruments, controllers and signals. There is no single right answer.</p>
+<h3>Assignments</h3><p>${cmd("learn.asg")} are engineering problems. Each one says the goal, what is given, your task, what happens in the test and when you pass. You add instruments, controllers and signals. Any design that passes is right.</p>
 <ol><li>Build and try things out. The plant on the screen is for experiments: overflowing it costs nothing, and you can pause it or ${cmd("sim.restart", "restart")} it.</li><li>${cmd("asg.test")} puts your design on a fresh plant, lets it settle and runs the same disturbances every time. Each requirement is achieved, just missed or not achieved, with the measured value and a trend.</li><li>${cmd("asg.watch")} runs that test in front of you. This is the best way to see why something went wrong.</li><li>Change the design and test again, as often as you like.</li></ol>
 <p>Stuck? ${cmd("asg.hint")} goes step by step, and ${cmd("asg.sol")} opens one design that passes. Your own design is kept on this computer. ${cmd("asg.project")} makes an ordinary project of it; ${cmd("asg.copy")} lets an instructor change the assignment and hand it out.</p>
 <h3>What the test does not do</h3><p>It checks what the assignment asks, under the disturbances of the assignment, in LoopLab's simplified models. A design that passes is not proven safe for a real plant.</p>`],

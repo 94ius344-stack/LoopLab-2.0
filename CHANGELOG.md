@@ -2,6 +2,10 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.3 (2026-12-10)
+
+- All 13 assignments rewritten in plain engineering language: Goal, Given, Your task, In the test, You pass when. Titles say what is to be done. Plants, tests and limits are unchanged.
+
 ### Test release 2.0.0-beta.2 (2026-12-10)
 
 **Grading**

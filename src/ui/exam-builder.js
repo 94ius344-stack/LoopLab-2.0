@@ -70,7 +70,7 @@ function oldCard(o, i, fs) {
  if (o.type === "cost") return `<div class="ob-r mu">Cost per m³ of good product compared with a reference, set under Operating cost.</div>`;
  return tags ? `<div class="ob-r"><select data-o="${i}|tag" aria-label="Tag">${opt(L.map(x => [x.tag, x.tag]), o.tag)}</select>${band ? `${nI(i, "lo", o.lo, "low")}<span>to</span>${nI(i, "hi", o.hi, "high")}<span class="mu">${t ? esc(VARS[t.p.v].u) : ""}</span>` : o.type === "iae" ? nI(i, "ref", o.ref, "limit") : ""}${o.type === "iae" ? "" : `<span>from</span>${nI(i, "from", (o.from || 0) / 60, "0", "From minute")}<span class="mu">min. Two minutes after each upset are not counted.</span>`}</div>` : ""
 }
-const KIND = { req: "Requirement on a value", safety: "Nothing overflows, bursts or is released", spend: "Operating cost limit" }, desg = () => dr.judge === "design";
+const KIND = { req: "Requirement on a value", safety: "No overflow, no burst vessel, no relief", spend: "Operating cost limit" }, desg = () => dr.judge === "design";
 function objectives(fs) {
  const WT = dr.objectives.reduce((a, o) => a + (o.w > 0 ? o.w : 0), 0) || 1;
  return dr.objectives.map((o, i) => { const K = KIND[o.type] ? KIND : { ...KIND, [o.type]: OBJ2[o.type].l }; let l = ""; try { l = o.type === "req" && o.test && o.k ? reqLabel({ ...clean(o), n: "" }, fs) : "" } catch (_) { l = "" }

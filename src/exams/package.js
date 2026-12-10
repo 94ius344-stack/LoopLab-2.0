@@ -184,7 +184,7 @@ export function objectiveLabel(o, fs, design) {
   case "auto": return `${o.tag} in AUTO or CAS${fr}`;
   case "iae": return `${o.tag} IAE at most ${o.ref}`;
   case "diag": return "Diagnose every fault";
-  case "safety": return design ? "Nothing overflows, bursts or is released" : "No trips, relief, overflow or rupture";
+  case "safety": return design ? "No overflow, no burst vessel, no relief" : "No trips, relief, overflow or rupture";
  }
  return o.type
 }

@@ -25,7 +25,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /* ---------- cards ---------- */
 const exCard = s => { const i = EXAMPLE_INFO[s.id]; return `<button class="pcard" data-scn="${s.id}"><span class="th">${exampleThumb(s.id)}</span><b>${esc(s.title)}</b><span class="d">${esc(i ? i.d : "")}</span><span class="m">${exampleCopy(s.id) ? "Your version · " : ""}${i ? `${esc(i.subject)} · ${LEVEL[i.level]}` : esc(s.kind)}</span></button>` };
-const asgCard = d => `<button class="pcard" data-task="${d.id}"><span class="th">${asgThumb(d.id)}</span><b>${esc(d.title)}</b><span class="m">Assignment ${d.n} · ${esc(d.topic)}${asgStatus(d.id) ? ` · ${esc(asgStatus(d.id))}` : ""}</span></button>`;
+const asgCard = d => `<button class="pcard" data-task="${d.id}"><span class="th">${asgThumb(d.id)}</span><b>${esc(d.title)}</b><span class="d">${esc(d.goal)}</span><span class="m">Assignment ${d.n} · ${esc(d.topic)}${asgStatus(d.id) ? ` · ${esc(asgStatus(d.id))}` : ""}</span></button>`;
 /** Three to go on with: the next ones that are not solved, or the first ones. */
 const nextAsg = () => { const L = ASSIGNMENTS.filter(d => !/solved/.test(asgStatus(d.id))); return (L.length ? L : ASSIGNMENTS).slice(0, 3) };
 const mineCard = m => `<button class="pcard" data-mine="${esc(m.name)}"><span class="th">${savedThumb(m)}</span><b>${esc(m.name)}</b><span class="m">Saved ${esc(ago(m.t))}</span></button>`;

@@ -26,6 +26,14 @@ for (const d of ASSIGNMENTS) test(`${d.id}: not solved as given, solved by a des
  const r = testDesign(p, solved(d.id)); assert.ok(r.solved, r.lines.map(l => `${l.status} ${l.why}`).join("; ")); assert.deepEqual(r.refused, []); assert.equal(r.doubt, ""); assert.deepEqual(r.notes, []);
  assert.ok(STAGES[d.stage] && d.topic && d.why && d.ask.length === 2 && d.hints.length >= 2); assert.equal(d.say.length, d.objectives.length)
 });
+test("the texts are short and the plain wording of each requirement gives the same numbers as the requirement", () => {
+ for (const d of ASSIGNMENTS) {
+  for (const k of ["goal", "given", "task", "test"]) { assert.ok(d[k], `${d.id} ${k}`); for (const x of d[k].split(/[.:] /)) assert.ok(x.split(" ").length <= 26, `${d.id} ${k}: ${x}`) }
+  assert.equal(d.want.length, d.objectives.length); const tags = new Set(assignmentSheet(d).units.map(u => u.tag));
+  for (const x of `${d.goal} ${d.given} ${d.task} ${d.test} ${d.say.join(" ")}`.match(/\b[A-Z]{1,4}-\d{3}[AB]?\b/g) || []) assert.ok(tags.has(x), `${d.id}: ${x} is not on the plant`);
+  d.objectives.forEach((o, i) => { if (o.type !== "req") { assert.equal(d.want[i], null); return } const N = (d.want[i].match(/\d+(\.\d+)?/g) || []).map(Number); for (const v of [o.lo, o.k === "run" ? undefined : o.hi, o.tol, o.x, o.within]) if (v !== undefined) assert.ok(N.includes(v), `${d.id}: ${d.want[i]} / ${v}`); if (o.need < 100) assert.ok(N.includes(o.need), `${d.id}: ${d.want[i]} / ${o.need} %`) })
+ }
+});
 test("assignments carry no source references", () => { const t = readFileSync(new URL("../src/scenarios/assignments.js", import.meta.url), "utf8"); assert.ok(!/https?:|lecture|\bet al\b|source:/i.test(t)); assert.equal(new Set(ASSIGNMENTS.map(d => d.id)).size, ASSIGNMENTS.length) });
 
 /* ---------- other ways to solve it, and ways that do not ---------- */
