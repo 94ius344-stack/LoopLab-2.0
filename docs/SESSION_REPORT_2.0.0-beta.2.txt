@@ -1,0 +1,184 @@
+LOOPLAB 2.0.0-beta.2: REPORT OF THIS SESSION
+10 December 2026. © 2026 Nour Mustafa. All rights reserved.
+
+This report covers only the work done since 2.0.0-beta.1.
+
+
+1. SUMMARY
+
+- Grading is new. LoopLab now tests the student's design, not every minute of the student's work.
+- The ten troubleshooting assignments are deleted. The field crew is gone.
+- There are 13 new engineering assignments.
+- The 14 examples can be edited, saved and restored.
+- The exe and the zip for testers are rebuilt as 2.0.0-beta.2.
+- 277 automatic tests pass. The main paths were also used by hand in the running app (section 6).
+
+
+2. GRADING
+
+What was wrong
+The old marking recorded everything that happened while the student worked. A tank that overflowed while the student was
+still building a loop counted against a design that worked well in the end. Partial points were given for half a result.
+A safety trip that did its job could count as a violation.
+
+How it works now
+1. The student builds and experiments. Nothing in this phase is judged.
+2. "Test my design" puts the design on a fresh copy of the plant.
+3. The plant runs undisturbed until the loops are steady (30 to 90 minutes of process time).
+4. The disturbances of the assignment run. They are the same every time.
+5. Each requirement gets one verdict, with the measured value and a trend:
+     Achieved
+     Just missed        within 10 % of what was asked; no points until a person decides
+     Not achieved
+     Cannot be judged   the simulation itself is in doubt
+
+Protection against wrong verdicts
+- Different solutions are accepted. Only the result in the plant counts, not the method.
+- The same design gets the same result, whenever it is handed in.
+- A trip that does its job is not a violation. Overflow, rupture and an opened relief device are.
+- LoopLab gives no verdict if the simulation produces an invalid number or the material balance is off by more than 1 %.
+- A controller left in manual is pointed out.
+- The plant cannot be changed through an edited result file. Forbidden changes are left out and listed.
+- The instructor can change every verdict, and the score follows. The student can explain the design in words. LoopLab
+  never marks that text.
+
+A fault I found in my own new grading while testing the app
+A controller without integral action got 51.89 % in one test and 52.28 % in another. The limit was 52 %. The design file
+carried the momentary controller output, so the verdict depended on the moment of handing in. Now every controller in
+automatic starts from the output given with the plant (50 % for added ones). A test checks five different moments.
+
+Old exams
+Exam files made earlier keep their own rules. An instructor can still choose "The student's own run" for exercises in
+operating a plant.
+
+
+3. THE NEW ASSIGNMENTS
+
+One loop
+ 1  The vessel that will not stay half full        level feedback
+ 2  Two vessels, one after the other               two level loops
+ 3  Sixty psi, whatever the users do               pressure feedback
+
+Loops that work together
+ 4  See it coming                                  feedforward with feedback
+ 5  Two parts water, one part acid                 ratio control
+ 6  The recipe is right, the product is wrong      ratio corrected by an analyser
+ 7  The heating medium has moods                   cascade control
+ 8  Wastewater at pH 6.5                           pH with a changing load
+ 9  Acid one hour, alkali the next                 split range
+
+Conflicts and failures
+10  Stop passing the trouble on                    averaging level control
+11  The gauge that lied                            independent overfill protection
+12  One valve, two masters                         override with a selector
+13  Three in the morning, the pump stops           automatic standby pump
+
+Each assignment has:
+- a plant that does not do its job yet, and three or four measurable requirements
+- "Test my design", as often as the student likes
+- "Watch the test", which runs the same test in the plant on the screen
+- a remark for each requirement that was missed, and three hints
+- one possible solution; the student's own design is kept
+- an explanation and a question after it is solved
+- "Open as project" and "Edit assignment", so that you can change it and hand it out
+
+The design is stored on the computer by itself. No source is named inside the assignments.
+
+
+4. EDITABLE EXAMPLES
+
+- "Edit example" opens Build mode. Everything can be changed.
+- Save keeps your version. The example then opens with your changes, and its card says "Your version".
+- "Restore original" brings the first version back.
+- The restart button keeps your changes. Before, it threw them away without asking.
+- A disturbance button now says when its equipment was removed.
+
+
+5. OTHER FAULTS REPAIRED
+
+- A transmitter that was placed first and then dragged onto its vessel kept the range 0–20, so a level above 20 % could not
+  be read. It now gets the right range.
+- A quick drag from the Equipment panel was lost.
+- Properties showed AUTO after a controller without a measurement had gone to MAN.
+- A stray ✕ in the list of results is gone.
+- During this work I broke Save for every project for a short time. I found it in the app before the release and repaired it.
+
+
+6. WHAT WAS TESTED, AND HOW
+
+Automatic tests: 277, all pass.
+- Each of the 13 plants fails as it is given out, and each has a design that passes.
+- Other good designs pass: proportional-only surge control, one pH loop without cascade, starting the standby pump on low flow.
+- Typical mistakes fail: wrong controller action, feedback only, a trip on the same broken gauge, both pumps running.
+- Other tests cover edited files, the moment of handing in, the instructor's corrections, and older exam files.
+- The old troubleshooting tests were deleted together with the feature. The crew tests that older exam files need remain.
+- One older test was changed because I reworded the message that it checks.
+
+Used in the running app
+- Assignment 1 was built by mouse: transmitter, controller, wiring. Auto-tune alone failed 2 of 3 requirements. With Kc 6 and
+  Ti 150 s it passed all three.
+- All 13 assignments were opened and tested once. Assignment 1 had my design on it, the others were as given out.
+- Watch, the solution, start over and open as project.
+- An assignment was copied, saved, joined as a student, handed in, graded and reviewed. The file dialogs were replaced by a
+  stand-in, and the student's controller was added by script.
+- An example was edited, saved, reopened and restored, mostly by script.
+- The new exe was started, and its pages were opened in a browser.
+
+Not tested
+- No real student or teacher has used the assignments yet.
+- I checked the 13 model solutions by automatic test, not by building each one by hand.
+- Older exam files were checked by automatic tests only.
+- The real Windows file dialogs in the new exe, and a second computer.
+
+
+7. LIMITS YOU SHOULD KNOW
+
+- The test checks what the assignment asks, in simplified models. It does not prove that a design is safe in a real plant.
+- It cannot see whether the student understood the design or who made it. Ask the student.
+- The 10 % band for "Just missed" is my choice, not an engineering standard.
+- The solutions are inside the program. A student with developer tools can read them.
+- On a phone the text is readable, but building is not practical.
+
+
+8. SOURCES
+
+From your lecture
+"Plant design and utilities", Lecture 3, 4th year Petroleum Refining, Ass.L. Ghufran F. Alrahhawi, pages 44 to 63.
+It is the basis for assignments 1 to 9: level feedback, two vessels in series, the gas vessel at 60 psi, feedforward with
+feedback, the 2:1 ratio of water and acid, the ratio with an analyser, the exchanger cascade, pH 6.5 and split range.
+The plants, numbers, disturbances and requirements were adapted to LoopLab.
+
+From the internet
+I read search summaries of these pages, not the full documents. Check them before you cite them.
+
+Averaging level control (assignment 10)
+  https://skoge.folk.ntnu.no/prost/proceedings/PID-2018/0014.PDF
+  https://www.chemicalprocessing.com/articles/2011/levelheaded-about-surge-tank-control
+  https://skoge.folk.ntnu.no/prost/proceedings/dycops-2025/DYCOPS2025_offline_program/contents/papers/0092.pdf
+Independent overfill protection, the Buncefield accident (assignment 11)
+  https://www.icheme.org/media/10706/buncefield-report.pdf
+  https://www.hse.gov.uk/safetybulletins/comah-large-tanks.htm
+  https://safeche.engin.umich.edu/wp-content/uploads/2021/07/466ProcessControlModule2PS-BuncefieldExplosion.pdf
+Override and selectors (assignment 12)
+  https://control.com/textbook/basic-process-control-strategies/limit-selector-and-override-controls/
+  https://www.controlglobal.com/overrideselectivecontrol
+  https://skoge.folk.ntnu.no/puublications_others/apc-papers/selector-iam.pdf
+Problem sets used for ideas
+  https://www.informit.com/articles/article.aspx?p=3188180&seqNum=10
+  https://skoge.folk.ntnu.no/prosessregulering/exercises/old/Exercise1.pdf
+  https://www.engr.colostate.edu/CBE101/_downloads/d0305ec04e52131362da59068674114d/textbook_pages_for_hw1.pdf
+Teaching and assessment
+  https://peer.asee.org/41396.pdf
+  https://journals.flvc.org/cee/article/view/123451/122494
+  https://peer.asee.org/simulation-based-guided-explorations-in-process-dynamics-and-control
+  https://searle.northwestern.edu/docs/assessment/assessing-student-projects.pdf
+  https://publications.aston.ac.uk/id/eprint/42238/1/1_s2.0_S1749772821000014_main.pdf
+
+Assignment 13 (standby pump) has no single source. It is a common plant situation that I wrote as a problem.
+
+
+9. FILES
+
+  dist\LoopLab\LoopLab.exe            the program
+  dist\LoopLab-2.0.0-beta.2.zip       for testers (671 KB)
+  docs\SESSION_REPORT_2.0.0-beta.2.txt  this report
