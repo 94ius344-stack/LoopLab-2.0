@@ -33,7 +33,7 @@ function body() {
    row("Grid spacing", "", SEG("gridStep", [[10, "Fine"], [20, "Normal"], [40, "Wide"]])) +
    row("Snap when moving", "Equipment moves in steps of this many units.", SEG("snapStep", [[1, "Off"], [5, "5"], [10, "10"], [20, "20"]])) +
    row("Alignment guides", "Lines appear when equipment you move is level with other equipment.", SWT("guides")) +
-   row("Connection points", "Free ports show while Ctrl is held, or always in Build mode.", SEG("ports", [["ctrl", "While Ctrl is held"], ["always", "Always"]])) +
+   row("Connection points", "The selected unit always shows its ports. Every unit shows them while Ctrl is held, or always.", SEG("ports", [["ctrl", "While Ctrl is held"], ["always", "Always"]])) +
    row("Dragging on empty canvas", "Draws a selection rectangle, or moves the view. The middle and right buttons always move the view; Shift+drag always selects.", SEG("canvasDrag", [["select", "Selects"], ["pan", "Moves the view"]])) +
    row("Equipment tags", "", SWT("showTags")) +
    row("Live values at equipment", "", SWT("showValues")) +

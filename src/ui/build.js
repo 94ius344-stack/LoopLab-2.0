@@ -2,6 +2,7 @@
    LoopLab — Process Control Training & Simulation. */
 /* Placing, connecting and wiring units in Build mode. */
 import { TYPES, MANV, KINDS, PATM, clamp, niceCeil, addUnit, addStream, addSignal, unitBy, initState, loopNo, ports, portOf, boxOf, segHits, route, nearestOnPoly, compile, srcOf, info, measure, step, run, autoRange, targetsFor, defaultVar, attachNearest } from "../engine.js";
+import { portLabel } from "../flowsheet/wiring.js";
 import { numOf } from "./symbols.js";
 import { ITEMS } from "./library.js";
 import { snapG } from "../storage/import-export.js";
@@ -35,7 +36,7 @@ export function targetName(u){const s=ui.fs.streams.find(x=>x.id===u.p.tg);if(s)
 /** A new controller takes its letter, loop number and unit from what it measures, as soon as PV is connected: XIC-102 on LT-101 becomes LIC-101.
     A tag the user has chosen stays. The default set point of 50 is kept for values in %; elsewhere it is meaningless, so the present value is used. */
 export function adopt(p){const c=compile(ui.fs),src=srcOf(c,p,"pv");if(!src)return;const inf=info(c,src);
- if(/^XIC-/.test(p.tag)&&inf.l!=="X"){const t=`${inf.l}IC-${numOf(src.tag)[1]||loopNo(ui.fs)}`,used=new Set(ui.fs.units.filter(u=>u!==p).map(u=>u.tag));p.tag=[t,..."ABCDEFGH"].map((x,i)=>i?t+x:x).find(x=>!used.has(x))||`${inf.l}IC-${loopNo(ui.fs)}`}
+ if((/^XIC-/.test(p.tag)||p.tag===p.s.tag0)&&inf.l!=="X"){const t=`${inf.l}IC-${numOf(src.tag)[1]||loopNo(ui.fs)}`,used=new Set(ui.fs.units.filter(u=>u!==p).map(u=>u.tag));p.tag=[t,..."ABCDEFGH"].map((x,i)=>i?t+x:x).find(x=>!used.has(x))||`${inf.l}IC-${loopNo(ui.fs)}`;p.s.tag0=p.tag}
  if(!drawing()&&src.type==="tx"&&inf.u!=="%"&&p.p.sp===(p.s.sp0??50)&&!srcOf(c,p,"sp")){const f2=flowsNow(),v=measure(compile(f2),unitBy(f2,src.id));if(Number.isFinite(v))p.p.sp=p.s.sp0=+clamp(v,inf.lo,inf.hi).toFixed(inf.d)}}
 export function commission(p,cb){ui.cmp=compile(ui.fs);const pvSrc=srcOf(ui.cmp,p,"pv"),og=ui.fs.signals.find(g=>g.a[0]===p.id&&g.a[1]==="op");if(!pvSrc||!og)return;
  if(scn()){const t=unitBy(ui.fs,og.b[0]);p.p.op=t&&t.type==="valve"?t.p.open:p.p.op;p.p.mode="MAN";p.s.I=p.p.op;p.p.cm=true;toast(`${p.tag} is in MAN. Set its tuning, then switch to AUTO`);return}
@@ -53,7 +54,7 @@ export function commission(p,cb){ui.cmp=compile(ui.fs);const pvSrc=srcOf(ui.cmp,
 /* ---------- pick mode (tap a target) ---------- */
 export function startPick(prompt,ok,done){ui.pick={prompt,ok,done};ui.sel=null;ui.connecting=null;openInsp(false);pill();ui.dirty=true}
 export function endPick(){ui.pick=null;pill();ui.dirty=true}
-export function pill(){const t=ui.pick?ui.pick.prompt:ui.connecting?(ui.connecting.k==="p"?"Drag to a matching port, or release on empty canvas to end the pipe":"Drag or tap a matching signal port"):"";$("pillT").textContent=t;$("pill").classList.toggle("on",!!t)}
+export function pill(){const c=ui.connecting,cu=c&&unitBy(ui.fs,c.u),cp=cu&&portOf(cu,c.n),t=ui.pick?ui.pick.prompt:!cp?"":c.k==="p"?"Drop the pipe on a unit, or on empty canvas to end it":c.d==="out"?`${cu.tag} ${portLabel(cu,cp)} is an output · drop it on the unit that receives it`:`${cu.tag} ${portLabel(cu,cp)} is an input · drop it on the unit that sends the signal`;$("pillT").textContent=t;$("pill").classList.toggle("on",!!t)}
 $("pillX").onclick=()=>{ui.pick=null;ui.connecting=null;pill();ui.dirty=true};
 export function pickTap(o){if(!ui.pick)return false;if(!ui.pick.ok(o)){toast("Not that one","w");return true}const p=ui.pick;ui.pick=null;pill();p.done(o);ui.dirty=true;return true}
 
@@ -118,7 +119,7 @@ export function handlePort(uid,pn){const u=unitBy(ui.fs,uid),p=portOf(u,pn);if(!
  {const why=whyNot(ui.connecting,u,p);if(why){toast(why,"w");return}}
  const c=ui.connecting,A=c.d==="out"?{u:c.u,n:c.n}:{u:uid,n:pn},B=c.d==="out"?{u:uid,n:pn}:{u:c.u,n:c.n};{const w=linkWhy(p.k,[A.u,A.n],[B.u,B.n]);if(w){toast(w,"w");return}}snap();const ua=unitBy(ui.fs,A.u),ub=unitBy(ui.fs,B.u);
  if(p.k==="p")addStream(ui.fs,ua,A.n,ub,B.n);else if(drawing()){addSignal(ui.fs,ua,A.n,ub,B.n);if(ub.type==="pid"&&B.n==="pv")adopt(ub)}
- else{addSignal(ui.fs,ua,A.n,ub,B.n);if(ub.type==="pid"&&B.n==="pv"&&ub.p.cm===false){adopt(ub);if(!ui.fs.signals.some(g=>g.a[0]===ub.id))toast(`${ub.tag} reads ${ua.tag}. Next: connect its OP to what it moves`)}for(const q of[ua,ub])if(q.type==="pid"&&q.p.cm===false){ui.cmp=compile(ui.fs);if(srcOf(ui.cmp,q,"pv")&&ui.fs.signals.some(g=>g.a[0]===q.id&&g.a[1]==="op"))commission(q)}}
+ else{addSignal(ui.fs,ua,A.n,ub,B.n);if(ub.type==="pid"&&B.n==="pv"&&(ub.p.cm===false||ub.tag===ub.s.tag0)){adopt(ub);if(!ui.fs.signals.some(g=>g.a[0]===ub.id))toast(`${ub.tag} reads ${ua.tag}. Next: connect its OP to what it moves`)}for(const q of[ua,ub])if(q.type==="pid"&&q.p.cm===false){ui.cmp=compile(ui.fs);if(srcOf(ui.cmp,q,"pv")&&ui.fs.signals.some(g=>g.a[0]===q.id&&g.a[1]==="op"))commission(q)}}
  ui.connecting=null;changed();pill()}
 export function del(){if(!editable())return;const us=selectedUnits();const ls=new Set(selectedLinks());if(!ui.sel&&!us.length)return;{const no=[...us,...[...ls].map(id=>({id}))].map(editWhy).find(w=>w);if(no){toast(no,"w");return}}snap();
  for(const u of us){

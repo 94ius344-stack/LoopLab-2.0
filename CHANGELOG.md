@@ -2,6 +2,15 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.5 (2026-12-10)
+
+- Inputs and outputs are easy to tell apart: an output is a solid blue arrow leaving the unit, an input a hollow arrow entering it. Signal ports carry their name (PV, SP, OP, Open %, Trip).
+- The selected unit shows its ports, and control blocks show the ends that are still open. Ctrl still shows every port.
+- A pipe or signal can be released anywhere on a unit and takes the port that fits. A line from input to input (or output to output) is turned round where the meaning is clear, with a message. A transmitter released on a valve is explained instead of connected.
+- While a line is drawn only sensible targets light up, and the prompt names both ends.
+- A controller whose tag was set automatically follows when another transmitter is connected.
+- Fixed: a quick click after a connection could hit ports that were no longer shown.
+
 ### Test release 2.0.0-beta.4 (2026-12-10)
 
 - A new controller takes its type and loop number as soon as a transmitter is connected to its PV: XIC-102 on LT-101 becomes LIC-101. Before, this waited for the OP connection and never happened in assignments. A tag that exists already gets a letter (LIC-401A); a tag you chose stays.

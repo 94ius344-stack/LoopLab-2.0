@@ -35,7 +35,7 @@ function preSolve(){if(!ui.fs||!building()||!ui.fs.units.length||drawing())retur
 /** After any change to the sheet. In a scenario the change is checked at once and put back if it is not allowed. */
 export function changed(quiet){if(scn()){quiet=true;const no=sync();if(no.length)toast(no[0],"w")}ui.cmp=compile(ui.fs);ui.fs.units.forEach(u=>initState(u));if(!quiet&&!drawing())feedRule();ui.mod=true;ui.dirty=true;ui.issues=check();chip();renderInsp();if(building()){clearTimeout(ui.psT);ui.psT=setTimeout(preSolve,250)}}
 /** Selects one item (or nothing). The multi-selection is cleared unless keep is true. */
-export function select(o,keep){ui.sel=o;if(!keep){ui.msel=[];ui.lsel=[]}ui.noz=null;ui.connecting=null;ui.dirty=true;renderInsp();if(!building())renderTags();poke();if(o&&mobile())setTimeout(()=>{const u=o.u?unitBy(ui.fs,o.u):null;if(u)ensureVisible(u)},60)}
+export function select(o,keep){ui.sel=o;if(!keep){ui.msel=[];ui.lsel=[]}ui.noz=null;ui.connecting=null;if(!ui.pick)$("pill").classList.remove("on");ui.dirty=true;renderInsp();if(!building())renderTags();poke();if(o&&mobile())setTimeout(()=>{const u=o.u?unitBy(ui.fs,o.u):null;if(u)ensureVisible(u)},60)}
 /** Units in the selection (primary + multi), in sheet order. */
 export function selectedUnits(){if(!ui.fs)return[];const ids=new Set(ui.msel);if(ui.sel&&ui.sel.u)ids.add(ui.sel.u);return ui.fs.units.filter(u=>ids.has(u.id))}
 /** Adds or removes a unit from the multi-selection (Ctrl/Shift+click). */

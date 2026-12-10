@@ -2,9 +2,10 @@
    LoopLab — Process Control Training & Simulation. */
 /* Canvas pointer input: select (click, Ctrl/Shift+click, rectangle over units, pipes and signals), drag one or many
    units, move nozzles, pan (middle or right button; touch), pinch, wheel zoom. Keyboard shortcuts are handled centrally (shell.js → commands). */
-import { clamp, unitBy, boxOf, attachNearest, boxFor, portOf, ports, route, segHits, hasNozzles, shellAt } from "../engine.js";
+import { clamp, unitBy, boxOf, attachNearest, boxFor, portOf, route, segHits, hasNozzles, shellAt } from "../engine.js";
 import { ui, $, mobile, building, cv, settings } from "./state.js";
-import { applyCam, whyNot, isFree } from "./canvas.js";
+import { resolveDrop, portLabel } from "../flowsheet/wiring.js";
+import { applyCam, renderAll, whyNot } from "./canvas.js";
 import { snap, changed, select, selectedUnits, selectedLinks, toggleSel, toggleLink, setSel, toWorld } from "./edit.js";
 import { pill, pickTap, handlePort, dropOpen, freshRange } from "./build.js";
 import { inRect } from "../app/arrange.js";
@@ -33,10 +34,11 @@ cv.addEventListener("contextmenu",e=>{if(panned){panned=false;e.preventDefault()
 cv.addEventListener("pointerdown",e=>{if(!ui.fs)return;if(e.pointerType==="mouse")ptrs.clear();panned=false;
  if(e.button===1||e.button===2){if(e.button===1)e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});pan={x:e.clientX,y:e.clientY,cx:ui.cam.x,cy:ui.cam.y,moved:false,btn:e.button};return}try{cv.setPointerCapture(e.pointerId)}catch(_){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,c:{...ui.cam}};drag=null;pan=null;box=null;return}
- const t=e.target,multi=e.ctrlKey||e.metaKey||e.shiftKey;
+ let t=e.target;if(ui.dirty){renderAll();t=document.elementFromPoint(e.clientX,e.clientY)||t}const multi=e.ctrlKey||e.metaKey||e.shiftKey;
  if(ui.pick){pan={x:e.clientX,y:e.clientY,cx:ui.cam.x,cy:ui.cam.y,moved:false,tap:t};return}
- const pt=t.closest("[data-pt]");if(pt&&editable()){const[a,b]=pt.dataset.pt.split("|");if(ui.noz&&!ui.connecting){const u=unitBy(ui.fs,a),w=editWhy(u);if(w){toast(w,"w");return}noz={u,n:b,moved:false};return}const was=ui.connecting;handlePort(a,b);if(!was&&ui.connecting)portDown={u:a,n:b,sx:e.clientX,sy:e.clientY,moved:false};return}
+ const pt=t.closest("[data-pt]");if(pt&&editable()){const near=ui.noz?null:portAt(e.clientX,e.clientY),[a,b]=near?[near.u.id,near.p.n]:pt.dataset.pt.split("|");if(ui.noz&&!ui.connecting){const u=unitBy(ui.fs,a),w=editWhy(u);if(w){toast(w,"w");return}noz={u,n:b,moved:false};return}if(ui.connecting){const t=aim(e.clientX,e.clientY);if(!t||t.self)stop();else finish(t);return}handlePort(a,b);if(ui.connecting)portDown={u:a,n:b,sx:e.clientX,sy:e.clientY,moved:false};return}
  const un=t.closest("[data-u]");if(un){const u=unitBy(ui.fs,un.dataset.u);if(u){
+  if(ui.connecting){const t=aim(e.clientX,e.clientY);if(!t||t.self)stop();else finish(t);return}
   if(multi){toggleSel(u.id);return}
   const group=selectedUnits().some(x=>x.id===u.id)&&selectedUnits().length>1?selectedUnits():[u];
   drag={u,group,start:group.map(x=>({u:x,x:x.x,y:x.y})),sx:e.clientX,sy:e.clientY,moved:false};return}}
@@ -53,31 +55,34 @@ cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(
   const p0=drag.start.find(s=>s.u===drag.u),mx=grid(p0.x+dx/ui.cam.k)-p0.x,my=grid(p0.y+dy/ui.cam.k)-p0.y;for(const s of drag.start){s.u.x=s.x+mx;s.u.y=s.y+my}drawGuides(drag.u);ui.dirty=true;return}   // one step for the whole group, so it keeps its shape
  if(pan){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(!pan.moved&&Math.hypot(dx,dy)<6)return;if(!pan.moved&&pan.btn){try{cv.setPointerCapture(e.pointerId)}catch(_){}panned=pan.btn===2}pan.moved=true;ui.cam.x=pan.cx+dx;ui.cam.y=pan.cy+dy;applyCam()}});
 /* rubber-band wire while a port is dragged. Port under the pointer, looking through overlays (prompt banner, ghost). */
-const portAt=(x,y)=>{for(const el of document.elementsFromPoint(x,y)){const p=el.closest&&el.closest("[data-pt]");if(p)return p}return null};
-/* The wire being drawn snaps to the port under the pointer: accent = will connect, red = will not (reason in the pill). */
-function drawWire(e){const c=ui.connecting;if(!c)return;const u=unitBy(ui.fs,c.u),p=u&&portOf(u,c.n);if(!p)return;let w=toWorld(e.clientX,e.clientY),st="";
- const hit=portAt(e.clientX,e.clientY);
- if(hit){const[a,b]=hit.dataset.pt.split("|"),tu=unitBy(ui.fs,a),tp=tu&&portOf(tu,b);if(tp&&!(a===c.u&&b===c.n)){const why=whyNot(c,tu,tp);w={x:tp.x,y:tp.y};st=why?" bad":" good";$("pillT").textContent=why||"Release to connect"}}
+const portAt=(x,y)=>{const w=toWorld(x,y);let best=null,d=1e9;for(const el of document.elementsFromPoint(x,y)){const e=el.closest&&el.closest("[data-pt]");if(!e)continue;const[a,b]=e.dataset.pt.split("|"),u=unitBy(ui.fs,a),p=u&&portOf(u,b);if(!p)continue;const q=Math.hypot(p.x-w.x,p.y-w.y);if(q<d){d=q;best={u,p}}}return best};   // areas overlap: the nearest port counts
+const unitAt=w=>{let best=null,d=1e9;for(const u of ui.fs.units){if(u.type==="area"||u.type==="note"||u.type==="arrow")continue;const b=boxOf(u,10);if(w.x<b[0]||w.x>b[2]||w.y<b[1]||w.y>b[3])continue;const q=Math.hypot(u.x-w.x,u.y-w.y);if(q<d){d=q;best=u}}return best};
+/* Where the line would end if it were released here: on a port, or anywhere on a unit. */
+/* The body of a unit means the port that fits; only the arrow outside it means that very port. */
+function aim(x,y){const c=ui.connecting,w=toWorld(x,y),body=unitAt(w),b=body&&boxOf(body,-4),deep=b&&w.x>b[0]&&w.x<b[2]&&w.y>b[1]&&w.y<b[3],h=deep?null:portAt(x,y),u=h?h.u:body;if(!c||!u)return null;if(u.id===c.u)return{self:true};return{w,on:!!h,...resolveDrop(ui.fs,c,u,h&&h.p,w,whyNot)}}
+const stop=()=>{ui.connecting=null;ui.dirty=true;pill()};
+/* Makes the connection aimed at. */
+function finish(t){if(t.why){toast(t.why,"w");return false}const n=ui.fs.streams.length;ui.connecting=t.c;handlePort(t.u.id,t.n);if(ui.connecting){stop();return false}if(t.note)toast(t.note);
+ if(t.c.k==="p"&&ui.fs.streams.length>n&&hasNozzles(t.u)&&!editWhy(t.u)){const p=portOf(t.u,t.n);if(p&&Math.hypot(p.x-t.w.x,p.y-t.w.y)>12&&!t.on){t.u.np={...t.u.np,[t.n]:shellAt(t.u,t.w.x,t.w.y)};ui.dirty=true}}return true}
+/* The wire being drawn snaps to where it will end: accent = will connect, red = will not (reason in the pill). */
+function drawWire(e){const c=ui.connecting;if(!c)return;const u=unitBy(ui.fs,c.u),p=u&&portOf(u,c.n);if(!p)return;let a=p,w=toWorld(e.clientX,e.clientY),st="";
+ const t=aim(e.clientX,e.clientY);
+ if(t&&!t.self){if(t.why){st=" bad";$("pillT").textContent=t.why}else{const A=unitBy(ui.fs,t.c.u),pa=portOf(A,t.c.n),pb=portOf(t.u,t.n),s=t.c.d==="out",nm=(U,P)=>`${U.tag} ${portLabel(U,P)}`.trim();st=" good";a=pa;w=pb;$("pillT").textContent=`Release: ${s?nm(A,pa):nm(t.u,pb)} → ${s?nm(t.u,pb):nm(A,pa)}`}}
  else pill();
- $("ghost").innerHTML=`<line class="wire ${c.k}${st}" x1="${p.x}" y1="${p.y}" x2="${w.x}" y2="${w.y}"/>`}
+ $("ghost").innerHTML=`<line class="wire ${c.k}${st}" x1="${a.x}" y1="${a.y}" x2="${w.x}" y2="${w.y}"/>`}
 /* Hold Ctrl while the sheet can be edited to show every port. */
 const setNoz=on=>{on=!!(on&&ui.fs&&editable()&&$("sheet").classList.contains("on"));if((ui.noz===true)!==on&&!(ui.noz&&ui.noz!==true)){ui.noz=on||null;ui.dirty=true}};
 const setPorts=on=>{on=!!(on&&ui.fs&&editable()&&$("sheet").classList.contains("on"));if(ui.ports!==on){ui.ports=on;ui.dirty=true}};
 window.addEventListener("keydown",e=>{if(e.key==="Alt"&&ui.fs&&$("sheet").classList.contains("on")){e.preventDefault();setNoz(true);return}if(e.key==="Control"&&!e.repeat){const t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;setPorts(true)}else if(!e.ctrlKey)setPorts(false)});
 window.addEventListener("keyup",e=>{if(e.key==="Control")setPorts(false);if(e.key==="Alt")setNoz(false)});
 window.addEventListener("blur",()=>{setPorts(false);setNoz(false)});
-/* A pipe released on a vessel takes a free nozzle of the right direction and moves it to that point of the shell. */
-function dropVessel(el,w){const d=el&&el.closest&&el.closest("[data-u]"),u=d&&unitBy(ui.fs,d.dataset.u),c=ui.connecting;if(!u||!c||c.k!=="p"||u.id===c.u||!hasNozzles(u))return false;
- const L=ports(u).filter(p=>p.k==="p"&&p.d!==c.d&&isFree(u,p)).sort((a,b)=>Math.hypot(a.x-w.x,a.y-w.y)-Math.hypot(b.x-w.x,b.y-w.y));if(!L.length){toast(`Every ${c.d==="out"?"inlet":"outlet"} of ${u.tag} is in use`,"w");return false}
- const n=ui.fs.streams.length;handlePort(u.id,L[0].n);if(ui.fs.streams.length===n)return false;if(!editWhy(u)&&Math.hypot(L[0].x-w.x,L[0].y-w.y)>12){u.np={...u.np,[L[0].n]:shellAt(u,w.x,w.y)};ui.dirty=true}return true}
 export function pUp(e){ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}
  if(noz){const m=noz.moved;noz=null;if(m)changed(true);return}
  if(box){const q=box;box=null;drawBand();if(!q.moved){if(ui.connecting){ui.connecting=null;ui.dirty=true;pill()}else if(!q.add&&(ui.sel||ui.msel.length||ui.noz))select(null);return}
   const a=toWorld(q.x0,q.y0),b=toWorld(q.x1,q.y1),r={x0:a.x,y0:a.y,x1:b.x,y1:b.y},u0=q.add?selectedUnits().map(u=>u.id):[],l0=q.add?selectedLinks():[];setSel([...new Set([...u0,...unitsIn(r)])],null,[...new Set([...l0,...linksIn(r)])]);return}
- if(portDown){const p0=portDown;portDown=null;$("ghost").innerHTML="";const el=document.elementFromPoint(e.clientX,e.clientY),pt=portAt(e.clientX,e.clientY);
-  if(pt&&ui.connecting){const[a,b]=pt.dataset.pt.split("|");if(a!==p0.u||b!==p0.n){handlePort(a,b);if(p0.moved&&ui.connecting){ui.connecting=null;ui.dirty=true;pill()}}return}
-  if(p0.moved&&ui.connecting){const w=toWorld(e.clientX,e.clientY),open=el&&el.closest&&el.closest("#cv")&&!el.closest("[data-u]");if(!(open&&dropOpen(w.x,w.y))&&!dropVessel(el,w)){ui.connecting=null;ui.dirty=true;pill()}}
-  return}
+ if(portDown){const p0=portDown;portDown=null;$("ghost").innerHTML="";if(!p0.moved||!ui.connecting)return;   // a tap on a port: the next tap ends the line
+  const t=aim(e.clientX,e.clientY);if(t){if(t.self||!finish(t))stop();return}
+  const el=document.elementFromPoint(e.clientX,e.clientY),w=toWorld(e.clientX,e.clientY);if(!(el&&el.closest&&el.closest("#cv")&&dropOpen(w.x,w.y)))stop();return}
  if(drag){const u=drag.u;$("ghost").innerHTML="";if(!drag.moved){select({u:u.id});const now=performance.now(),twice=last.id===u.id&&now-last.t<400;last={id:twice?"":u.id,t:now};if(twice)openSpec(u)}else{for(const s of drag.start){const x=s.u;if(x.type==="tx"){const old=x.p.tg;if(!attachNearest(ui.fs,x,x.x,x.y,200))x.p.tg=old;else if(!old)freshRange(x)}}changed(true)}drag=null}
  else if(pan){if(!pan.moved&&!pan.btn){if(pan.tap){const t=pan.tap,un=t.closest&&t.closest("[data-u]"),st=t.closest&&t.closest("[data-s]");if(un)pickTap({u:unitBy(ui.fs,un.dataset.u)});else if(st)pickTap({s:ui.fs.streams.find(x=>x.id===st.dataset.s)})}
   else if(ui.connecting){ui.connecting=null;ui.dirty=true;pill()}else if(ui.sel||ui.msel.length)select(null)}pan=null}}

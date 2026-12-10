@@ -250,7 +250,7 @@ function status() {
   const e = (ui.issues || []).filter(i => i.l === "err").length, w = (ui.issues || []).filter(i => i.l === "warn").length;
   setS("sbChk", x.build && !x.draw ? (e ? `${e} error${e > 1 ? "s" : ""}` : w ? `${w} warning${w > 1 ? "s" : ""}` : "Checks OK") : "", e ? "e" : w ? "w" : "");
   const nS = x.msel.length + x.lsel.length + 1, S = nS > 1 ? `${nS} selected` : x.unit ? `${x.unit.tag}` : x.sel && x.sel.s ? "Pipe" : x.sel && x.sel.g ? "Signal" : "";
-  setS("sbSel", S || (editable() && !ui.connecting && !ui.pick ? "Hold Ctrl to show ports" : ""), S ? "" : "hint"); setS("sbZoom", `${Math.round(ui.cam.k * 100)}%`);
+  setS("sbSel", S || (editable() && !ui.connecting && !ui.pick ? "Click a unit to see its ports · Ctrl shows all" : ""), S ? "" : "hint"); setS("sbZoom", `${Math.round(ui.cam.k * 100)}%`);
   setS("sbEng", ui.engErr ? "Engine stopped" : f.units.some(u => u.fault) && !ui.task && !ui.exam ? `Engine OK · ${f.units.filter(u => u.fault).length} fault(s) injected` : "Engine OK", ui.engErr ? "e" : "", ui.engErr || "Pressure–flow network solver, fixed 0.1 s step");
   const c = $("almCnt"); if (c) { c.hidden = !n; c.textContent = n }
  }

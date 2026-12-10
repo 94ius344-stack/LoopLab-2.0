@@ -14,7 +14,7 @@ LoopLab is a teaching simulator. It is not a design tool; see [docs/ENGINEERING_
   - PID, ratio, split-range, selector, lead–lag and summing blocks
   - transmitters, logic, interlocks, trips and ESD
 
-  Hold **Ctrl** to show ports, drag port to port to connect, and release on empty canvas to end a pipe in a product.
+  Click a unit to see its ports (solid arrow: output, hollow arrow: input; **Ctrl** shows all), drag from an output onto the next unit to connect, and release on empty canvas to end a pipe in a product.
 - **Run and analyse:**
   - run at 1×, 5× or 20×
   - inject disturbances, faults and loss of power, instrument air or cooling water

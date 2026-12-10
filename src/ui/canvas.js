@@ -2,6 +2,7 @@
    LoopLab — Process Control Training & Simulation. */
 /* Flowsheet SVG rendering and live value updates. */
 import { TYPES, VARS, PATM, clamp, pHOf, unitBy, vmax, ports, boxOf, route, nearestOnPoly, srcOf, info, fromPct, boxFor, hasNozzles } from "../engine.js";
+import { wants, openPorts, portLabel } from "../flowsheet/wiring.js";
 import { unitSvg, esc } from "./symbols.js";
 import { ui, $, fmt, pd, building, mobile, settings } from "./state.js";
 import { board, editable, linkWhy, boardLevel, boardText, command } from "./access.js";
@@ -21,6 +22,19 @@ export function whyNot(c,u,p){if(u.id===c.u)return"A unit cannot be piped or wir
 export function midOf(pts){let best=-1,bi=0;for(let i=0;i<pts.length-1;i++){const l=Math.abs(pts[i+1].x-pts[i].x)+Math.abs(pts[i+1].y-pts[i].y);if(l>best){best=l;bi=i}}const A=pts[bi],B=pts[bi+1];return{x:(A.x+B.x)/2,y:(A.y+B.y)/2,h:A.y===B.y}}
 export function anchorOf(tx){const id=tx.p.tg;const s=ui.fs.streams.find(x=>x.id===id);if(s){s._p=route(ui.fs,s.a,s.b);if(s._p.length<2)return null;const n=nearestOnPoly(s._p,tx.x,tx.y);return{x:n.x,y:n.y}}
  const t=unitBy(ui.fs,id);if(!t)return null;const b=boxOf(t);return{x:clamp(tx.x,b[0],b[2]),y:clamp(tx.y,b[1],b[3])}}
+/* Signal ports under a unit are drawn from the side: the tag is written below. */
+/* Ports. An output is a solid arrow that leaves the unit, an input a hollow arrow that enters it; signal ports carry their name.
+   Shown for the selected unit, for control blocks with open ends, for everything while Ctrl is held; while a line is drawn, only where it can end. */
+function portsSvg(){const c=ui.connecting,all=ui.ports||settings.get("ports")==="always",k=ui.cam.k,from=c&&unitBy(ui.fs,c.u),W=c&&c.k==="s"&&c.d==="out"&&from?wants(ui.fs,from):null;let h="";
+ for(const u of ui.fs.units){const me=ui.sel&&ui.sel.u===u.id&&!ui.msel.some(id=>id!==u.id),nz=ui.noz===u.id||(ui.noz===true&&hasNozzles(u));if(ui.noz&&!c&&!nz)continue;
+  const open=!c&&!nz&&!all&&!me&&ui.fs.view!=="draw"?openPorts(ui.fs,u).map(p=>p.n):null;if(open&&!open.length)continue;
+  for(const p0 of ports(u)){const p=p0.k==="s"&&p0.ny>0?{...p0,nx:1,ny:0,x:p0.x+3,y:p0.y+2}:p0,org=c&&c.u===u.id&&c.n===p.n,ok=c&&!org&&compatible(c,u,p);if(open&&!open.includes(p.n))continue;if(nz&&!c&&p.k!=="p")continue;if(!c&&!nz&&p.k==="p"&&!isFree(u,p))continue;
+   if(c&&!ok&&!org&&(p.k!==c.k||u.id===c.u))continue;const faint=c&&!ok&&!org,good=ok&&(!W||W.includes(p.n)),z=good||org?1.35:1,r=c||nz?Math.max(11,(nz&&!c?13:20)/k):mobile()?Math.max(11,18/k):Math.max(8,9/k),o=c||nz?0:r;
+   if(!faint&&(!ok||good)){const a=Math.atan2(p.ny,p.nx)*180/Math.PI+(p.d==="in"?180:0),q=7*z,t=portLabel(u,p),tx=p.x+p.nx*(q*2+3),ty=p.y+p.ny*(q*2+3)+(p.ny>0?6:p.ny<0?0:2.8);
+    h+=`<path class="pt ${p.k} ${p.d}${good||org?" ok":""}" transform="translate(${p.x+p.nx*q} ${p.y+p.ny*q}) rotate(${a}) scale(${z})" d="M-4.5 -4.5L5 0L-4.5 4.5Z"/>`;
+    if(t)h+=`<text class="ptl${good||org?" ok":""}" x="${tx}" y="${ty}" text-anchor="${p.nx>0?"start":p.nx<0?"end":"middle"}">${esc(t)}</text>`}
+   h+=`<circle class="pth${nz?" nz":""}" data-pt="${u.id}|${p.n}" cx="${p.x+p.nx*o}" cy="${p.y+p.ny*o}" r="${faint||(ok&&!good)?Math.max(6,10/k):r}"><title>${esc(u.tag)} · ${p.k==="p"?(p.d==="out"?"outlet":"inlet"):`${esc(portLabel(u,p))} · ${p.d==="out"?"output":"input"}`}</title></circle>`}}
+ return h}
 export const candU=u=>ui.pick&&ui.pick.ok({u}),candS=s=>ui.pick&&ui.pick.ok({s});
 export function renderAll(){if(!ui.fs)return;let h=`<rect x="-8000" y="-8000" width="16000" height="16000" fill="url(#gp)"/>`;
  const badge={};if(building())ui.issues.forEach(i=>{if(i.id&&i.l!=="info")badge[i.id]=badge[i.id]==="err"?"err":i.l});const am={};if(!building())ui.alms.forEach(a=>{am[a.id]=Math.max(am[a.id]||0,a.sev)});
@@ -36,10 +50,7 @@ export function renderAll(){if(!ui.fs)return;let h=`<rect x="-8000" y="-8000" wi
   if(badge[u.id])h+=`<g class="badge" transform="translate(${bx} ${by})"><rect x="-7" y="-7" width="14" height="14" rx="2" class="${badge[u.id]==="err"?"f-crit":"bg-panel"}" style="stroke:var(--${badge[u.id]==="err"?"crit":"warn"});stroke-width:1.5"/><text y="4" text-anchor="middle" font-size="10" font-weight="800" style="fill:var(--${badge[u.id]==="err"?"bg-panel":"warn"})">!</text></g>`;
   if(am[u.id])h+=am[u.id]>=2?`<g class="badge" transform="translate(${bx} ${by})"><path d="M0 -9L9 0L0 9L-9 0Z" class="f-crit"/><text y="3.5" text-anchor="middle" font-size="9" font-weight="800" class="f-ink">1</text></g>`:`<g class="badge" transform="translate(${bx} ${by})"><path d="M0 -9L9 7H-9Z" class="f-alarm"/><text y="5" text-anchor="middle" font-size="9" font-weight="800" class="f-ink">2</text></g>`;
   h+=`</g>`}
- if(editable()&&!ui.pick){const rr=(ui.ports||ui.noz||settings.get("ports")==="always")&&!ui.connecting?Math.max(8,13/ui.cam.k):Math.max(11,22/ui.cam.k);for(const u of ui.fs.units){const me=ui.sel&&ui.sel.u===u.id&&mobile(),nz=ui.noz===u.id||(ui.noz===true&&hasNozzles(u));if(ui.noz&&!ui.connecting&&!nz)continue;if(!me&&!nz&&!ui.connecting&&!ui.ports&&settings.get("ports")!=="always")continue;for(const p of ports(u)){const ok=ui.connecting&&compatible(ui.connecting,u,p),org=ui.connecting&&ui.connecting.u===u.id&&ui.connecting.n===p.n,no=ui.connecting&&!ok&&!org;
-   if(no&&(p.k!==ui.connecting.k||u.id===ui.connecting.u))continue;if(nz&&p.k!=="p")continue;if(!ui.connecting&&!nz&&!isFree(u,p)&&p.k==="p")continue;
-   // outlets are solid, inlets hollow; while drawing, valid targets are large and accented, used/same-direction ports faint
-   h+=`<circle class="pt ${p.k} ${p.d}${ok||org?" ok":""}${no?" no":""}" cx="${p.x}" cy="${p.y}" r="${ok||org?6:no?2.6:p.k==="p"?4.2:3.4}"/><circle class="pth${nz?" nz":""}" data-pt="${u.id}|${p.n}" cx="${p.x}" cy="${p.y}" r="${no?Math.max(6,10/ui.cam.k):rr}"><title>${esc(u.tag)} · ${p.k==="p"?(p.d==="out"?"outlet":"inlet"):(p.d==="out"?"signal out":"signal in")} ${esc(p.n)}</title></circle>`}}}
+ if(editable()&&!ui.pick)h+=portsSvg();
  $("world").innerHTML=h;applyCam();ui.dirty=false;updateDyn()}
 export function applyCam(){const t=`translate(${ui.cam.x} ${ui.cam.y}) scale(${ui.cam.k})`;$("world").setAttribute("transform",t);$("ghost").setAttribute("transform",t)}
 export const setT=(id,t,c)=>{const e=document.getElementById(id);if(e){if(e.textContent!==t)e.textContent=t;if(c)e.style.fill=c}};
