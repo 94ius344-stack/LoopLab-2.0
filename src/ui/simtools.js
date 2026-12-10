@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Free-sandbox tools for Run mode: step disturbances on operating values, and fault injection / repair using
-   the same fault models as the troubleshooting scenarios (core/faults.js). Not offered in lessons or exams. */
+   the same fault models as events and exams (core/faults.js). Not offered in lessons or exams. */
 import { holdDesign } from "../core/materials.js";
 import { FAULTS, faultsFor, setFault, repair, unitBy, setUtil, utilOff, UTILS } from "../engine.js";
 import { triggerRule } from "../core/rules.js";
@@ -65,7 +65,7 @@ export function fixAll() { if (!sandbox()) return 0; const L = ui.fs ? ui.fs.uni
 export function faultM() {
  const U = ui.fs.units.filter(faultable).sort((a, b) => a.tag.localeCompare(b.tag)); if (!U.length) { toast("No equipment on this sheet can fail (add a transmitter, valve, pump or other equipment)", "w"); return }
  const sel = ui.sel && ui.sel.u && U.find(u => u.id === ui.sel.u) || U[0];
- modal(`<h3>Inject a fault</h3><p class="msg">The fault starts now, using the same models as the troubleshooting scenarios. Repair it from the Simulation tab or the unit's ribbon tab.</p>
+ modal(`<h3>Inject a fault</h3><p class="msg">The fault starts now, as it would in an event. Repair it from the Simulation tab or the unit's ribbon tab.</p>
 <div class="row"><label>Unit</label><select id="fiU">${U.map(u => `<option value="${u.id}"${u === sel ? " selected" : ""}>${esc(u.tag)}${u.fault ? " (faulted)" : ""}</option>`).join("")}</select></div>
 <div class="row"><label>Fault</label><select id="fiK"></select></div>
 <div class="btns"><button data-mclose>Cancel</button><button class="bad" data-figo>Inject fault</button></div>`); fillF()

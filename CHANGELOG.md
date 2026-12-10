@@ -2,6 +2,26 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.2 (2026-12-10)
+
+**Grading**
+- New assignments judge the design, not the student's run: LoopLab puts the design on a fresh plant, waits until it is steady and runs a standard test. The same design gives the same result whenever it is handed in.
+- Verdicts are achieved, just missed (within 10 %), not achieved or cannot be judged. No partial points. A trip that does its job is not a violation. No verdict when the simulation is in doubt.
+- The instructor can change each verdict, and the score follows. Students can explain their design; LoopLab does not mark the text.
+- Exams made earlier keep their rules.
+
+**Assignments**
+- The ten troubleshooting scenarios are removed, and so is the field crew (it remains only in older exam files).
+- 13 new assignments in order of difficulty, with Test, Watch the test, hints, one possible solution and a question to think about. Each can be copied into the builder or opened as a project.
+
+**Examples**
+- Edit example, Save (your version), Restore original. Disturbance buttons say when their equipment was removed.
+
+**Fixed**
+- A transmitter placed first and then dragged onto its vessel kept the range 0–20; it now gets the range of what it measures.
+- A quick drag from the Equipment panel was lost.
+- Properties showed AUTO after a controller had gone to MAN because it had no measurement.
+
 ### Test release 2.0.0-beta.1 (2026-12-10)
 
 - One LoopLab.exe with the whole app inside; the separate app folder is gone. The program refuses to start when its copyright notice or contents were changed.

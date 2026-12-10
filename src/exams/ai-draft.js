@@ -31,6 +31,8 @@ ${String(idea).trim()}
 
 PRINCIPLES
 - Define the engineering problem and what a good result is. Do not prescribe the solution, and do not write objectives that only one control strategy can meet.
+- The student builds and experiments freely. Then the design is put on a fresh plant, left alone until steady, and the events run as a test of "run_minutes". Objectives judge that test only, so nobody operates the plant during it.
+- A fault is something the design must survive. Nobody repairs it.
 - Use only the equipment, ports, values, faults and tests listed below. If part of the idea cannot be represented, leave it out and say so in "not_representable".
 - The simulator handles liquid flow, tank level, temperature, strong acid/strong base pH without buffering, a generic composition tracer, isothermal gas pressure in drums, PID and logic. It has no reactions, boiling, two-phase flow, density differences or reverse flow.
 
@@ -52,7 +54,7 @@ JSON FORMAT
  "plant": { "units": [{"tag":"TK-101","type":"tank","p":{"L0":50}}], "pipes": [["FEED-1.out","TK-101.in1"]], "signals": [["LT-101.out","LIC-101.pv"]], "measures": {"LT-101":"TK-101","FT-101":"pipe FEED-1.out"} },
  "events": [{"name":"Feed rises","at":300 (s, or null),"after":"name of another event or empty","delay":0,"when":[{"tag":"TK-101","k":"L","op":">","x":80}],"hold":0,"do":[{"k":"set","tag":"FEED-1","f":"F","v":8,"r":30 (ramp s)},{"k":"fault","tag":"P-101","f":"ptrip"},{"k":"util","f":"power","v":false},{"k":"note","v":"message to the operator"}]}],
  "objectives": [{"tag":"TK-101","k":"L","test":"range","lo":20,"hi":80,"need":95}, …, {"safety":true}],
- "allow": {"operate":[${Object.keys(OPS).map(k => `"${k}"`).join(",")}],"add":[${Object.keys(ADDS).map(k => `"${k}"`).join(",")}],"change_plant":false,"protect":["tags the student may not change"],"field_crew":true,"max":{"pump":1}},
+ "allow": {"operate":[${Object.keys(OPS).map(k => `"${k}"`).join(",")}],"add":[${Object.keys(ADDS).map(k => `"${k}"`).join(",")}],"change_plant":false,"protect":["tags the student may not change"],"max":{"pump":1}},
  "not_representable": ["…"], "assumptions": ["…"]
 }
 TESTS: ${Object.entries({ range: "lo and/or hi, need (% of the time)", end: "lo and/or hi", settle: "x, tol, by (s)", dev: "x, tol", stable: "tol", recover: "lo and/or hi, within (s)", total: "lo and/or hi in m³ or kWh, for flows and duties" }).map(([k, d]) => `${k} (${TESTS[k]}): ${d}`).join("; ")}. Every test may have "from" and "to" (s). Instead of a tag you may use ${Object.entries(GROUPS).map(([k, l]) => `${k} (${l.toLowerCase()})`).join(", ")}.
@@ -96,7 +98,7 @@ export function readDraft(text, fs) {
   const r = { type: "req", tag: txt(o.tag, 24), k: txt(o.k, 8), test: o.test }; for (const k of ["lo", "hi", "x", "tol", "by", "within", "need", "from", "to"]) if (typeof o[k] === "number" && isFinite(o[k])) r[k] = o[k]; if (o.when && typeof o.when === "object") r.when = { tag: txt(o.when.tag, 24), k: txt(o.when.k, 8), op: o.when.op, x: o.when.x }; obj.push(r)
  }
  const A = J.allow || {}, tags = plant.units.map(u => u.tag), pick = (L, D, all, w) => Array.isArray(L) ? L.filter(k => Object.hasOwn(all, k) || (bad.push(`Unknown permission “${txt(k, 20)}” (${w})`), false)) : D;
- const allow = { ops: pick(A.operate, EXAM_DEFAULT.ops.slice(), OPS, "operate"), add: pick(A.add, EXAM_DEFAULT.add.slice(), ADDS, "add"), maint: A.field_crew !== false, lock: [] }; if (A.change_plant) { allow.edit = true; allow.keep = list(A.protect).map(t => txt(t, 24)).filter(t => tags.includes(t)) } if (!plant.units.length && !allow.add.includes("plant")) allow.add = Object.keys(ADDS);
+ const allow = { ops: pick(A.operate, EXAM_DEFAULT.ops.slice(), OPS, "operate"), add: pick(A.add, EXAM_DEFAULT.add.slice(), ADDS, "add"), maint: false, see: true, lock: [] }; if (A.change_plant) { allow.edit = true; allow.keep = list(A.protect).map(t => txt(t, 24)).filter(t => tags.includes(t)) } if (!plant.units.length && !allow.add.includes("plant")) allow.add = Object.keys(ADDS);
  if (A.max && typeof A.max === "object") { const m = {}; for (const [k, n] of Object.entries(A.max)) if (USE.includes(k) && Number.isInteger(n) && n >= 0) m[k] = n; if (Object.keys(m).length) allow.max = m }
- return { draft: { title: txt(J.title, 80), brief: txt(J.problem, 4000), sheet: JSON.parse(JSON.stringify(plant)), limit: limitS, clock, rules: clean, objectives: obj, allow, draft: true }, problems: [...new Set(bad)], limits: list(J.not_representable).map(x => txt(x, 300)).filter(Boolean).slice(0, 20), assumptions: list(J.assumptions).map(x => txt(x, 300)).filter(Boolean).slice(0, 20) }
+ return { draft: { title: txt(J.title, 80), brief: txt(J.problem, 4000), sheet: JSON.parse(JSON.stringify(plant)), limit: limitS, clock, rules: clean, objectives: obj, allow, draft: true, judge: "design" }, problems: [...new Set(bad)], limits: list(J.not_representable).map(x => txt(x, 300)).filter(Boolean).slice(0, 20), assumptions: list(J.assumptions).map(x => txt(x, 300)).filter(Boolean).slice(0, 20) }
 }

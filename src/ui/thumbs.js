@@ -8,14 +8,18 @@ import { sanitize } from "./state.js";
 import { ico } from "./icons.js";
 import { ALL_SCN } from "../scenarios/catalog.js";
 import { baseSheet } from "../scenarios/bases.js";
+import { assignmentSheet, assignmentById } from "../scenarios/assignments.js";
+import { exampleCopy } from "./sheets.js";
 import { serT } from "../storage/import-export.js";
 
 const KEY = "looplab.thumbs.v1", MAX = 16, cache = new Map();
 const none = `<span class="th0">${ico("equip")}</span>`;
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {} } catch (_) { return {} } };
 function draw(key, get) { if (cache.has(key)) return cache.get(key); let h = none; try { const f = get(); if (f && f.units.length) h = preview(f) } catch (_) { /* unreadable project: placeholder */ } cache.set(key, h); return h }
-export const exampleThumb = id => draw("e:" + id, () => ALL_SCN.find(s => s.id === id).build());
+/** Your own version of an example is drawn as you saved it. */
+export const exampleThumb = id => { const x = exampleCopy(id); return x ? draw(`e:${id}:${x.t}`, () => sanitize(JSON.parse(x.data)).f) : draw("e:" + id, () => ALL_SCN.find(s => s.id === id).build()) };
 export const baseThumb = id => draw("b:" + id, () => baseSheet(id));
+export const asgThumb = id => draw("a:" + id, () => assignmentSheet(assignmentById(id)));
 export const savedThumb = m => draw(`l:${m.name}:${m.t}`, () => sanitize(JSON.parse(m.data)).f);
 export const fileThumb = id => { const t = read()[id]; return t ? draw(`f:${id}:${t.t}`, () => sanitize(JSON.parse(t.d)).f) : none };
 /** Keeps the drawing of a project file for the Recent list. Storage full: the list simply shows the placeholder. */

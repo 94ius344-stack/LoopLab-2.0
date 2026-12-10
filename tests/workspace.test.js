@@ -4,11 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { E } from "./helpers.js";
 import { createRun, commit, act, tick, seal, sendJob, sendCheck, DT } from "../src/scenarios/run.js";
-import { TROUBLE, EXAM_DEFAULT, canSet, canAdd, checkPolicy } from "../src/scenarios/policy.js";
+import { OPS, EXAM_DEFAULT, canSet, canAdd, checkPolicy } from "../src/scenarios/policy.js";
 import { ACTIONS, jobsFor } from "../src/scenarios/maintenance.js";
 import { buildBase, BASE_IDS } from "../src/scenarios/bases.js";
-import { FAULT_TASKS } from "../src/scenarios/troubleshoot.js";
-import { startTask, tickLive, result } from "../src/assessment/task.js";
 import { finalize, validateExam, newId, startOf } from "../src/exams/package.js";
 import { startExam, recordUI, advance, sendCrew, resumeExam, replay, baseline, runOf } from "../src/exams/runner.js";
 import { scoreRun, gradeResult } from "../src/exams/grader.js";
@@ -18,6 +16,8 @@ import { createMeter, meterStep, costOf, econScore, resources } from "../src/eco
 import { reportOf, costCurve } from "../src/assessment/report.js";
 import { exportText } from "../src/storage/import-export.js";
 
+/** Permissions as exam files made before 2.0.0-beta.2 carry them, with the field crew. */
+const TROUBLE = { ops: Object.keys(OPS), add: ["inst"], maint: true, lock: [] }, OLD_EXAM = { ...EXAM_DEFAULT, add: ["inst"], maint: true };
 const U = (fs, t) => E.byTag(fs, t);
 const open = (policy, base = "level") => { const fs = buildBase(base); return { fs, run: createRun(fs, { policy }) } };
 const shape = fs => JSON.stringify([fs.units.map(u => [u.id, u.tag, u.type, u.x, u.y, Object.entries(u.p).sort()]), fs.streams.map(s => [s.id, s.a, s.b]), fs.signals.map(s => [s.id, s.a, s.b]), fs.model]);
@@ -65,38 +65,18 @@ test("allowed instruments can be added, set up, moved and removed; other equipme
 test("sandbox: no run, no policy, everything allowed", () => { assert.equal(canSet(null, { type: "tank", tag: "x" }, "area"), ""); assert.equal(canAdd(null, "tank"), "") });
 test("bad policies are found", () => { assert.deepEqual(checkPolicy(EXAM_DEFAULT, []), []); assert.ok(checkPolicy({ ops: ["fly"], add: [], maint: true, lock: [] }, []).length); assert.ok(checkPolicy({ ...EXAM_DEFAULT, lock: ["NO-1"] }, []).length); assert.ok(checkPolicy(null, []).length) });
 
-/* ---------- field crew and troubleshooting ---------- */
+/* ---------- field crew: only in older exam files, which must still replay ---------- */
 test("every fault class has a job on its equipment", async () => { const { FAULTS } = await import("../src/core/faults.js"); for (const [k, f] of Object.entries(FAULTS)) assert.ok(Object.values(ACTIONS).some(a => a.on === f.on && a.fixes.includes(k)), k) });
-function playLive(def, plan, secs = 1800) {
- const { fs, task } = startTask(def, { live: true }); let c = E.compile(fs); const run = task.run, st = {};
- while (!task.done && run.n * DT < secs) { if (plan) plan(fs, task, run, st); if (commit(fs, run).changed) c = E.compile(fs); E.step(fs, c, 0.1); tickLive(fs, c, task) }
- return { fs, task, run, r: result(fs, task) }
-}
-const jobFor = k => Object.entries(ACTIONS).find(([, a]) => a.fixes.includes(k))[0];
-for (const def of FAULT_TASKS) test(`${def.id}: solved from the plant, without a form`, () => {
- // the scripted answer, but the diagnosis becomes a check and a job for the crew
- const plan = (fs, task, run, st) => { def.solve(fs, task, { el: fs.t - task.t0, diagnose: d => { st.go = d } }); if (st.go && !run.crew && run.faults.length) { if (!st.chk) { st.chk = 1; assert.equal(sendCheck(fs, run, st.go.tag), "") } else if (!st.job) { st.job = 1; assert.equal(sendJob(fs, run, st.go.tag, jobFor(st.go.k)), "") } } };
- const { task, run, r } = playLive(def, plan); assert.ok(task.done, r.lines.map(l => l.why).join("; ")); assert.equal(r.lines[0].v, 40); assert.equal(r.lines[2].v, 20); assert.equal(run.rejected.length, 0);
- const FA = r.report.faults[0]; assert.ok(FA.repaired !== null && FA.checked !== null); assert.ok(!/fault|stuck|frozen|drift/i.test(run.reports[0].text), run.reports[0].text)
-});
-test("the brief, title and permissions do not name the faulty unit", () => { for (const d of FAULT_TASKS) assert.ok(!`${d.title} ${d.brief}`.includes(d.fault.tag), d.id) });
-test("wrong jobs cost a little and repair nothing; checks and manual control cost nothing", () => {
- const def = FAULT_TASKS.find(d => d.id === "t-pump-trip");
- const wrong = playLive(def, (fs, t, run, st) => { if (t.run.n === 500 && !st.a) { st.a = 1; assert.equal(sendJob(fs, run, "FV-2", "valve"), "") } if (run.n === 1300 && !st.b) { st.b = 1; sendJob(fs, run, "P-1", "pump") } });
- assert.ok(wrong.task.done); assert.equal(wrong.r.lines[0].v, 38); assert.ok(!wrong.run.jobs[0].needed);
- const right = playLive(def, (fs, t, run, st) => { if (run.n === 400) sendCheck(fs, run, "FV-2"); if (run.n === 800) sendCheck(fs, run, "P-1"); if (run.n === 1200 && !st.b) { st.b = 1; sendJob(fs, run, "P-1", "pump"); U(fs, "LIC-1").p.mode = "MAN" } if (run.n === 2400) U(fs, "LIC-1").p.mode = "AUTO" });
- assert.equal(right.r.lines[0].v, 40); assert.equal(right.r.lines[3].v, 20)
-});
-test("giving up at once earns almost nothing; only one crew", () => {
- const { fs, task } = startTask(FAULT_TASKS[0], { live: true }); const r = result(fs, task); assert.equal(r.score, 0);
- assert.equal(sendCheck(fs, task.run, "LT-101"), ""); assert.match(sendCheck(fs, task.run, "LV-101"), /busy/); assert.ok(jobsFor(U(fs, "LV-101")).length === 2)
+test("only one crew, and only where an older file allows it", () => {
+ const { fs, run } = open(TROUBLE); assert.equal(sendCheck(fs, run, "LT-101"), ""); assert.match(sendCheck(fs, run, "LV-101"), /busy/); assert.ok(jobsFor(U(fs, "LV-101")).length === 2);
+ const b = open(EXAM_DEFAULT); assert.equal(EXAM_DEFAULT.maint, false); assert.match(sendCheck(b.fs, b.run, "LT-101"), /not allowed/)
 });
 
 /* ---------- format 2 exams ---------- */
 let k = 5; const rand = () => (k = (k * 1103515245 + 12345) >>> 0);
 const ECON = { cur: "$", eff: 0.7, gate: 0.6, product: "To storage", items: [{ k: "elec", l: "Electricity", price: 0.2 }, { k: "cool", l: "Cooling", price: 0.05 }, { k: "in:Supply", l: "Feed", price: 1 }] };
 function EX2(o = {}) {
- const p = { v: 2, id: newId(rand), title: "Cooler shift", base: "cooler", seed: 3, limit: 900, clock: 1200, allow: EXAM_DEFAULT, econ: { ...ECON },
+ const p = { v: 2, id: newId(rand), title: "Cooler shift", base: "cooler", seed: 3, limit: 900, clock: 1200, allow: OLD_EXAM, econ: { ...ECON },
   events: [{ t: 120, kind: "fault", tag: "E-1", k: "cwfail" }, { t: 500, kind: "set", tag: "Supply", field: "T", value: 55 }],
   objectives: [{ type: "quality", tag: "TT-3", lo: 33, hi: 37, w: 3 }, { type: "hold", tag: "LT-1", lo: 30, hi: 70, w: 1 }, { type: "auto", tag: "TIC-3", w: 1 }, { type: "diag", w: 3 }, { type: "normal", w: 1 }, { type: "safety", w: 1 }, { type: "cost", w: 2 }], ...o };
  if (p.econ && !p.econ.base) p.econ.base = baseline(p, E.compile); return finalize(p)
@@ -198,11 +178,6 @@ test("a harmful change is told apart from a helpful one", () => {
 });
 
 /* ---------- found while using the app ---------- */
-test("a recovered plant is reported on the time it took, and the report does not change afterwards", () => {
- const def = FAULT_TASKS[0], { fs, task, run, r } = playLive(def, (fs, task, run, st) => { def.solve(fs, task, { el: fs.t - task.t0, diagnose: d => { st.go = d } }); if (st.go && !run.crew && run.faults.length && !st.job) { st.job = 1; sendJob(fs, run, st.go.tag, jobFor(st.go.k)) } });
- assert.ok(r.report.bands[0].f > 0.9, String(r.report.bands[0].f)); assert.equal(r.report.limit, run.limit); assert.ok(!r.report.weak.some(x => /outside its limits/.test(x)));
- const n = r.report.ser.length, c = E.compile(fs); for (let i = 0; i < 600; i++) { commit(fs, run); E.step(fs, c, 0.1); tickLive(fs, c, task) } assert.equal(r.report.ser.length, n)
-});
 test("setting up an added instrument is not an operating change", async () => {
  const { interventions } = await import("../src/assessment/report.js"), run = { objectives: [], log: [{ n: 1, add: { id: "u90", type: "tx", tag: "LT-9" } }, { n: 5, tag: "LT-9", w: "p", f: "tg", v: "u2" }, { n: 50, tag: "LIC-101", w: "p", f: "sp", v: 55 }] };
  assert.deepEqual(interventions(run).map(x => x.l), ["LIC-101 set point 55"])

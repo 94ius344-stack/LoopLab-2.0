@@ -38,7 +38,7 @@ export function trySim(){if(!ui.fs)return;if(!building())return;
  if(E.length){modal(`<h3>Not complete yet</h3><p class="msg">These parts will not work until they are connected. The rest of the plant can run without them.</p>${E.map(row).join("")}${W.map(row).join("")}<div class="btns"><button data-runany>Run without them</button><button data-mclose class="on">Back to Build</button></div>`);return}
  if(W.length){modal(`<h3>Check</h3>${W.map(row).join("")}<div class="btns"><button data-mclose>Back</button><button data-runany class="on">Run anyway</button></div>`);return}
  setMode("sim")}
-export function setMode(m){if(m==="build"&&(ui.task||ui.exam)){toast("Lessons, scenarios and exams run in the live plant","w");return}const was=ui.mode;ui.mode=m;document.body.className=m;ui.msel=[];ui.lsel=[];ui.noz=null;ui.bal=null;ui.pick=null;ui.connecting=null;pill();
+export function setMode(m){if(m==="build"&&(ui.task||ui.exam)){toast("Lessons, assignments and exams run in the live plant","w");return}const was=ui.mode;ui.mode=m;document.body.className=m;ui.msel=[];ui.lsel=[];ui.noz=null;ui.bal=null;ui.pick=null;ui.connecting=null;pill();
  if(m==="sim"){clearTimeout(ui.psT);if(ui.rw)ui.rw.clear();ui.snaps=[];if(was==="build"&&ui.fs.start==="initial"&&!ui.task&&!ui.exam){initAll(ui.fs);ui.fs.ev=[];ui.hist=[];ui.lastSample=0}ui.fs.units.forEach(u=>initState(u));if(!ui.running)toggleRun(true)}else{if(ui.running)toggleRun(true);resetRules(ui.fs);ui.score=null;$("score").classList.remove("on")}
  if(m==="sim"&&!ui.sel){const p=mainPid();if(p)ui.sel={u:p.id}}
  ui.issues=check();chip();renderInsp();ui.dirty=true;requestAnimationFrame(()=>{fit();drawTrend()})}

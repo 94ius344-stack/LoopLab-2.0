@@ -24,7 +24,7 @@ export const TESTS = {
  stable: "varies by no more than", recover: "comes back inside limits in time", total: "total amount is between limits"
 };
 export const GROUPS = { "@tank": "Every tank", "@drum": "Every gas drum", "@product": "Every product", "@pid": "Every controller" };
-export const STATUS = { met: "Achieved", part: "Partly achieved", fail: "Not achieved", none: "No evidence" };
+export const STATUS = { met: "Achieved", part: "Partly achieved", near: "Just missed", fail: "Not achieved", none: "No evidence" };
 export const isReq = o => o.type === "req" || o.type === "spend";
 const fin = v => typeof v === "number" && Number.isFinite(v), N = v => String(+(+v).toPrecision(4)), MIN = 30;
 const T = s => s < 120 ? `${Math.round(s)} s` : `${+(s / 60).toFixed(1)} min`;
@@ -97,19 +97,19 @@ export function readReq(o, h, limit, t, unit = "") {
  const U = Object.values(h.U), used = U.filter(s => s.n), to = o.to ?? limit, from = o.from || 0, u = unit ? ` ${unit}` : "", done = t >= to - 1e-6, short = done ? "" : "; the run stopped before the end of the period";
  if (!used.length) return { status: "none", f: 0, why: h.skip && !h.n ? "the condition never became true, so there was nothing to judge" : t <= from + 1e-6 ? "the run stopped before this period" : `${GROUPS[o.tag] ? GROUPS[o.tag].toLowerCase() : o.tag}: no such measurement in the run`, val: null };
  const need = Math.max(1, Math.round((to - from) / 0.1) - h.skip), R = U.map(s => {
-  const D = o.when ? (done ? 1 : clamp01((t - from) / (to - from))) : clamp01(s.n / need), who = U.length > 1 ? `${s.tag}: ` : "", r = (f, ok, why) => ({ f: clamp01(f), ok, why: who + why });
+  const D = o.when ? (done ? 1 : clamp01((t - from) / (to - from))) : clamp01(s.n / need), who = U.length > 1 ? `${s.tag}: ` : "", r = (f, ok, why, near) => ({ f: clamp01(f), ok, why: who + why, near: ok ? 1 : near ?? clamp01(f) });
   switch (o.test) {
-   case "range": { const f = o.when && done ? s.ok / Math.max(1, h.n) : s.ok / need, g = (o.need ?? 95) / 100; return r(f, f >= g - 1e-9, `inside ${pct(f)} of the time; lowest ${N(s.min)}, highest ${N(s.max)}${u}`) }
-   case "end": { const ok = done && s.v !== null && inside(o, s.v); return r(ok ? 1 : 0, ok, s.v === null ? "no value at the end" : `${N(s.v)}${u} at the end`) }
+   case "range": { const f = o.when && done ? s.ok / Math.max(1, h.n) : s.ok / need, g = (o.need ?? 95) / 100; return r(f, f >= g - 1e-9, `inside ${pct(f)} of the time; lowest ${N(s.min)}, highest ${N(s.max)}${u}`, f / g) }
+   case "end": { const ok = done && s.v !== null && inside(o, s.v); return r(ok ? 1 : 0, ok, s.v === null ? "no value at the end" : `${N(s.v)}${u} at the end`, done && s.v !== null ? 1 - (fin(o.hi) && s.v > o.hi ? s.v - o.hi : fin(o.lo) && s.v < o.lo ? o.lo - s.v : 0) / Math.max(1e-9, fin(o.lo) && fin(o.hi) ? o.hi - o.lo : Math.abs(fin(o.hi) ? o.hi : o.lo)) : 0) }
    case "settle": { const a = s.at === null ? null : s.at - from, ok = a !== null && a <= o.by + 1e-6 && done; return r(a === null ? 0 : (a <= o.by ? 1 : o.by / a) * D, ok, a === null ? `was not at ${N(o.x)} ± ${N(o.tol)}${u} at the end` : `there for good after ${T(a)} (asked: ${T(o.by)})`) }
    case "dev": { const d = Math.max(Math.abs(s.max - o.x), Math.abs(s.min - o.x)), ok = d <= o.tol + 1e-9; return r((ok ? 1 : o.tol / d) * D, ok && done, `furthest ${N(d)}${u} away, at ${T(Math.abs(s.max - o.x) >= Math.abs(s.min - o.x) ? s.tMax : s.tMin)}`) }
    case "stable": { const d = s.max - s.min, ok = d <= o.tol + 1e-9; return r((ok ? 1 : o.tol / d) * D, ok && done, `varied by ${N(d)}${u}`) }
-   case "recover": { const E = s.ex, late = E.filter(e => (e.t1 ?? Math.min(t, to)) - e.t0 > o.within + 1e-6), open = E.filter(e => e.t1 === null), bad = new Set([...late, ...open.filter(() => !s.at)]), worst = Math.max(0, ...E.map(e => (e.t1 ?? Math.min(t, to)) - e.t0)); return r((E.length ? 1 - bad.size / E.length : 1) * D, !bad.size && done, E.length ? `${E.length} excursion${E.length > 1 ? "s" : ""}, longest ${T(worst)}${open.length && !s.at ? ", not back at the end" : ""}` : "never left the limits") }
+   case "recover": { const E = s.ex, late = E.filter(e => (e.t1 ?? Math.min(t, to)) - e.t0 > o.within + 1e-6), open = E.filter(e => e.t1 === null), bad = new Set([...late, ...open.filter(() => !s.at)]), worst = Math.max(0, ...E.map(e => (e.t1 ?? Math.min(t, to)) - e.t0)); return r((E.length ? 1 - bad.size / E.length : 1) * D, !bad.size && done, E.length ? `${E.length} excursion${E.length > 1 ? "s" : ""}, longest ${T(worst)}${open.length && !s.at ? ", not back at the end" : ""}` : "never left the limits", open.length && !s.at ? 0 : worst ? o.within / worst : 1) }
    case "total": { const k = (totalOf(unit) || { f: 1, u: unit }), v = s.sum * k.f, lo = fin(o.lo) ? clamp01(o.lo > 0 ? v / o.lo : 1) : 1, hi = fin(o.hi) ? (v <= o.hi ? 1 : o.hi / v) : 1, ok = lo >= 1 - 1e-9 && hi >= 1; return r(Math.min(lo, hi) * (fin(o.lo) ? 1 : D), ok && done, `${N(v)} ${k.u} in total`) }
   }
  });
- const f = Math.min(...R.map(x => x.f)), ok = R.every(x => x.ok), worst = ok ? R : R.filter(x => !x.ok);
- return { status: ok ? "met" : f >= 0.5 ? "part" : "fail", f, why: worst.slice(0, 3).map(x => x.why).join("; ") + short, val: h.last }
+ const f = Math.min(...R.map(x => x.f)), ok = R.every(x => x.ok), worst = ok ? R : R.filter(x => !x.ok), near = Math.min(...R.map(x => x.near));
+ return { status: ok ? "met" : f >= 0.5 ? "part" : "fail", f, near: done ? near : 0, why: worst.slice(0, 3).map(x => x.why).join("; ") + short, val: h.last }
 }
 /** Judgement of an operating-cost limit. */
-export function readSpend(o, cost, t, limit, cur = "") { const D = limit ? clamp01(t / limit) : 1, c = `${N(cost)}${cur ? ` ${cur}` : ""}`; const ok = cost <= o.hi; return { status: ok && D >= 0.999 ? "met" : D > 0.5 && (ok || o.hi / cost >= 0.5) ? "part" : "fail", f: (ok ? 1 : o.hi / cost) * D, why: `${c} spent (limit ${N(o.hi)})${D < 0.999 ? "; the run was not completed" : ""}`, val: cost } }
+export function readSpend(o, cost, t, limit, cur = "") { const D = limit ? clamp01(t / limit) : 1, c = `${N(cost)}${cur ? ` ${cur}` : ""}`; const ok = cost <= o.hi; return { near: D >= 0.999 ? (ok ? 1 : o.hi / cost) : 0, status: ok && D >= 0.999 ? "met" : D > 0.5 && (ok || o.hi / cost >= 0.5) ? "part" : "fail", f: (ok ? 1 : o.hi / cost) * D, why: `${c} spent (limit ${N(o.hi)})${D < 0.999 ? "; the run was not completed" : ""}`, val: cost } }

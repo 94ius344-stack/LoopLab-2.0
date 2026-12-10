@@ -4,7 +4,7 @@
      { ops: [operation keys], add: [addition groups], maint: true|false, lock: [tags] }
    ops    what may be changed on the original plant while it runs (OPS)
    add    what may be added (ADDS). Added items belong to the student: they can be set up, moved and removed
-   maint  the field crew may be sent to equipment
+   maint  the field crew may be sent to equipment: only in exam files made before 2.0.0-beta.2; new work has it off
    lock   original units that may not be operated or worked on at all
    Assignments (exam format 3) may add:
      edit   true: the student may remove, move and redesign the original plant, except units in keep and lock
@@ -40,10 +40,8 @@ export const ADDS = {
  plant: "Vessels, feeds and products"
 };
 const ALL_OPS = Object.keys(OPS);
-/** Troubleshooting: run the whole plant, add instruments, use the crew. */
-export const TROUBLE = { ops: ALL_OPS, add: ["inst"], maint: true, lock: [] };
 /** Starting point for a new exam. Feeds are off: otherwise a disturbance can simply be typed away. */
-export const EXAM_DEFAULT = { ops: ["sp", "mode", "op", "tune", "valve", "pump", "heat", "safety", "pause", "speed"], add: ["inst"], maint: true, lock: [] };
+export const EXAM_DEFAULT = { ops: ["sp", "mode", "op", "tune", "valve", "pump", "heat", "safety", "pause", "speed"], add: ["inst", "ctl"], maint: false, lock: [] };
 /** Format 1 exams: what the student could change then. */
 export const EXAM_V1 = { ops: ALL_OPS.filter(k => k !== "alarm" && k !== "autotune"), add: [], maint: true, lock: [] };
 
@@ -108,7 +106,7 @@ export function describe(p) {
  if (!p) return ["No restrictions"];
  const L = [`Operate: ${p.ops.filter(k => k !== "pause" && k !== "speed").map(k => low(OPS[k])).join(", ") || "nothing"}`];
  L.push(`Add: ${p.add.map(k => low(ADDS[k])).join("; ") || "nothing"}`);
- L.push(p.maint ? "Field crew: available" : "Field crew: not available");
+ if (p.maint) L.push("Field crew: available");
  if (p.edit) L.push(`Change the original plant: yes${(p.keep || []).length ? `, except ${p.keep.join(", ")}` : ""}`);
  const M = Object.entries(p.max || {}); if (M.length) L.push(`At most: ${M.map(([k, n]) => `${n} × ${low(TYPES[k].n)}`).join(", ")}`);
  if (p.budget) L.push(`Budget for new equipment: ${p.budget.cap}${p.budget.cur ? ` ${p.budget.cur}` : ""}`);

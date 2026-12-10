@@ -56,8 +56,8 @@ function body() {
     row("Recovery data", rc ? `Unsaved “${esc(rc.name)}” from ${esc(new Date(rc.t).toLocaleString())}.` : "None.", rc ? `<button data-sact="rcvdel" class="bad">Discard</button>` : `<span class="sval">—</span>`) +
     row("Project library", `${lib} project${lib === 1 ? "" : "s"} kept inside LoopLab on this computer (Save to library, and projects saved by earlier versions).`, `<button data-sact="library"${lib ? "" : " disabled"}>Manage…</button>`) +
     row("Where files are saved", "You choose the folder in the Save dialog; LoopLab remembers the last folder for projects, exams and CSV files separately.", `<span class="sval">Your choice</span>`) }
-  case "learning": return row("Learning progress", "Completed lessons, troubleshooting scores and best scores, kept on this computer.", `<button data-cmd="learn.reset" class="bad">Reset progress…</button>`) +
-   row("Lessons and scenarios", "Open the lists.", `<div class="btns" style="margin:0"><button data-cmd="learn.lessons">Lessons</button><button data-cmd="learn.faults">Troubleshooting</button></div>`);
+  case "learning": return row("Learning progress", "Completed lessons, best scores and your designs for the assignments, kept on this computer.", `<button data-cmd="learn.reset" class="bad">Reset progress…</button>`) +
+   row("Lessons and assignments", "Open the lists.", `<div class="btns" style="margin:0"><button data-cmd="learn.lessons">Lessons</button><button data-cmd="learn.asg">Assignments</button></div>`);
   case "exams": return row("Your name for exams", "Filled in when you join an exam. You can still change it there.", `<input id="setName" maxlength="40" value="${esc(settings.get("studentName"))}" autocomplete="name">`) +
    row("Exams on this computer", "Exams you created and their graded results.", `<button data-cmd="exam.manage">Manage exams…</button>`) +
    row("About exam security", "Exam files are scrambled, not encrypted. The code is a checksum that detects edited or mismatched files. Grading replays the student's actions; it does not trust the score in the file.", "");

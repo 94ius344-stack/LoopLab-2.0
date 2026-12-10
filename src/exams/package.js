@@ -21,6 +21,8 @@
      objectives  also { type: "req" } and { type: "spend" } (assessment/requirements.js); w may be 0 or absent
      marks       false: no score, only achieved / partly / not achieved      clock 0: no real-time limit
      evidence    sections the report shows (EVIDENCE)     watch [{tag, k}]   further values recorded as evidence
+     judge       "design": the design handed in is put through the standard test (exams/design.js); absent: the student's own
+                 run is judged, as in files made before this existed
      draft       true when the text came from an assistant and was reviewed by the instructor (information only)
    Format 1 files keep their codes, rules and marking.
    The exam code LOOP-XXXX-XXX is a hash of the whole package, so an edited file no longer matches its code. */
@@ -35,6 +37,7 @@ import { initAll } from "../core/model.js";
 import { isReq, checkReq, reqLabel } from "../assessment/requirements.js";
 import { resources, checkEcon } from "../economics/meter.js";
 
+export const isDesign = p => !!p && p.v >= 3 && p.judge === "design";
 export const FORMAT = "looplab-exam", VERSION = 1, V2 = 2, V3 = 3;
 /** Optional sections of the performance report. The judgement of every objective and safety violations are always shown. */
 export const EVIDENCE = { op: "Trends of objectives and measurements", act: "Student actions, faults and repairs", des: "Changes to the plant", eco: "Consumption and cost", line: "Timeline" };
@@ -132,6 +135,8 @@ export function validateExam(p) {
   if ((p.events || []).length) E("Format 3 uses rules, not events");
   if (JSON.stringify(cleanRules(p.rules || [])) !== JSON.stringify(p.rules || [])) E("The events cannot be read");
   else if (!grows(p)) checkRules(fs, p.rules || []).filter(x => !/at once$/.test(x.m)).forEach(x => E(`Event ${x.m}`));
+  if (p.judge !== undefined && p.judge !== "design") E("Unknown way of judging");
+  if (isDesign(p) && ob.some(o => !isReq(o) && o.type !== "safety")) E("When the design is judged, objectives are requirements, a cost limit or safety");
   if (p.marks && !ob.some(o => o.w > 0)) E("A score needs at least one objective with a weight");
   if (p.evidence !== undefined && (!Array.isArray(p.evidence) || p.evidence.some(k => !EVIDENCE[k]))) E("Unknown report section");
   if (p.watch !== undefined && (!Array.isArray(p.watch) || p.watch.length > 12 || p.watch.some(w => !w || !w.tag || !w.k))) E("Further evidence: choose a unit and a value");
@@ -168,7 +173,7 @@ export function eventLabel(e) {
  const w = e.when ? ` when ${e.when.tag} ${e.when.op} ${e.when.v}` : "";
  return e.kind === "fault" ? `${e.tag}: ${FAULTS[e.k] ? FAULTS[e.k].l : e.k}${w}` : `${e.tag} ${e.field} → ${e.value}${w}`
 }
-export function objectiveLabel(o, fs) {
+export function objectiveLabel(o, fs, design) {
  if (isReq(o)) return reqLabel(o, fs);
  const fr = o.from ? ` from ${Math.round(o.from / 60)} min` : "";
  switch (o.type) {
@@ -179,7 +184,7 @@ export function objectiveLabel(o, fs) {
   case "auto": return `${o.tag} in AUTO or CAS${fr}`;
   case "iae": return `${o.tag} IAE at most ${o.ref}`;
   case "diag": return "Diagnose every fault";
-  case "safety": return "No trips, relief, overflow or rupture";
+  case "safety": return design ? "Nothing overflows, bursts or is released" : "No trips, relief, overflow or rupture";
  }
  return o.type
 }

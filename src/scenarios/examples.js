@@ -2,8 +2,8 @@
    LoopLab — Process Control Training & Simulation. */
 /* The 13 original example flowsheets (v1), each with its disturbance buttons. Unchanged from v1. */
 import { newSheet, addUnit, addStream, addSignal, byTag } from "../engine.js";
-const set=(fs,tag,k,v)=>{const u=byTag(fs,tag);if(u)u.p[k]=v};
-const mode=(fs,tag,m)=>{const u=byTag(fs,tag);if(u)u.p.mode=m};
+const set=(fs,tag,k,v)=>{byTag(fs,tag).p[k]=v}; // throws when the tag is gone: the app says so
+const mode=(fs,tag,m)=>{byTag(fs,tag).p.mode=m};
 const att=(tx,target,v)=>{tx.p.tg=target.id;if(v)tx.p.v=v};
 export const SCN=[
 {id:"level",kind:"BASICS",title:"Tank level control",

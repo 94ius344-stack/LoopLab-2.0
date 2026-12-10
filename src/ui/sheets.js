@@ -2,7 +2,7 @@
    LoopLab — Process Control Training & Simulation. */
 /* Opening sheets (blank, examples, files), the start screen switch, dialogs, text import/export, routing. */
 import { holdDesign } from "../core/materials.js";
-import { PATM, newSheet, unitBy, initState, compile, settle } from "../engine.js";
+import { PATM, newSheet, unitBy, initState, initAll, compile, settle } from "../engine.js";
 import { ALL_SCN as SCN } from "../scenarios/catalog.js";
 import { MODEL_NEW, modelOf } from "../core/models.js";
 import { esc } from "./symbols.js";
@@ -22,13 +22,18 @@ import { recents, guardUnsaved, sheetFrom } from "./files.js";
 import { examLeaving, leaveExam } from "./exams.js";
 
 export function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));poke()}
-export function actsBar(){const ta=taskActs();if(ta!==null){$("acts").innerHTML=ta;return}const s=scnOf();$("acts").innerHTML=s?s.lesson.exps.map((x,i)=>`<button data-x="${i}" title="Apply this disturbance">⚡ ${esc(x.l)}</button>`).join("")+`<button data-x="r" aria-label="Restart" title="Restart the example">↺</button>`:""}
-$("acts").onclick=e=>{const b=e.target.closest("[data-x]");if(!b)return;if(ui.task){taskAct(+b.dataset.x);return}const s=scnOf();if(!s)return;if(b.dataset.x==="r"){openScenario(ui.fs.scn);return}const x=s.lesson.exps[+b.dataset.x];const keep=holdDesign(ui.fs);x.f(ui.fs);keep();mark(x.l);changed(true);startScore(x.l);if(!ui.running)toggleRun()};
+export function actsBar(){const ta=taskActs();if(ta!==null){$("acts").innerHTML=ta;return}const s=scnOf();$("acts").innerHTML=s?s.lesson.exps.map((x,i)=>`<button data-x="${i}" title="Apply this disturbance">⚡ ${esc(x.l)}</button>`).join("")+`<button data-x="r" aria-label="Restart" title="Restart the process. Your changes are kept">↺</button><button data-x="e" title="Change anything on this flowsheet (F6)">Edit example</button>${exampleCopy(s.id)?`<button data-x="o" title="Remove your version and open the example as it came">Restore original</button>`:""}`:""}
+$("acts").onclick=e=>{const b=e.target.closest("[data-x]");if(!b)return;if(ui.task){taskAct(+b.dataset.x);return}const s=scnOf();if(!s)return;if(b.dataset.x==="e"){setMode("build");return}if(b.dataset.x==="r"){import("./shell.js").then(m=>m.runCmd("sim.restart"));return}if(b.dataset.x==="o"){confirmM("Restore the original example?","Your saved version of this example is removed and the original opens. Use Save As first if you want to keep it.","Restore original",()=>{dropExample(s.id);openScenario(s.id)});return}const x=s.lesson.exps[+b.dataset.x];const keep=holdDesign(ui.fs);try{x.f(ui.fs)}catch(_){keep();toast(`“${x.l}” needs equipment that is no longer on this sheet`,"w");return}keep();mark(x.l);changed(true);startScore(x.l);if(!ui.running)toggleRun()};
 /** Shows a sheet. Callers that know where it came from set ui.file afterwards. */
 export function openSheet(f,m,task){examLeaving();rec.clear();ui.task=task||null;ui.exam=null;document.documentElement.classList.toggle("tasking",!!ui.task);ui.fs=f;ui.fs.trend=ui.fs.trend||[];ui.fs.signals=ui.fs.signals||[];ui.fs.n=ui.fs.n||999;ui.fs.units.forEach(u=>initState(u));ui.fs.streams.forEach(s=>{s.s=s.s||{F:0,T:20,c:0,x:0,P:PATM}});
  ui.openN=(ui.openN||0)+1;ui.cmp=compile(ui.fs);ui.hist=[];ui.undoS=[];ui.redoS=[];ui.msel=[];ui.lsel=[];ui.noz=null;ui.bal=null;ui.snaps=[];ui.ref=null;ui.engErr=null;ui.rw=null;ui.mod=false;ui.file=null;updUndo();ui.sel=null;ui.pick=null;ui.connecting=null;ui.lastSample=ui.fs.t;ui.speed=settings.get("speed");ui.score=null;$("score").classList.remove("on");$("ebar").classList.remove("on");
  $("nmI").value=ui.fs.name;show("sheet");openInsp(false);actsBar();renderTaskPanel(true);pill();ui.mode="";/* not a change from Build to Run: the plant keeps the state it was opened with */setMode(m||"build");requestAnimationFrame(()=>{fit();renderAll()})}
-export function openScenario(id){const s=SCN.find(x=>x.id===id);if(!s)return goHome();const f=s.build();f.model={...modelOf(f),dyn:true};settle(f,900);f.scn=id;f.ev=[];openSheet(f,"sim");ui.file={kind:"example",ref:id,name:s.title};recents.touch({kind:"example",ref:id,name:s.title});poke();if(location.hash!=="#"+id)history.replaceState(null,"","#"+id)}
+export function openScenario(id){const s=SCN.find(x=>x.id===id);if(!s)return goHome();let f=null;const own=exampleCopy(id);if(own)try{f=sanitize(JSON.parse(own.data)).f;initAll(f);if(f.start!=="initial")settle(f,900)}catch(_){f=null;toast("Your version of this example could not be read. This is the original","w")}if(!f){f=s.build();f.model={...modelOf(f),dyn:true};settle(f,900)}f.scn=id;f.ev=[];openSheet(f,"sim");ui.file={kind:"example",ref:id,name:s.title};recents.touch({kind:"example",ref:id,name:s.title});poke();if(location.hash!=="#"+id)history.replaceState(null,"","#"+id)}
+/* Examples can be changed like any project. Save keeps your version on this computer; the original is never lost. */
+const XKEY="looplab.examples.v1",readX=()=>{try{const o=JSON.parse(localStorage.getItem(XKEY)||"{}");return o&&typeof o==="object"?o:{}}catch(_){return{}}},writeX=o=>{try{localStorage.setItem(XKEY,JSON.stringify(o));return true}catch(_){return false}};
+export const exampleCopy=id=>{const x=readX()[id];return x&&typeof x.data==="string"?x:null};
+export const keepExample=(id,data)=>writeX({...readX(),[id]:{data,t:Date.now()}});
+export const dropExample=id=>{const o=readX();delete o[id];return writeX(o)};
 /** A new project. draw: start as a plain diagram (no checks, no values); it can become a simulation later. */
 export function newBlank(draw){const f=newSheet(draw===true?"New diagram":"New project");f.model={...MODEL_NEW};f.start="initial";if(draw===true)f.view="draw";openSheet(f,"build");if(location.hash!=="#blank")history.replaceState(null,"","#blank")}
 /** Back to the start screen (the project closes). */
@@ -56,5 +61,5 @@ export function importM(){modal(`<h3>Paste project text</h3><p class="msg">Paste
 export function toast(m,w){const d=document.createElement("div");d.className="toast"+(w?" "+w:"");d.textContent=m;d.setAttribute("role",w?"alert":"status");const T=$("toasts");T.appendChild(d);while(T.children.length>3)T.firstChild.remove();setTimeout(()=>d.remove(),w?4200:2800)}
 
 window.addEventListener("resize",()=>{if(ui.fs&&$("sheet").classList.contains("on"))drawTrend()});
-export function route_(){const h=location.hash.slice(1);if(ui.exam){if(h!=="exam"){history.replaceState(null,"","#exam");leaveExam(goHome)}return}
- if(taskById(h)){if(!ui.task||ui.task.def.id!==h||!$("sheet").classList.contains("on"))openTask(h)}else if(SCN.some(s=>s.id===h)){if(!ui.fs||ui.fs.scn!==h||!$("sheet").classList.contains("on"))openScenario(h)}else if(h==="blank"){if(!ui.fs||ui.fs.scn||!$("sheet").classList.contains("on"))newBlank()}else goHome()}
+export function route_(){const h=location.hash.slice(1);if(ui.exam&&!ui.exam.asg){if(h!=="exam"){history.replaceState(null,"","#exam");leaveExam(goHome)}return}
+ if(taskById(h)){const d=ui.task?ui.task.def:ui.exam&&ui.exam.asg;if(!d||d.id!==h||!$("sheet").classList.contains("on"))openTask(h)}else if(SCN.some(s=>s.id===h)){if(!ui.fs||ui.fs.scn!==h||!$("sheet").classList.contains("on"))openScenario(h)}else if(h==="blank"){if(!ui.fs||ui.fs.scn||!$("sheet").classList.contains("on"))newBlank()}else goHome()}

@@ -13,7 +13,7 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - A stopped pump blocks its line; there is no flow through it.
 - Heaters do not boil their contents; they stop at 400 °C (furnace 600 °C). Only tanks boil.
 - Loss of electrical power does not stop the heater built into a tank.
-- Valve law is a per-project option. Built-in examples, lessons, troubleshooting and exams keep the v1 linear law (F = G·ΔP) so their behaviour and the v1 regression are unchanged; new projects use the square-root law.
+- Valve law is a per-project option. Built-in examples, lessons and old exams keep the v1 linear law (F = G·ΔP) so their behaviour and the v1 regression are unchanged; new projects use the square-root law.
 - pH is a per-project option. New projects use the strong acid / strong base model. Built-in examples keep the teaching curve they were tuned for; it is gentler than a real titration and unsuitable for dosing calculations. The "strong acid / strong base" model is exact for strong electrolytes but has no buffering, so weak acids and bases need more reagent in reality than it predicts.
 - Heat capacity is carried through vessels, junctions and exchangers (2.0). Density is 1 kg/L everywhere; no heat losses; no heat of neutralisation.
 
@@ -47,11 +47,17 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - Operating cost covers simulated consumption only and field repair jobs, at prices the instructor sets. No capital or operating labour cost. The automatic comparison is the same plant without faults and without an operator, not an optimum.
 - "Helpful" and "harmful" actions in the report come from comparing the time outside limits before and after the action. Two actions close together cannot be separated.
 
-## Learn and Troubleshoot
-- Scenario faults are defined in client code; a student can read them with developer tools.
-- Repairs are instant once the 60 s crew delay ends; there is no work-permit or isolation step.
-- Troubleshooting scenarios contain one fault each. Exams can contain several.
-- Progress is kept in this browser only (localStorage).
+## Lessons and assignments
+
+- A design is judged only against the stated objectives and the events of its assignment. A design that passes is not proven safe or good for a real plant, and the test cannot see whether it is elegant, economical or understood.
+- The undisturbed time before the test ends when the controllers move by less than 0.5 % in 10 min, or after 90 min of process time. A loop slower than that is tested before it is fully settled.
+- A controller in AUTO or CAS starts every test from the output given with the plant (50 % for added ones). The bias of a controller without integral action can therefore not be set by switching from MAN; use a sum/bias block.
+- “Just missed” is a fixed 10 % band around what was asked, not an engineering tolerance.
+- Nothing shows who made a design, and the student's explanation is read by the instructor only.
+- The solutions and events of the built-in assignments are in the program; someone with developer tools can read them.
+- Progress and designs are kept in this browser only (localStorage).
+- The field crew remains only in exam files made before 2.0.0-beta.2.
+- The workspace is made for a computer screen; on a phone the task panel is readable but building is not practical.
 
 ## Not implemented
 

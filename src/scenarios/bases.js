@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
-/* Base processes for Learn and Troubleshoot. Most reuse the 13 examples; "cooler" is a pumped
+/* Base processes for lessons and exams. Most reuse the 13 examples; "cooler" is a pumped
    product-cooling line with level, flow and temperature loops, used for equipment faults. */
 import { newSheet, addUnit, addStream, addSignal, settle } from "../engine.js";
 import { SCN } from "./examples.js";

@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
-/* The scenario run, shared by troubleshooting and exams, live and in replay. It holds the policy, the action log, the
-   field crew, the statistics and the cost meter.
+/* The run of an assignment or exam, live and in replay. It holds the policy, the action log, the statistics and the cost
+   meter. The field crew remains for exam files made before 2.0.0-beta.2 only.
    Live:   commit(fs, run) before each batch of steps: compares the sheet with the last accepted state, puts back whatever
            the policy does not allow, logs the rest. Then step, run.n++, tick(fs, cmp, run).
    Replay: act(fs, cmp, run, entry) applies a log entry under the same policy.
@@ -112,9 +112,9 @@ export function commit(fs, run) {
   const u = r.ref, i = fs.units.indexOf(u);
   if (i < 0) { fs.units = fs.units.filter(x => x.id !== r.id); fs.units.push(u); no(`${r.tag} is part of the original plant and cannot be removed`); changed = true }
   for (const k of ["id", "tag", "type", "x", "y", "flip"]) if (u[k] !== r[k] && !(k === "flip" && !u[k] && !r[k])) { u[k] = r[k]; no(`${r.tag} is part of the original plant and cannot be moved or renamed`); changed = true }
-  if (u.fault !== r.fault) { if (r.fault) u.fault = r.fault; else delete u.fault; no(`${r.tag} can only be repaired by the field crew`) }
+  if (u.fault !== r.fault) { if (r.fault) u.fault = r.fault; else delete u.fault; no(`${r.tag} cannot be repaired that way`) }
  }
- for (const u of fs.units) if (run.flt.has(u.id) && !run.ids.has(u.id) && u.fault !== run.flt.get(u.id)) { const f = run.flt.get(u.id); if (f) u.fault = f; else delete u.fault; no(`${u.tag} can only be repaired by the field crew`) }
+ for (const u of fs.units) if (run.flt.has(u.id) && !run.ids.has(u.id) && u.fault !== run.flt.get(u.id)) { const f = run.flt.get(u.id); if (f) u.fault = f; else delete u.fault; no(`${u.tag} cannot be repaired that way`) }
  const L = links(fs).map(([o]) => o);
  for (const r of run.prot.links) {
   const o = r.ref; if (!L.includes(o)) { const A = r.k === "p" ? "streams" : "signals"; fs[A] = fs[A].filter(x => x.id !== r.id && !(x.b[0] === r.b[0] && x.b[1] === r.b[1])); fs[A].push(o); no("An original connection cannot be removed"); changed = true }

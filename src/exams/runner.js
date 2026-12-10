@@ -33,7 +33,7 @@ export function startExam(pkg) {
  ex._base = opState(fs); ex.gate = createRun(fs, { policy: EXAM_V1, grace: 0 }); return { fs, ex }
 }
 /** Units that a format 2 objective or the cost calculation reads must exist: they cannot be removed. */
-function policyOf(pkg) { const a = pkg.allow; if (!a || !a.edit) return a; const t = pkg.objectives.filter(o => o.type !== "req" && o.tag).map(o => o.tag); if (pkg.econ && pkg.econ.product) t.push(pkg.econ.product); return { ...a, keep: [...new Set([...(a.keep || []), ...t])] } }
+export function policyOf(pkg) { const a = pkg.allow; if (!a || !a.edit) return a; const t = pkg.objectives.filter(o => o.type !== "req" && o.tag).map(o => o.tag); if (pkg.econ && pkg.econ.product) t.push(pkg.econ.product); return { ...a, keep: [...new Set([...(a.keep || []), ...t])] } }
 function startV2(pkg) {
  const fs = startOf(pkg); fs.name = pkg.title; fs.seed = pkg.seed; delete fs.rng; fs.ev = []; fs.units.forEach(u => initState(u));
  const ex = Object.assign(createRun(fs, { policy: policyOf(pkg), objectives: pkg.objectives, limit: pkg.limit, watch: pkg.watch, econ: pkg.objectives.some(o => o.type === "cost" || o.type === "spend") ? pkg.econ : null }), { pkg, fired: {}, diags: [], done: false });
@@ -71,10 +71,10 @@ export function advance(fs, cmp, ex, log) {
  if (c && ex.n * DT >= c.until) { const u = byTag(fs, c.tag), text = c.kind === "check" ? fieldReport(fs, cmp, u) : ACTIONS[c.a].done + (c.ok ? "" : "; nothing was found wrong with that"); ex.gate.crew = null; ex.gate.reports.push({ t: ex.n * DT, tag: c.tag, text, kind: c.kind, needed: c.ok }); if (log) log(`${c.tag}: ${text}`) }
 }
 /* Format 3: the events of the assignment, kept off the sheet so the student's file does not hold them. Only messages are shown. */
-function rules3(fs, cmp, ex, log) {
+export function rules3(fs, cmp, ex, log, quiet) {
  if (!ex.pkg.rules || !ex.pkg.rules.length) return; fs.events = ex.pkg.rules; const L = fireRules(fs, cmp, DT); delete fs.events;
  for (const r of L) {
-  ex.fired[r.id] = true;
+  if (quiet) { if (log) log(r.l); continue } ex.fired[r.id] = true;
   if (r.fault) faultStarted(ex, r.fault.tag, r.fault.k, r.id); else if (r.fixed) { for (const f of ex.faults) if (f.tag === r.fixed && f.repaired === null) f.repaired = ex.n * DT; disturbed(ex, r.l) } else if (r.set || Object.values(UTILS).some(u => r.l.startsWith(u))) disturbed(ex, r.l); else runNote(ex, r.l, log)
  }
 }

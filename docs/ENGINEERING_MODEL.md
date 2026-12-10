@@ -28,7 +28,7 @@ Source files are named in brackets.
 
 ## 1a. Dynamic equipment  (`core/models.js`, `core/simulation.js`, `physics/*`)
 
-A per-project choice (Simulation › Model options). New projects and examples opened in the sandbox use it. Projects without the option, lessons, troubleshooting scenarios and exams of formats 1 and 2 keep the LoopLab 1.0 behaviour, in which this equipment reaches its new state within one step.
+A per-project choice (Simulation › Model options). New projects and examples opened in the sandbox use it. Projects without the option, lessons and exams of formats 1 and 2 keep the LoopLab 1.0 behaviour, in which this equipment reaches its new state within one step.
 
 | Equipment | Dynamic behaviour | Default |
 |---|---|---|
@@ -77,7 +77,7 @@ The choice is stored in the project file.
 **Linear (`hyd: "lin"`)**
 - F = G·ΔP for every restriction in series.
 - This is LoopLab 1.0's law.
-- Every built-in example, lesson, troubleshooting scenario and exam uses it, as does any project saved without the option. Their behaviour is therefore exactly as before; the v1 regression test checks this.
+- Every built-in example, lesson and exam of formats 1 and 2 uses it, as does any project saved without the option. Their behaviour is therefore exactly as before; the v1 regression test checks this.
 
 **Square-root (`hyd: "sqrt"`)**
 - The default for new projects.

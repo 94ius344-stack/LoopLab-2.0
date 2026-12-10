@@ -16,7 +16,7 @@ import { drawTrend } from "./sim.js";
 import { renderExplorer, renderMetrics, renderHistory, renderSimInfo } from "./panels.js";
 import { renderTags, renderDock, renderEvents, renderChecks } from "./dock.js";
 import { recents, openRecent, autosavedAt } from "./files.js";
-import { toast } from "./sheets.js";
+import { exampleCopy, toast } from "./sheets.js";
 import { scn, editable } from "./access.js";
 
 /* ---------- ribbon definition ---------- */
@@ -24,25 +24,28 @@ const g = (t, ...items) => ({ t, items });
 const L = id => [id, "L"];
 /* Each tab shows only where its commands mean something: the start screen, a drawing, Build, Run, a lesson, an exam. */
 const RIBBON = [
- { id: "start", t: "Home", show: x => !x.open, groups: [g("Project", L("file.new"), L("file.newDraw"), L("file.open"), L("file.library"), "file.paste"), g("Learning", L("learn.resume"), L("learn.lessons"), L("learn.faults")), g("Student", L("exam.join")), g("Instructor", L("exam.create"), L("exam.manage"), L("exam.grade")), g("Window", "view.theme", "view.compact", "app.settings")] },
+ { id: "start", t: "Home", show: x => !x.open, groups: [g("Project", L("file.new"), L("file.newDraw"), L("file.open"), L("file.library"), "file.paste"), g("Learning", L("learn.resume"), L("learn.lessons"), L("learn.asg")), g("Student", L("exam.join")), g("Instructor", L("exam.create"), L("exam.manage"), L("exam.grade")), g("Window", "view.theme", "view.compact", "app.settings")] },
  { id: "home", t: "Home", show: x => x.open && !x.exam, groups: [g("Project", L("file.new"), L("file.open"), L("file.save"), "file.saveAs", "file.export", "file.close"), g("Edit", "edit.undo", "edit.redo", "edit.delete", "edit.copy", "edit.paste", "edit.duplicate"), g("Mode", L("sim.build"), L("sim.runMode")), g("Problem", L("proj.brief"), L("sim.events")), g("Assignment", L("exam.create")), g("View", "view.fit", "view.zoomIn", "view.zoomOut")] },
  { id: "build", t: "Build", show: x => x.open && (x.build || editable()), groups: [g("Sheet", L("build.live"), "build.draw"), g("Equipment", ...SECTIONS.map((_, i) => `build.sec.${i}`)), g("Instruments & control", L("build.sensor"), L("build.pid"), L("build.trip")), g("Edit", "edit.copy", "edit.cut", "edit.paste", "edit.duplicate", "edit.flip", "edit.rename", "edit.selectAll", "edit.delete"), g("Arrange", "arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom", "arr.distH", "arr.distV"), g("Check", L("build.check"), L("build.clear"))] },
  { id: "sim", t: "Simulation", show: x => x.open && !x.draw, groups: [g("Mode", L("sim.build"), L("sim.runMode")), g("Run", L("sim.toggle"), "sim.step", "sim.restart"), g("Speed", "sim.speed1", "sim.speed5", "sim.speed20"), g("Events", L("sim.events"), L("sim.disturb"), L("sim.fault"), "sim.repairAll"), g("Utilities", "util.power", "util.air", "util.cw"), g("History", L("sim.snapshot"), "sim.history"), g("Model", L("sim.model"))] },
  { id: "control", t: "Control", show: x => x.sim || (x.build && x.type === "pid"), groups: [g("Controller", L("ctl.man"), L("ctl.auto"), L("ctl.cas"), "ctl.sp", "ctl.op"), g("Tuning", L("ctl.tune"), "ctl.tuning", "ctl.reverse", "ctl.direct"), g("Plant", L("ctl.allAuto")), g("Safety", L("safe.esd"), "safe.resetTrips", "safe.alarms")] },
  { id: "analysis", t: "Analysis", show: x => x.sim, groups: [g("Trends", L("an.trends"), "an.events", "an.clearTrend"), g("Trend window", "an.win120", "an.win300", "an.win600", "an.win1800"), g("Performance", L("an.metrics"), "an.pin", "an.unpin"), g("Data", L("an.csv"), "an.siminfo", "sim.history")] },
- { id: "learn", t: "Learning", show: x => x.task, groups: [g("Learn", L("learn.resume"), L("learn.lessons"), L("learn.faults")), g("Current task", "learn.task", "learn.diagnose", "learn.debrief", "learn.restart"), g("Progress", "learn.reset")] },
- { id: "exams", t: "Exam", show: x => x.exam, groups: [g("Exam", L("exam.finish"), L("exam.result")), g("Field crew", L("exam.diag")), g("Help", "help.exams")] },
+ { id: "learn", t: "Learning", show: x => x.task, groups: [g("Learn", L("learn.resume"), L("learn.lessons"), L("learn.asg")), g("Current lesson", "learn.task", "learn.debrief", "learn.restart"), g("Progress", "learn.reset")] },
+ { id: "assign", t: "Assignment", show: x => x.asg && !x.exam, groups: [g("Test", L("asg.test"), L("asg.watch"), L("asg.result")), g("Help", L("asg.hint"), L("asg.sol")), g("Design", L("asg.project"), L("asg.copy"), "asg.reset"), g("Learn", L("learn.asg"), L("learn.lessons"))] },
+ { id: "examd", t: "Exam", show: x => x.exam && x.asg, groups: [g("Test", L("asg.test"), L("asg.watch"), L("asg.result")), g("Exam", L("exam.finish"), L("exam.result")), g("Help", "help.exams")] },
+ { id: "exams", t: "Exam", show: x => x.exam && !x.asg, groups: [g("Exam", L("exam.finish"), L("exam.result")), g("Help", "help.exams")] },
  { id: "view", t: "View", show: x => x.open, groups: [g("Layout", L("lay.build"), L("lay.simulation"), L("lay.analysis"), L("lay.learning"), "lay.reset"), g("Panels", ...Object.keys(PANELS).map(p => `panel.${p}`)), g("Canvas", "view.zoomIn", "view.zoomOut", "view.fit", "view.grid", "view.snap", "view.guides", "view.ports"), g("Labels", "view.tags", "view.values", "view.flows", "view.fluids"), g("Window", "view.compact", "view.theme", "view.ribbon", "view.full", "app.settings")] },
  { id: "help", t: "Help", groups: [g("Help", L("help.docs"), L("help.start"), "help.keys", "help.equipment", "help.control", "help.exams"), g("Settings", L("app.settings"), L("app.keys")), g("About", L("help.about"))] }
 ];
 /** Tab to open when the current one no longer applies. */
-const usual = x => !x.open ? "start" : x.exam ? "exams" : x.task ? "learn" : x.build ? "build" : "sim";
-const place = x => !x.open ? "start" : x.exam ? "exam" : x.task ? "task" : x.draw ? "draw" : x.build ? "build" : "run";
+const usual = x => !x.open ? "start" : x.asg ? x.exam ? "examd" : "assign" : x.exam ? "exams" : x.task ? "learn" : x.build ? "build" : "sim";
+const place = x => !x.open ? "start" : x.asg ? x.exam ? "examd" : "asg" : x.exam ? "exam" : x.task ? "task" : x.draw ? "draw" : x.build ? "build" : "run";
 const tabsFor = x => RIBBON.filter(T => !T.show || T.show(x));
 const ITEM = g("Item", "u.props", "edit.rename", "edit.flip", "edit.duplicate", "edit.delete");
-const faultG = type => scn() ? g("Field crew", L("learn.diagnose")) : g("Faults", ...Object.entries(FAULTS).filter(([, f]) => f.on === type).map(([k]) => `fault.${k}`), "fault.repair");
+const faultG = type => scn() ? null : g("Faults", ...Object.entries(FAULTS).filter(([, f]) => f.on === type).map(([k]) => `fault.${k}`), "fault.repair");
 /** Contextual tab for the current selection, or null. */
-function ctxTab(x) {
+function ctxTab(x) { const T = ctxOf(x); if (T) T.groups = T.groups.filter(Boolean); return T }
+function ctxOf(x) {
  if (x.msel.length) return { id: "ctx", t: `Arrange (${x.msel.length + 1})`, groups: [g("Align", "arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom"), g("Space", "arr.distH", "arr.distV"), g("Edit", "edit.copy", "edit.duplicate", "edit.flip", "edit.delete")] };
  const u = x.unit; if (!u) return null;
  if (u.type === "pid") return { id: "ctx", t: "Controller", groups: [g("Mode", L("ctl.man"), L("ctl.auto"), L("ctl.cas")), g("Set point", L("ctl.sp"), "ctl.op"), g("Tuning", L("ctl.tune"), "ctl.tuning", "ctl.reverse", "ctl.direct"), faultG("pid"), ITEM] };
@@ -134,7 +137,7 @@ export function openAppMenu() {
  $("appB").classList.add("on"); popAt($("menu"), $("appB")); refresh(); const f = $("menu").querySelector(".mi"); if (f) f.focus()
 }
 $("appB").addEventListener("click", e => { e.stopPropagation(); if ($("menu").classList.contains("on")) closeMenus(); else openAppMenu() });
-$("menu").addEventListener("click", e => { const b = e.target.closest("[data-recm]"); if (b) { closeMenus(); if (ui.exam) { toast(WHY.exam, "w"); return } runGuarded(() => openRecent(b.dataset.recm)) } });
+$("menu").addEventListener("click", e => { const b = e.target.closest("[data-recm]"); if (b) { closeMenus(); if (ui.exam && !ui.exam.asg) { toast(WHY.exam, "w"); return } runGuarded(() => openRecent(b.dataset.recm)) } });
 function runGuarded(f) { import("./files.js").then(m => m.guardUnsaved(f, "opening another project")) }
 export function closeMenus() { document.querySelectorAll(".pop").forEach(p => p.classList.remove("on")); $("appB").classList.remove("on") }
 document.addEventListener("pointerdown", e => { if (!e.target.closest(".pop") && !e.target.closest("#appB")) closeMenus() });
@@ -156,8 +159,7 @@ $("cv").addEventListener("contextmenu", e => {
    if (u && u.type === "pid") ids = ["ctl.man", "ctl.auto", "ctl.cas", "ctl.sp", "ctl.tune", "|", ...ids];
    if (u && u.type === "tx") ids = ["u.trend", "|", ...ids];
    if (u && (u.type === "feed" || u.type === "product")) ids = ["u.spec", "|", ...ids];
-   if (u && scn()) ids = ["learn.diagnose", "|", ...ids];
-   else if (u && FAULTS && Object.values(FAULTS).some(f => f.on === u.type) && x.sim) ids = [...ids, "|", ...Object.entries(FAULTS).filter(([, f]) => f.on === u.type).map(([k]) => `fault.${k}`), "fault.repair"];
+     else if (u && FAULTS && Object.values(FAULTS).some(f => f.on === u.type) && x.sim) ids = [...ids, "|", ...Object.entries(FAULTS).filter(([, f]) => f.on === u.type).map(([k]) => `fault.${k}`), "fault.repair"];
    if (x.msel.length) ids = ["arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom", "arr.distH", "arr.distV", "|", "edit.copy", "edit.duplicate", "edit.delete"] }
   else if (st || sg) ids = ["u.props", "edit.delete"];
   else ids = ["edit.paste", "edit.selectAll", "|", "view.fit", "view.zoomIn", "view.zoomOut", "|", "sim.events", "sim.disturb", "sim.fault", "|", "view.grid"];
@@ -237,9 +239,9 @@ function status() {
  const x = ctx(), f = ui.fs;
  if (!x.open) { ["sbProj", "sbSave", "sbMode", "sbSpeed", "sbAlm", "sbChk", "sbSel", "sbZoom", "sbEng"].forEach(i => setS(i, "")); $("clk").textContent = ""; $("clk").className = "si num"; setS("sbProj", "No project open"); }
  else {
-  const kind = ui.file ? { file: "File", library: "Library", example: "Example", task: ui.task && ui.task.run ? "Troubleshooting" : "Lesson", exam: "Exam", download: "Downloaded", upload: "Opened copy" }[ui.file.kind] || "" : "Not saved yet";
+  const kind = ui.file ? { file: "File", library: "Library", example: "Example", task: "Lesson", assignment: "Assignment · kept automatically", exam: "Exam", download: "Downloaded", upload: "Opened copy" }[ui.file.kind] || "" : "Not saved yet";
   setS("sbProj", `${f.name}`, "", `Project: ${f.name}${ui.file && ui.file.name ? " · " + ui.file.name : ""}`);
-  setS("sbSave", ui.task || ui.exam ? kind : ui.mod ? "● Unsaved changes" : ui.file && ui.file.kind === "example" ? "Example · not saved" : ui.file ? `Saved · ${kind}` : "Not saved yet", ui.mod && !ui.task && !ui.exam ? "mod" : "", autosavedAt && ui.mod ? `Autosaved ${new Date(autosavedAt).toLocaleTimeString()}` : "");
+  setS("sbSave", ui.task || ui.exam ? kind : ui.mod ? "● Unsaved changes" : ui.file && ui.file.kind === "example" ? exampleCopy(ui.file.ref) ? "Example · your version" : "Example · original" : ui.file ? `Saved · ${kind}` : "Not saved yet", ui.mod && !ui.task && !ui.exam ? "mod" : "", autosavedAt && ui.mod ? `Autosaved ${new Date(autosavedAt).toLocaleTimeString()}` : "");
   setS("sbMode", x.draw ? "DIAGRAM" : x.build ? "BUILD" : x.running ? "▶ RUNNING" : "❚❚ PAUSED", x.build ? "" : x.running ? "run" : "pause");
   $("clk").className = "si num"; $("clk").title = "Process time";
   setS("sbSpeed", x.build ? "" : `${ui.speed}×${ui.behind ? " · behind" : ""}`);

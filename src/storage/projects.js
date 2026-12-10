@@ -4,7 +4,7 @@
    A recent entry: {id, name, kind, ref, t, pinned}
      kind "file"     ref = id of the file handle kept in IndexedDB (the user's own file on disk)
      kind "library"  ref = name in the in-app library (looplab.sheets.v1)
-     kind "example"  ref = example id;  kind "task" ref = lesson / troubleshooting id
+     kind "example"  ref = example id;  kind "task" ref = lesson / assignment id
    The recovery slot holds the last autosave of unsaved work; it is cleared when that work is saved or
    deliberately discarded, so finding it at start-up means work was left unsaved. */
 

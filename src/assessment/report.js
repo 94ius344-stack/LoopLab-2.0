@@ -53,15 +53,15 @@ export function effectOf(run, t0, t1) {
 /** s: {lines, score}. meta: { student, session, status }. */
 export function reportOf(run, s, meta = {}) {
  const t = run.n * DT, acts = interventions(run), econ = economics(run), st = actionStats(run), cats = categories(s.lines);
- const V3 = run.pkg && run.pkg.v >= 3, unitOfTag = tag => { const r = [...run.all.values()].find(x => x.tag === tag); return r && r.type === "tx" ? VARS[r.p.v].u : "" };
+ const judged = !!run.pkg && run.pkg.judge === "design", V3 = run.pkg && run.pkg.v >= 3, unitOfTag = tag => { const r = [...run.all.values()].find(x => x.tag === tag); return r && r.type === "tx" ? VARS[r.p.v].u : "" };
  const bands = run.objectives.map((o, i) => ({ o, i })).filter(({ o }) => o.type === "hold" || o.type === "quality").map(({ o, i }) => { const h = run.hold[i]; return { type: o.type, tag: o.tag, lo: o.lo, hi: o.hi, from: o.from || 0, u: unitOfTag(o.tag), min: isFinite(h.min) ? h.min : null, max: isFinite(h.max) ? h.max : null, out: h.out, excused: h.ex * DT, f: share(run, i) } });
  const faults = run.faults.map(f => ({ tag: f.tag, k: f.k, l: FAULTS[f.k].l, t: f.t, ordered: f.diagT, repaired: f.repaired, held: f.n ? f.ok / f.n : null, checked: (run.reports.find(r => r.kind === "check" && r.tag === f.tag && r.t >= f.t) || {}).t ?? null }));
  const eps = run.eps.map(e => ({ ...e, u: unitOfTag(e.tag) })), safety = run.safetyLog.map(x => ({ l: SAFETY[x.k], k: x.k, tag: x.tag, t0: x.t0, t1: x.t1 }));
  // everything in order
  const line = [
   ...run.plant.map(p => ({ t: p.t, k: "plant", l: p.l === "fault" ? `${p.tag}: ${FAULTS[p.k].l.toLowerCase()} began` : `Disturbance: ${p.l}` })),
-  ...acts.map(a => ({ t: a.t, k: "act", l: a.l, effect: a.effect })),
-  ...run.log.filter(e => e.add || e.del).map(e => ({ t: e.n * DT, k: "act", l: e.add ? `Added ${e.add.tag}` : `Removed ${(run.all.get(e.del) || { tag: "an item" }).tag}` })),
+  ...(judged ? [] : acts).map(a => ({ t: a.t, k: "act", l: a.l, effect: a.effect })),
+  ...run.log.filter(e => !judged && (e.add || e.del)).map(e => ({ t: e.n * DT, k: "act", l: e.add ? `Added ${e.add.tag}` : `Removed ${(run.all.get(e.del) || { tag: "an item" }).tag}` })),
   ...run.events.map(e => ({ t: e.t, k: e.k || "note", l: e.l })),
   ...run.alarmLog.map(a => ({ t: a.t0, k: "alarm", l: `Alarm: ${a.m}`, t1: a.t1 })),
   ...eps.filter(e => e.t1 !== null).map(e => ({ t: e.t1, k: "ok", l: `${e.tag} back inside its limits` }))
@@ -70,7 +70,7 @@ export function reportOf(run, s, meta = {}) {
  const left = run.loops.filter(tag => { const L = ser[ser.length - 1]; return L && L.c[tag] && L.c[tag][3] === "MAN" });
  const R = {
   v: 1, student: meta.student || null, t, limit: run.limit, status: meta.status || (run.done ? "completed" : "stopped"), session: meta.session || null,
-  score: s.score, lines: s.lines.map(({ l, cat, w, f, v, why, status }) => ({ l, cat, w, f, v, why, status })), cats, v3: V3, evidence: V3 ? run.pkg.evidence || Object.keys(EVIDENCE) : null,
+  score: s.score, lines: s.lines.map(({ l, cat, w, f, v, why, status }) => ({ l, cat, w, f, v, why, status })), cats, v3: V3, judge: judged ? "design" : null, evidence: V3 ? run.pkg.evidence || Object.keys(EVIDENCE) : null,
   reqs: run.objectives.map((o, i) => ({ o, i })).filter(({ o }) => o.type === "req").map(({ o, i }) => ({ i, l: s.lines[i].l, u: reqUnit(run, i), lo: o.test === "settle" || o.test === "dev" ? o.x - o.tol : o.test === "total" || o.test === "stable" ? null : o.lo ?? null, hi: o.test === "settle" || o.test === "dev" ? o.x + o.tol : o.test === "total" || o.test === "stable" ? null : o.hi ?? null, from: o.from || 0, status: s.lines[i].status })),
   watch: run.watch.map(w => { const p = pointIn(run, w); return { l: `${w.tag} ${p ? p.l.toLowerCase().replace(/^ph$/, "pH") : w.k}`, u: p ? p.u : "" } }), design: V3 ? designOf(run) : null,
   quality: quality(run), steady: bands.length && run.n ? run.steady / run.n : null, calm: run.calm, bands, faults, jobs: run.jobs.map(j => ({ ...j, l: ACTIONS[j.a].l })), reports: run.reports.slice(), eps, safety,

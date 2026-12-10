@@ -6,7 +6,7 @@ import { clamp, unitBy, boxOf, attachNearest, boxFor, portOf, ports, route, segH
 import { ui, $, mobile, building, cv, settings } from "./state.js";
 import { applyCam, whyNot, isFree } from "./canvas.js";
 import { snap, changed, select, selectedUnits, selectedLinks, toggleSel, toggleLink, setSel, toWorld } from "./edit.js";
-import { pill, pickTap, handlePort, dropOpen } from "./build.js";
+import { pill, pickTap, handlePort, dropOpen, freshRange } from "./build.js";
 import { inRect } from "../app/arrange.js";
 import { poke } from "./registry.js";
 import { editable, editWhy } from "./access.js";
@@ -78,7 +78,7 @@ export function pUp(e){ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=n
   if(pt&&ui.connecting){const[a,b]=pt.dataset.pt.split("|");if(a!==p0.u||b!==p0.n){handlePort(a,b);if(p0.moved&&ui.connecting){ui.connecting=null;ui.dirty=true;pill()}}return}
   if(p0.moved&&ui.connecting){const w=toWorld(e.clientX,e.clientY),open=el&&el.closest&&el.closest("#cv")&&!el.closest("[data-u]");if(!(open&&dropOpen(w.x,w.y))&&!dropVessel(el,w)){ui.connecting=null;ui.dirty=true;pill()}}
   return}
- if(drag){const u=drag.u;$("ghost").innerHTML="";if(!drag.moved){select({u:u.id});const now=performance.now(),twice=last.id===u.id&&now-last.t<400;last={id:twice?"":u.id,t:now};if(twice)openSpec(u)}else{for(const s of drag.start){const x=s.u;if(x.type==="tx"){const old=x.p.tg;if(!attachNearest(ui.fs,x,x.x,x.y,200))x.p.tg=old}}changed(true)}drag=null}
+ if(drag){const u=drag.u;$("ghost").innerHTML="";if(!drag.moved){select({u:u.id});const now=performance.now(),twice=last.id===u.id&&now-last.t<400;last={id:twice?"":u.id,t:now};if(twice)openSpec(u)}else{for(const s of drag.start){const x=s.u;if(x.type==="tx"){const old=x.p.tg;if(!attachNearest(ui.fs,x,x.x,x.y,200))x.p.tg=old;else if(!old)freshRange(x)}}changed(true)}drag=null}
  else if(pan){if(!pan.moved&&!pan.btn){if(pan.tap){const t=pan.tap,un=t.closest&&t.closest("[data-u]"),st=t.closest&&t.closest("[data-s]");if(un)pickTap({u:unitBy(ui.fs,un.dataset.u)});else if(st)pickTap({s:ui.fs.streams.find(x=>x.id===st.dataset.s)})}
   else if(ui.connecting){ui.connecting=null;ui.dirty=true;pill()}else if(ui.sel||ui.msel.length)select(null)}pan=null}}
 cv.addEventListener("pointerup",pUp);cv.addEventListener("pointercancel",pUp);

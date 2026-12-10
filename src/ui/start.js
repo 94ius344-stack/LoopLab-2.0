@@ -10,9 +10,11 @@ import { ico } from "./icons.js";
 import { C, ctx, poke } from "./registry.js";
 import { recents, recovery, openRecent, recoverNow, guardUnsaved } from "./files.js";
 import { learnProgress, learnRows, taskById } from "./tasks.js";
+import { assignmentById, ASSIGNMENTS } from "../scenarios/assignments.js";
+import { asgStatus } from "./assign.js";
 import { examCount, attemptHTML } from "./exams.js";
-import { openScenario, loadMine } from "./sheets.js";
-import { exampleThumb, baseThumb, savedThumb, fileThumb, dropThumb } from "./thumbs.js";
+import { openScenario, loadMine, exampleCopy } from "./sheets.js";
+import { exampleThumb, baseThumb, asgThumb, savedThumb, fileThumb, dropThumb } from "./thumbs.js";
 
 const FIRST = ["level", "fb", "hx", "fffb", "cascade", "neutral"];      // shown on the start screen; the library has all
 let ltab = "lessons", lib = { subject: "", level: 0, q: "" };
@@ -22,17 +24,20 @@ const bar = (d, t) => `<div class="bar"><i style="width:${t ? d / t * 100 : 0}%"
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /* ---------- cards ---------- */
-const exCard = s => { const i = EXAMPLE_INFO[s.id]; return `<button class="pcard" data-scn="${s.id}"><span class="th">${exampleThumb(s.id)}</span><b>${esc(s.title)}</b><span class="d">${esc(i ? i.d : "")}</span><span class="m">${i ? `${esc(i.subject)} · ${LEVEL[i.level]}` : esc(s.kind)}</span></button>` };
+const exCard = s => { const i = EXAMPLE_INFO[s.id]; return `<button class="pcard" data-scn="${s.id}"><span class="th">${exampleThumb(s.id)}</span><b>${esc(s.title)}</b><span class="d">${esc(i ? i.d : "")}</span><span class="m">${exampleCopy(s.id) ? "Your version · " : ""}${i ? `${esc(i.subject)} · ${LEVEL[i.level]}` : esc(s.kind)}</span></button>` };
+const asgCard = d => `<button class="pcard" data-task="${d.id}"><span class="th">${asgThumb(d.id)}</span><b>${esc(d.title)}</b><span class="m">Assignment ${d.n} · ${esc(d.topic)}${asgStatus(d.id) ? ` · ${esc(asgStatus(d.id))}` : ""}</span></button>`;
+/** Three to go on with: the next ones that are not solved, or the first ones. */
+const nextAsg = () => { const L = ASSIGNMENTS.filter(d => !/solved/.test(asgStatus(d.id))); return (L.length ? L : ASSIGNMENTS).slice(0, 3) };
 const mineCard = m => `<button class="pcard" data-mine="${esc(m.name)}"><span class="th">${savedThumb(m)}</span><b>${esc(m.name)}</b><span class="m">Saved ${esc(ago(m.t))}</span></button>`;
 function recentCard(e) {
  const t = e.kind === "task" ? taskById(e.ref) : null, mine = e.kind === "library" ? loadMine().find(x => x.name === e.ref) : null;
- const th = e.kind === "example" && SCN.some(s => s.id === e.ref) ? exampleThumb(e.ref) : t ? baseThumb(t.base) : mine ? savedThumb(mine) : fileThumb(e.id);
- const k = t ? t.kind === "fault" ? "Troubleshooting" : "Lesson" : { file: e.file || "File", library: "Library", example: "Example" }[e.kind] || "";
+ const th = e.kind === "example" && SCN.some(s => s.id === e.ref) ? exampleThumb(e.ref) : t ? assignmentById(t.id) ? asgThumb(t.id) : baseThumb(t.base) : mine ? savedThumb(mine) : fileThumb(e.id);
+ const k = t ? assignmentById(t.id) ? "Assignment" : "Lesson" : { file: e.file || "File", library: "Library", example: "Example" }[e.kind] || "";
  return `<div class="pcard"><button class="o" data-rec="${esc(e.id)}" title="Open ${esc(e.name)}"><span class="th">${th}</span><b>${esc(e.name)}</b><span class="m">${esc(k)} · ${esc(ago(e.t))}</span></button><span class="b"><button data-pin="${esc(e.id)}" class="${e.pinned ? "on" : ""}" title="${e.pinned ? "Unpin" : "Keep at the front"}" aria-label="${e.pinned ? "Unpin" : "Pin"} ${esc(e.name)}">${ico("pin")}</button><button data-unrec="${esc(e.id)}" title="Remove from this list (the project itself is not deleted)" aria-label="Remove ${esc(e.name)} from the list">${ico("x")}</button></span></div>`
 }
 
 export function renderStart() {
- const L = recents.list(), R = [...L.filter(e => e.pinned), ...L.filter(e => !e.pinned)], rc = recovery.load(), P = learnProgress(), nx = examCount(), M = loadMine();
+ const L = recents.list().filter(e => e.kind !== "task" || taskById(e.ref)), R = [...L.filter(e => e.pinned), ...L.filter(e => !e.pinned)], rc = recovery.load(), P = learnProgress(), nx = examCount(), M = loadMine();
  $("home").innerHTML = `<div class="start">
 <section class="s1"><div class="sbrand"><span class="brand"><i></i>LoopLab</span><span class="v">2.0</span></div>
 <div class="sbig">${act("file.new", "new", "New project", "Build and simulate a process")}${act("file.newDraw", "rename", "New diagram", "Draw only; simulate later if you like")}${act("file.open", "open", "Open…", "Project file")}${act("file.paste", "import", "Paste project text")}</div>
@@ -42,11 +47,12 @@ export function renderStart() {
 <section class="s2">${attemptHTML()}${rc ? `<div class="recov"><b>Unsaved work found</b><p>“${esc(rc.name)}”, autosaved ${esc(ago(rc.t))} (${esc(new Date(rc.t).toLocaleString())}). LoopLab was closed before it was saved.</p><div class="btns"><button data-rcv="discard">Discard</button><button class="on" data-rcv="open">Recover</button></div></div>` : ""}
 ${R.length ? `<h2>Recent<span class="sp"></span><button data-recclear title="Clear the list (pinned projects stay)">Clear</button></h2><div class="pgrid">${R.map(recentCard).join("")}</div>` : ""}
 ${M.length ? `<h2>Saved projects<span class="sp"></span>${M.length > 4 ? `<button data-lib>All ${M.length}</button>` : ""}</h2><div class="pgrid">${M.slice(0, 4).map(mineCard).join("")}</div>` : ""}
+<h2>Assignments<span class="sp"></span><button data-cmd="learn.asg">All ${ASSIGNMENTS.length}</button></h2><div class="pgrid">${nextAsg().map(asgCard).join("")}</div>
 <h2>Examples<span class="sp"></span><button data-lib>Browse all ${SCN.length}</button></h2><div class="pgrid">${FIRST.map(id => exCard(SCN.find(s => s.id === id))).join("")}</div></section>
 <section class="s3"><h2>Learning</h2>
 ${P.next || P.last ? act("learn.resume", "resume", "Resume learning", (P.next || P.last).title) : ""}
-<div class="prog"><span>Lessons</span><span class="n">${P.lessons.done} / ${P.lessons.total}</span>${bar(P.lessons.done, P.lessons.total)}<span>Troubleshooting</span><span class="n">${P.faults.done} / ${P.faults.total}</span>${bar(P.faults.done, P.faults.total)}</div>
-<div class="ltabs"><button data-lt="lessons" class="${ltab === "lessons" ? "on" : ""}">Lessons</button><button data-lt="faults" class="${ltab === "faults" ? "on" : ""}">Troubleshooting</button></div>
+<div class="prog"><span>Lessons</span><span class="n">${P.lessons.done} / ${P.lessons.total}</span>${bar(P.lessons.done, P.lessons.total)}<span>Assignments</span><span class="n">${P.asg.done} / ${P.asg.total}</span>${bar(P.asg.done, P.asg.total)}</div>
+<div class="ltabs"><button data-lt="lessons" class="${ltab === "lessons" ? "on" : ""}">Lessons</button><button data-lt="asg" class="${ltab === "asg" ? "on" : ""}">Assignments</button></div>
 <div class="llist">${learnRows(ltab)}</div></section></div>`
 }
 

@@ -15,7 +15,7 @@ export function renderPal(){$("tabs").innerHTML=SECTIONS.map(([h],i)=>`<button d
  $("its").innerHTML=SECTIONS[ui.palTab][1].map(k=>`<button class="it" data-it="${k}" title="${ITEMS[k].l}">${palIcon(k)}<span>${ITEMS[k].l}</span></button>`).join("");$("its").scrollLeft=0;$("its").scrollTop=0}
 $("tabs").onclick=e=>{const b=e.target.closest("[data-tab]");if(!b)return;ui.palTab=+b.dataset.tab;renderPal()};
 export let pdrag=null;
-$("its").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-it]");if(!b||!ui.fs)return;pdrag={it:b.dataset.it,b,x:e.clientX,y:e.clientY,id:e.pointerId,on:false}});
+$("its").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-it]");if(!b||!ui.fs)return;pdrag={it:b.dataset.it,b,x:e.clientX,y:e.clientY,id:e.pointerId,on:false};if(e.pointerType==="mouse")try{b.setPointerCapture(e.pointerId)}catch(_){}});
 $("its").addEventListener("pointermove",e=>{if(!pdrag||pdrag.id!==e.pointerId)return;const dx=e.clientX-pdrag.x,dy=e.clientY-pdrag.y;
  if(!pdrag.on){if(mobile()?dy<-14&&Math.abs(dy)>Math.abs(dx)*1.5:Math.hypot(dx,dy)>8){pdrag.on=true;try{pdrag.b.setPointerCapture(e.pointerId)}catch(_){}}else return}
  const w=toWorld(e.clientX,e.clientY);$("ghost").innerHTML=`<g transform="translate(${w.x} ${w.y})" opacity=".6">${unitSvg(iconUnit(pdrag.it),false,true)}</g>`});

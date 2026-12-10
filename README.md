@@ -23,10 +23,11 @@ LoopLab is a teaching simulator. It is not a design tool; see [docs/ENGINEERING_
   - watch trends and alarms
   - rewind, and take snapshots
   - compare control performance (IAE, ISE, overshoot, settling time, valve travel) against a reference run
-- **Learn:** six guided lessons and ten troubleshooting scenarios. Troubleshooting happens in the plant: inspect, trend, add an instrument, send the field crew, repair, recover.
+- **Learn:** six guided lessons and 13 engineering assignments, from one level loop to override, independent overfill protection and a standby pump. Each gives a plant and what it must achieve; the solution is open, and LoopLab tests the design as often as the student likes.
+- **Examples:** 14 plants that can be changed. Save keeps your version, Restore original brings the first one back.
 - **Assignments and exams:** an instructor starts from a project, an example or an empty plant and states the problem: events, what the plant must achieve, what may be changed, limits and budget. The solution is open. Students get a file plus a code and return a result file. The instructor's copy replays their actions step by step and reports which objectives were achieved, with the evidence. Marks and a time limit are optional.
 
-The sandbox, troubleshooting and exams share one workspace. A scenario only adds rules about what may be changed; the sandbox has none.
+The sandbox, assignments and exams share one workspace. A scenario only adds rules about what may be changed; the sandbox has none.
 
 Everything runs offline. Projects, settings and exam records stay on your computer.
 
@@ -53,7 +54,7 @@ This runs `node --test tests/`; tested with Node 26. It includes an exact regres
 | Path | Contents |
 |---|---|
 | `src/core`, `src/physics`, `src/control`, `src/instruments`, `src/safety` | simulation engine, re-exported by `src/engine.js`; no DOM |
-| `src/scenarios` | examples, lessons, troubleshooting scenarios, permissions and the scenario run |
+| `src/scenarios` | examples, lessons, assignments, permissions and the scenario run |
 | `src/exams`, `src/assessment`, `src/economics` | exam packages, exam clock, deterministic replay, grading, reports, operating cost |
 | `src/storage`, `src/app` | file format, settings, commands, layouts |
 | `src/ui` | the application (ribbon, canvas, panels) |

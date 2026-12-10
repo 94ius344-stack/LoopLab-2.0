@@ -49,9 +49,9 @@ export function joinExam(text, code) {
  return { pkg: r.pkg }
 }
 
-/** session (format 2): real-time record of the attempt, as this computer saw it. */
-export function makeResult(pkg, ex, student, claimed, at, session) {
- return { format: "looplab-result", v: pkg.v || VERSION, app: "LoopLab", copyright: COPY, examId: pkg.id, code: pkg.code, title: pkg.title, student, at, endN: ex.n, finished: ex.done, claimed, log: ex.log, resumes: ex.resumes || [], ...(session ? { session } : {}) }
+/** session (format 2): real-time record of the attempt, as this computer saw it. work: { design, text } when the design is judged. */
+export function makeResult(pkg, ex, student, claimed, at, session, work) {
+ return { format: "looplab-result", v: pkg.v || VERSION, app: "LoopLab", copyright: COPY, examId: pkg.id, code: pkg.code, title: pkg.title, student, at, endN: ex.n, finished: ex.done, claimed, log: ex.log, resumes: ex.resumes || [], ...(session ? { session } : {}), ...(work || {}) }
 }
 export function encodeResult(r) { return JSON.stringify(r) }
 export function decodeResult(text) {
@@ -72,7 +72,7 @@ export function createExamStore(storage) {
   removeExam(id) { put(EK, (get(EK) || []).filter(x => x.id !== id)); const R = get(RK) || {}; delete R[id]; put(RK, R) },
   results: id => (get(RK) || {})[id] || [],
   /** Keep a graded result (summary only); the same student's identical log replaces the earlier one. */
-  saveResult(id, r) { const R = get(RK) || {}, L = R[id] || [], key = `${r.student}|${hash(JSON.stringify(r.log))[0]}`; R[id] = L.filter(x => x.key !== key).concat({ ...r, key }); return put(RK, R) },
+  saveResult(id, r) { const R = get(RK) || {}, L = R[id] || [], key = `${r.student}|${hash(JSON.stringify(r.design || r.log))[0]}`; R[id] = L.filter(x => x.key !== key).concat({ ...r, key }); return put(RK, R) },
   removeResult(id, key) { const R = get(RK) || {}; R[id] = (R[id] || []).filter(x => x.key !== key); put(RK, R) }
  }
 }

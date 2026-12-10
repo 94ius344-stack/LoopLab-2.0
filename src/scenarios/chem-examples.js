@@ -3,7 +3,7 @@
 /* Chemical-process examples (added in 2.0). Kept apart from the 13 v1 examples, which stay unchanged. */
 import { newSheet, addUnit, addStream, addSignal, byTag } from "../engine.js";
 import { CHEMICALS } from "../core/chemicals.js";
-const set = (fs, tag, k, v) => { const u = byTag(fs, tag); if (u) u.p[k] = v };
+const set = (fs, tag, k, v) => { byTag(fs, tag).p[k] = v }; // throws when the tag is gone: the app says so
 const att = (tx, target) => { tx.p.tg = target.id };
 const chem = (k, extra) => { const c = CHEMICALS[k]; return { mode: "P", P: 3, pH: c.pH, cp: c.cp, T: c.T, chem: k, ico: c.ico, ...extra } };
 

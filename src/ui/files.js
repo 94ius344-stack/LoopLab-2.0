@@ -10,7 +10,7 @@ import { ser, exportText } from "../storage/import-export.js";
 import { createRecents, createRecovery } from "../storage/projects.js";
 import { esc } from "./symbols.js";
 import { poke } from "./registry.js";
-import { openSheet, openScenario, modal, toast, loadMine, saveMine } from "./sheets.js";
+import { openSheet, openScenario, keepExample, actsBar, modal, toast, loadMine, saveMine } from "./sheets.js";
 import { openTask, taskById } from "./tasks.js";
 import { ALL_SCN as SCN } from "../scenarios/catalog.js";
 import { keepThumb } from "./thumbs.js";
@@ -85,7 +85,7 @@ export async function openProjectFile() {
 export async function openRecent(id) {
  const e = recents.get(id); if (!e) return;
  if (e.kind === "example") { if (SCN.some(s => s.id === e.ref)) { openScenario(e.ref); return } return missing(e, "This example is no longer part of LoopLab.") }
- if (e.kind === "task") { if (taskById(e.ref)) { openTask(e.ref); return } return missing(e, "This lesson is no longer part of LoopLab.") }
+ if (e.kind === "task") { if (taskById(e.ref)) { openTask(e.ref); return } return missing(e, "This is no longer part of LoopLab.") }
  if (e.kind === "library") { const m = loadMine().find(x => x.name === e.ref); if (!m) return missing(e, "It is no longer in the LoopLab library on this computer.");
   let s; try { s = sheetFrom(m.data) } catch (er) { return missing(e, er.message) } recents.touch(e); opened(s.f, { kind: "library", ref: m.name, name: m.name, recentId: e.id }, s.drop); return }
  if (e.kind === "file") {
@@ -112,6 +112,7 @@ export async function saveProject() {
   return didSave(`Saved to ${ui.file.name}`)
  }
  if (ui.file && ui.file.kind === "library") return saveToLibrary();
+ if (ui.file && ui.file.kind === "example") { if (!keepExample(ui.file.ref, ser(ui.fs))) { fail("Could not save the example", "This browser's storage is full or blocked. Use Save As to save a file instead."); return false } actsBar(); return didSave("Your version of the example is saved. Restore original brings the first one back") }
  return saveProjectAs()
 }
 /** Ctrl+Shift+S: choose a file; from then on Save writes to it. */
@@ -154,7 +155,7 @@ $("mbx").addEventListener("click", async e => {
  if (e.target.closest("[data-gdis]")) { $("modal").classList.remove("on"); ui.mod = false; recovery.clear(); const f = pend; pend = null; if (f) f() }
  if (e.target.closest("[data-gsave]")) { $("modal").classList.remove("on"); const f = pend; pend = null; if (await saveProject() && f) f() }
 });
-window.addEventListener("beforeunload", e => { if (needsGuard() || (ui.exam && !ui.exam.done && !ui.exam.finished)) { e.preventDefault(); e.returnValue = "" } });
+window.addEventListener("beforeunload", e => { if (needsGuard() || (ui.exam && !ui.exam.asg && !ui.exam.done && !ui.exam.finished)) { e.preventDefault(); e.returnValue = "" } });
 
 /* ---------- autosave / recovery ---------- */
 let lastAuto = 0; export let autosavedAt = 0;

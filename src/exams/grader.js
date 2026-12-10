@@ -1,17 +1,18 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
-/* Grading. The score is never taken from the student's file: the instructor's copy replays the exam
+/* Grading. Assignments that judge the design are graded in design.js. For the others the score is never taken from the student's file: the instructor's copy replays the exam
    from its action log and scores the replayed run. Every line comes from the whole trajectory. */
 import { compile } from "../engine.js";
 import { replay, DT, isV2, missedFaults } from "./runner.js";
-import { objectiveLabel, codeOf, OBJ2, V3 } from "./package.js";
+import { objectiveLabel, codeOf, OBJ2, V3, isDesign } from "./package.js";
 import { scoreLines, total, actionStats } from "../assessment/score.js";
+import { gradeDesign } from "./design.js";
 import { reportOf } from "../assessment/report.js";
 
 const pct = x => Math.round(x * 100);
 /** Score lines for a finished (or replayed) run. */
 export function scoreRun(ex) {
- if (isV2(ex)) { const lines = scoreLines(ex, missedFaults(ex)).map(x => ({ ...x, l: x.o.type === "diag" ? OBJ2.diag.l : objectiveLabel(x.o, { units: [...ex.all.values()] }) })); return { lines, score: ex.pkg.v >= V3 && !ex.pkg.marks ? null : total(lines) } }
+ if (isV2(ex)) { const lines = scoreLines(ex, missedFaults(ex)).map(x => ({ ...x, l: x.o.type === "diag" ? OBJ2.diag.l : objectiveLabel(x.o, { units: [...ex.all.values()] }, isDesign(ex.pkg)) })); return { lines, score: ex.pkg.v >= V3 && !ex.pkg.marks ? null : total(lines) } }
  const p = ex.pkg, nF = ex.faults.length, wrong = ex.diags.filter(d => !d.correct).length;
  const lines = p.objectives.map((o, i) => {
   const h = ex.hold[i]; let f = 0, why = "";
@@ -46,6 +47,7 @@ export function gradeResult(pkg, res) {
  if (res.examId !== pkg.id) problems.push("Result is for a different exam");
  if (res.code !== pkg.code || pkg.code !== codeOf(pkg)) problems.push("Exam code does not match");
  if (problems.length) return { ok: false, problems };
+ if (isDesign(pkg)) return gradeDesign(pkg, res);
  const { fs, ex } = replay(pkg, res.log, res.endN, compile);
  const s = scoreRun(ex);
  if (res.claimed !== undefined && res.claimed !== null && res.claimed !== s.score) problems.push(`Score in the file (${res.claimed}) differs from the replay (${s.score}); replay used`);

@@ -24,7 +24,7 @@ export function ctx() {
  return {
   open, fs: ui.fs, unit: u, type: u ? u.type : null, sel: open ? ui.sel : null, msel, lsel, draw: open && ui.fs.view === "draw",
   build: open && ui.mode === "build", sim: open && ui.mode === "sim", running: open && ui.running,
-  task: !!ui.task, exam: !!ui.exam, guided: !!(ui.task || ui.exam), page: $("page").classList.contains("on")
+  task: !!ui.task, exam: !!ui.exam && !ui.exam.asg, asg: !!ui.exam && !!ui.exam.live, guided: !!(ui.task || ui.exam), page: $("page").classList.contains("on")
  }
 }
 /** Standard reasons, so every disabled command explains itself in the same words. */
@@ -32,7 +32,7 @@ export const WHY = {
  open: "Open or create a project first",
  build: "Switch to Build mode to edit the flowsheet",
  sim: "Switch to Run mode first",
- guided: "Not available during a lesson, scenario or exam",
+ guided: "Not available during a lesson, assignment or exam",
  exam: "Not available during an exam",
  sel: "Select an item on the flowsheet first",
  unit: "Select a unit on the flowsheet first"

@@ -3,7 +3,7 @@
 /* Marks for a scenario run. Every line is computed from the whole run and carries its reason.
    Process time that was never run counts as not achieved, so pausing to the deadline or finishing early earns nothing. */
 import { econScore, costOf } from "../economics/meter.js";
-import { DT, CALM } from "../scenarios/run.js";
+import { DT, CALM, SAFETY } from "../scenarios/run.js";
 import { OBJ2 } from "../exams/package.js";
 import { isReq, readReq, readSpend } from "./requirements.js";
 import { pointOf } from "../core/points.js";
@@ -28,12 +28,15 @@ export const unitIn = (run, o) => (pointIn(run, o) || { u: "" }).u;
 /** Unit of requirement i. A controller's unit is that of its measurement, noted while the run went on. */
 export const reqUnit = (run, i) => run.hold[i].u ?? unitIn(run, run.objectives[i]);
 const level = f => f >= 0.95 ? "met" : f >= 0.5 ? "part" : "fail";
+/** Judged designs: met or not. A miss of at most 10 % of what was asked is named as such and left to a person. */
+const verdict = (o, cat, w, r) => { const status = r.status === "met" || r.status === "none" ? r.status : r.near >= 0.9 ? "near" : "fail", f = status === "met" ? 1 : 0; return { o, cat, w, f, v: w * f, why: r.why, status } };
 /** missed: scheduled faults that never started because the run stopped first. Returns [{o, cat, w, f, v, why}]. */
 export function scoreLines(run, missed = 0) {
- const D = done(run), short = D < 0.999 ? `; only ${pct(D)} % of the run was completed` : "";
+ const des = !!run.pkg && run.pkg.judge === "design"; const D = done(run), short = D < 0.999 ? `; only ${pct(D)} % of the run was completed` : "";
  return run.objectives.map((o, i) => {
   const h = run.hold[i]; let f = 0, why = "";
-  if (isReq(o)) { const r = o.type === "spend" ? readSpend(o, costOf(run.econ, run.meter.q).total, run.n * DT, run.limit, run.econ.cur) : readReq(o, h, run.limit, run.n * DT, reqUnit(run, i)), w = o.w || 0; return { o, cat: o.type === "spend" ? "Economics" : "Requirements", w, f: r.f, v: w * r.f, why: r.why, status: r.status } }
+  if (des && o.type === "safety") { const L = Object.keys(run.safety).filter(k => !k.startsWith("trip")); return verdict(o, "Safety", o.w || 0, { status: L.length ? "fail" : "met", why: L.length ? L.map(k => { const [a, t] = k.split("|"); return `${SAFETY[a].toLowerCase()}: ${t}` }).join("; ") : Object.keys(run.safety).length ? "nothing was lost; a trip that did its job is not held against the design" : "nothing was lost" }) }
+  if (isReq(o)) { const r = o.type === "spend" ? readSpend(o, costOf(run.econ, run.meter.q).total, run.n * DT, run.limit, run.econ.cur) : readReq(o, h, run.limit, run.n * DT, reqUnit(run, i)), w = o.w || 0; if (des) return verdict(o, o.type === "spend" ? "Economics" : "Requirements", w, r); return { o, cat: o.type === "spend" ? "Economics" : "Requirements", w, f: r.f, v: w * r.f, why: r.why, status: r.status } }
   if (o.type === "hold" || o.type === "quality" || o.type === "auto") { f = share(run, i); why = `${pct(f)} % of the time${h.ex ? `; ${Math.round(h.ex * DT)} s of upset not counted` : ""}${short}` }
   else if (o.type === "iae") { f = (h.iae <= o.ref ? 1 : o.ref / h.iae) * D; why = `IAE ${h.iae.toFixed(0)} (limit ${o.ref})${short}` }
   else if (o.type === "diag") { const n = run.faults.length + missed, ok = run.faults.filter(x => x.repaired !== null).length, u = unneeded(run); f = n ? ok / n * jobFactor(u) : D; why = n ? `${ok} of ${n} repaired${u ? `; ${u} unnecessary job${s(u)} (−${pct(1 - jobFactor(u))} %)` : ""}` : "no fault occurred" }
