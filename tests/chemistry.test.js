@@ -15,16 +15,16 @@ const tankPH = f => E.pHOf(f.units.find(u => u.type === "tank").s.c);
 test("chemical data is in range and labels are unique", () => {
  const pre = new Set(), ico = new Set();
  for (const [k, c] of Object.entries(CHEMICALS)) {
-  assert.ok(c.pH >= 0 && c.pH <= 14, `${k} pH`); assert.ok(c.cp > 1.5 && c.cp < 4.5, `${k} cp`);
+  assert.ok(c.pH >= 0 && c.pH <= 14, `${k} pH`); assert.ok(c.gas ? c.cp > 0.8 && c.cp < 2.5 : c.cp > 1.5 && c.cp < 4.5, `${k} cp`);
   assert.ok(CHEM_GROUPS[c.g], `${k} group`); assert.ok(c.ico.length <= 4, `${k} ico`);
   assert.ok(!pre.has(c.pre), `${k} prefix`); pre.add(c.pre); assert.ok(!ico.has(c.ico), `${k} ico dup`); ico.add(c.ico)
  }
  assert.ok(Object.keys(CHEMICALS).length >= 20);
 });
 
-test("every chemical is a feed in the palette's Chemicals section", () => {
- const sec = SECTIONS.find(s => s[0] === "CHEMICALS"); assert.ok(sec);
- for (const k of Object.keys(CHEMICALS)) { const it = ITEMS["chem:" + k]; assert.equal(it.t, "feed"); assert.ok(sec[1].includes("chem:" + k)); assert.equal(it.p.pH, CHEMICALS[k].pH) }
+test("the palette has one material stream for every fluid; the item ids of earlier versions still work", () => {
+ const src = SECTIONS.flatMap(s => s[1]).filter(k => ITEMS[k].t === "feed"); assert.deepEqual(src, ["feed"]);
+ for (const k of Object.keys(CHEMICALS)) { const it = ITEMS["chem:" + k]; assert.equal(it.t, "feed"); assert.equal(it.p.pH, CHEMICALS[k].pH) }
  for (const k of ["dose", "mixtank", "phc"]) assert.ok(ITEMS[k], k);
  for (const [, list] of SECTIONS) for (const k of list) assert.ok(ITEMS[k], `palette item ${k}`);
 });

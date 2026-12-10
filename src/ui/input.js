@@ -11,6 +11,8 @@ import { pill, pickTap, handlePort, dropOpen } from "./build.js";
 import { inRect } from "../app/arrange.js";
 import { poke } from "./registry.js";
 import { editable, editWhy } from "./access.js";
+import { openSpec } from "./stream-spec.js";
+let last={id:"",t:0};
 
 export const ptrs=new Map();let drag=null,pan=null,pinch=null,portDown=null,box=null;
 export function zoomAt(cx,cy,k,c0){const r=cv.getBoundingClientRect();const wx=(cx-r.left-c0.x)/c0.k,wy=(cy-r.top-c0.y)/c0.k;ui.cam={k,x:cx-r.left-wx*k,y:cy-r.top-wy*k};applyCam();if(building())ui.dirty=true;poke()}
@@ -57,7 +59,7 @@ export function pUp(e){ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=n
   if(pt&&ui.connecting){const[a,b]=pt.dataset.pt.split("|");if(a!==p0.u||b!==p0.n){handlePort(a,b);if(p0.moved&&ui.connecting){ui.connecting=null;ui.dirty=true;pill()}}return}
   if(p0.moved&&ui.connecting){const w=toWorld(e.clientX,e.clientY),open=el&&el.closest&&el.closest("#cv")&&!el.closest("[data-u]");if(!(open&&dropOpen(w.x,w.y))){ui.connecting=null;ui.dirty=true;pill()}}
   return}
- if(drag){const u=drag.u;if(!drag.moved){select({u:u.id})}else{for(const s of drag.start){const x=s.u;if(x.type==="tx"){const old=x.p.tg;if(!attachNearest(ui.fs,x,x.x,x.y,200))x.p.tg=old}}changed(true)}drag=null}
+ if(drag){const u=drag.u;if(!drag.moved){select({u:u.id});const now=performance.now(),twice=last.id===u.id&&now-last.t<400;last={id:twice?"":u.id,t:now};if(twice)openSpec(u)}else{for(const s of drag.start){const x=s.u;if(x.type==="tx"){const old=x.p.tg;if(!attachNearest(ui.fs,x,x.x,x.y,200))x.p.tg=old}}changed(true)}drag=null}
  else if(pan){if(!pan.moved){if(pan.tap){const t=pan.tap,un=t.closest&&t.closest("[data-u]"),st=t.closest&&t.closest("[data-s]");if(un)pickTap({u:unitBy(ui.fs,un.dataset.u)});else if(st)pickTap({s:ui.fs.streams.find(x=>x.id===st.dataset.s)})}
   else if(ui.connecting){ui.connecting=null;ui.dirty=true;pill()}else if(ui.sel||ui.msel.length)select(null)}pan=null}}
 cv.addEventListener("pointerup",pUp);cv.addEventListener("pointercancel",pUp);

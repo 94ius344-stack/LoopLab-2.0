@@ -2,6 +2,7 @@
    LoopLab — Process Control Training & Simulation. */
 import { clamp, vmax } from "../engine.js";
 /* ISA-style symbols. Colours come from CSS classes (css/style.css → tokens.css); state only through fill. Alarms are drawn by the app. */
+import { materialOf, DESTS } from "../core/materials.js";
 export const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export const numOf=tag=>{const m=/^([A-Za-z]+)-?(.*)$/.exec(tag||"");return m?[m[1],m[2]]:[String(tag||""),""]};
 const BODY="M-14 -9V9L14 -9V9Z";
@@ -14,7 +15,7 @@ export function unitSvg(u,live,icon,sheet){const id=k=>live?` id="${k}-${u.id}"`
  const tagIn=(y0,sz)=>icon?`<text y="3.5" text-anchor="middle" class="ico">${esc(t0)}</text>`:`<text y="${y0}" text-anchor="middle" class="ico">${esc(t0)}</text><text y="${y0+10}" text-anchor="middle" class="ino">${esc(t1)}</text>`;
  const body=`<path${id("vb")} d="${BODY}" class="eq" stroke-linejoin="round"/>`;
  switch(u.type){
- case"feed":case"product":{const lbl=icon?(P.ico||(u.type==="feed"?"IN":"OUT")):u.tag;return`<path class="eq" transform="scale(${f},1)" d="M-30 -12H16L30 0L16 12H-30Z"/><text class="${icon?"ico":"lbl fl"}" x="${-6*f}" y="3.5" text-anchor="middle">${esc(lbl)}</text>`+val(26)}
+ case"feed":case"product":{const lbl=icon?(P.ico||(u.type==="feed"?"IN":"OUT")):u.tag;return`<path class="eq" transform="scale(${f},1)" d="M-30 -12H16L30 0L16 12H-30Z"/><text class="${icon?"ico":"lbl fl"}" x="${-6*f}" y="3.5" text-anchor="middle">${esc(lbl)}</text>`+(()=>{const m=icon?"":u.type==="feed"?materialOf(u).s:P.dest?DESTS[P.dest]||"":"";return m?`<text class="mut mat" y="25" text-anchor="middle">${esc(m)}</text>`+val(38):val(26)})()}
  case"tank":{const L=clamp(u.s&&u.s.V!==undefined?u.s.V/vmax(u)*100:P.L0,0,100)*(P.style==="reactor"?1.18:1.08);
   if(P.style==="reactor"){const sh="M-40 -42A40 18 0 0 1 40 -42V42A40 18 0 0 1 -40 42Z",cid="cl-"+(live?u.id:"x"+(++clipN));
    return`<clipPath id="${cid}"><path d="${sh}"/></clipPath><path class="eq" d="${sh}"/><rect${id("lq")} clip-path="url(#${cid})" x="-40" y="${59-L}" width="80" height="${L}" class="fluid"/><path class="eq2" d="${sh}"/>`+

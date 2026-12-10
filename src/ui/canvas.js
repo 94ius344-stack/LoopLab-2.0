@@ -48,7 +48,7 @@ export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=scn();
  for(const s of ui.fs.streams)setT("sv-"+s.id,!R&&s.s.F>0.005?fmt(s.s.F,2)+" L/s":"");
  for(const u of ui.fs.units){const z=u.s,io=ui.cmp.io[u.id];let t="";
   switch(u.type){
-  case"feed":t=`${fmt(sumF(io&&io.outs),2)} L/s · ${fmt(u.p.T,0)}°C`;break;
+  case"feed":t=(u.p.mode==="F"?`${fmt(sumF(io&&io.outs),2)} L/s`:`${fmt(u.p.P,1)} barg`)+` · ${fmt(u.p.T,0)}°C`;break;
   case"product":t=`${fmt(sumF(io&&io.ins),2)} L/s`;break;
   case"tank":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100,lq=document.getElementById("lq-"+u.id);if(lq){const hh=clamp(L,0,100)*(u.p.style==="reactor"?1.18:1.08);lq.setAttribute("y",59-hh);lq.setAttribute("height",hh)}
    const ph=pHOf(z.c);t=`${fmt(L,0)}% · ${fmt(z.T,0)}°C`+(Math.abs(ph-7)>0.05?` · pH ${fmt(ph,1)}`:"");const hz=document.getElementById("hz-"+u.id);if(hz)hz.style.stroke=z.q>1?"var(--alarm)":"";break}

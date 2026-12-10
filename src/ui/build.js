@@ -10,6 +10,7 @@ import { ui, $, pd, building } from "./state.js";
 import { isFree, compatible, whyNot, midOf } from "./canvas.js";
 import { snap, feedRule, changed, select, openInsp, viewCenter, ensureVisible, streamAt, selectedUnits } from "./edit.js";
 import { toast } from "./sheets.js";
+import { openSpec } from "./stream-spec.js";
 import { scn, editable, editWhy, addWhy, linkWhy } from "./access.js";
 
 export function mk(it,x,y){const I=ITEMS[it];const p={...(I.p||{})};if(I.t==="tx"){p.v=p.v||KINDS[p.k].v[0]}if(I.t==="pid")p.cm=false;return addUnit(ui.fs,I.t,snapG(x),snapG(y),p)}
@@ -64,12 +65,14 @@ export function done(u){if(!u)return;ui.dirty=true;changed();select({u:u.id});en
 export function smartAdd(it){if(!ui.fs)return;const I=ITEMS[it];if(!I)return;{const w=addWhy(it);if(w){toast(w,"w");return}}const A=anchorU();
  snap();const u=A?(z=>mk(it,z.x,z.y))(findFree(I.t,A.x+(TYPES[I.t].sig||I.t==="tx"?100:170),A.y+(TYPES[I.t].sig||I.t==="tx"?-90:0))):placeFree(it);
  if(I.t==="tx"){u.p.tg=null;toast(`${u.tag} placed · drag it onto the equipment or pipe it measures`)}
- done(u)}
+ done(u);specNew(u)}
+/** A new source is specified at once. */
+const specNew=u=>{if(u&&u.type==="feed"&&unitBy(ui.fs,u.id))openSpec(unitBy(ui.fs,u.id),true)};
 /** Ends a dragged pipe on empty canvas: an outlet gets a product there, an inlet gets a feed. */
 export function dropOpen(x,y){const c=ui.connecting;if(!c||c.k!=="p")return false;const from=unitBy(ui.fs,c.u);if(!from)return false;const out=c.d==="out";{const w=addWhy(out?"product":"feed");if(w){toast(w,"w");return false}}
  snap();const z=findFree(out?"product":"feed",x+(out?30:-30),y),u=mk(out?"product":"feed",z.x,z.y);
  if(out)addStream(ui.fs,from,c.n,u,"in");else addStream(ui.fs,u,"out",from,c.n);
- ui.connecting=null;changed();pill();select({u:u.id});return true}
+ ui.connecting=null;changed(!out);pill();select({u:u.id});specNew(u);return true}
 export function sensorTargets(k){return targetsFor(ui.fs,k)}
 export function addSensor(it,A,S){const I=ITEMS[it],k=I.p.k,c=sensorTargets(k);if(!c.length){toast("Nothing to measure","w");return}
  let tgt=null;const st=c.filter(x=>x.kind==="stream");
@@ -103,7 +106,7 @@ export function addTrip(A){const go=sen=>pickFinal("ts",null,"Tap what the trip 
 export function placeAt(it,x,y){{const w=addWhy(it);if(w){toast(w,"w");return}}const I=ITEMS[it],T=TYPES[I.t];snap();let u=null;
  if(I.t==="tx"){u=mk(it,x,y);if(attachNearest(ui.fs,u,x,y,280))freshRange(u);else toast(`${u.tag} is not attached · drag it onto what it measures`,"w")}
  else u=mk(it,x,y);
- done(u)}
+ done(u);specNew(u)}
 export function handlePort(uid,pn){const u=unitBy(ui.fs,uid),p=portOf(u,pn);if(!p)return;
  if(!ui.connecting){ui.connecting={u:uid,n:pn,k:p.k,d:p.d};pill();ui.dirty=true;return}
  if(ui.connecting.u===uid&&ui.connecting.n===pn){ui.connecting=null;ui.dirty=true;pill();return}

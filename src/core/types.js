@@ -6,8 +6,8 @@
    p:     default parameters */
 
 export const TYPES = {
- feed:{n:"Feed",cat:"proc",pre:"FD",box:[-30,-13,30,13],ports:[["out",30,0,"p","out"]],p:{mode:"P",P:3,F:5,T:20,pH:7,x:0,cp:4.18}},
- product:{n:"Product",cat:"proc",pre:"PR",box:[-30,-13,30,13],ports:[["in",-30,0,"p","in"]],p:{P:0}},
+ feed:{n:"Material stream",cat:"proc",pre:"FD",box:[-30,-13,30,13],ports:[["out",30,0,"p","out"]],p:{mode:"P",P:3,F:5,T:20,pH:7,x:0,cp:4.18}},
+ product:{n:"Product stream",cat:"proc",pre:"PR",box:[-30,-13,30,13],ports:[["in",-30,0,"p","in"]],p:{P:0}},
  tank:{n:"Tank",cat:"proc",pre:"TK",node:"tank",box:[-40,-60,40,60],ports:[["in1",-20,-60,"p","in"],["in2",20,-60,"p","in"],["in3",-40,-30,"p","in"],["out1",0,60,"p","out"],["out2",40,40,"p","out"],["q",-40,40,"s","in"]],p:{area:1,height:2,L0:50,T0:20,pH0:7,x0:0,heater:false,Qmax:3000,q:0}},
  drum:{n:"Gas drum",cat:"proc",pre:"V",node:"drum",box:[-30,-50,30,50],ports:[["in1",-30,-25,"p","in"],["in2",-30,25,"p","in"],["out1",30,-25,"p","out"],["out2",30,25,"p","out"]],p:{C:50,P0:3,mawp:10}},
  mixer:{n:"Mixer",cat:"proc",pre:"MX",node:"junc",box:[-12,-12,12,12],ports:[["in1",-12,-7,"p","in"],["in2",-12,7,"p","in"],["in3",0,-12,"p","in"],["out",12,0,"p","out"]],p:{}},

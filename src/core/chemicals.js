@@ -1,43 +1,51 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
-/* Chemical library for feeds. Choosing a chemical sets the values the engine really uses for a feed:
+/* Fluid library for material streams. Choosing a fluid sets the values the engine really uses for a source:
    pH (through the excess-base model in constants.js), heat capacity cp and the supply temperature.
-   Density, viscosity and reactions are NOT modelled; the hazard text is reference information only.
-   pH values are representative values for LoopLab's simplified pH model (range 0–14), not measured
-   values of the concentrated product. cp values are typical for the stated concentration at ~20 °C. */
+   Concentration, density, viscosity, phase change and reactions are NOT modelled.
+   pH values are representative values for LoopLab's simplified pH model (range 0–14), not measured values of the
+   product. cp values are typical values near the supply temperature; `sol` names the solution they refer to. `sol` and
+   `haz` are reference text only. */
 
-export const CHEM_GROUPS = ["Water and utilities", "Acids", "Bases", "Salts and solutions", "Solvents and organics"];
+export const CHEM_GROUPS = ["Water and utilities", "Hydrocarbons", "Gases", "Acids", "Bases", "Salts and chemical solutions", "Solvents and organics"];
 
-/** key → {n name, f formula, g group, pH, cp kJ/kg·K, T °C, haz, ico (palette label, ≤4 chars), pre (tag prefix)} */
+/** key → {n name, s short label, f formula, g group, pH, cp kJ/kg·K, T °C, haz, sol reference solution, ico (≤4 chars), pre}
+    noPH: pH has no meaning for this fluid; it is carried as neutral (7) and not shown. gas: see GAS_NOTE in materials.js. */
 export const CHEMICALS = {
- water:    { n: "Water",                      f: "H₂O",       g: 0, pH: 7,    cp: 4.18, T: 20, haz: "",                          ico: "H2O",  pre: "W" },
- demin:    { n: "Demineralised water",        f: "H₂O",       g: 0, pH: 7,    cp: 4.18, T: 20, haz: "",                          ico: "DMW",  pre: "DMW" },
- hotw:     { n: "Hot water",                  f: "H₂O",       g: 0, pH: 7,    cp: 4.19, T: 80, haz: "Hot surface / scald risk",  ico: "HW",   pre: "HW" },
- acidw:    { n: "Acidic waste water",         f: "—",         g: 0, pH: 3.5,  cp: 4.15, T: 25, haz: "Irritant",                  ico: "AWW",  pre: "AWW" },
- alkw:     { n: "Alkaline waste water",       f: "—",         g: 0, pH: 10.5, cp: 4.15, T: 25, haz: "Irritant",                  ico: "KWW",  pre: "KWW" },
- hcl:      { n: "Hydrochloric acid 10 %",     f: "HCl",       g: 1, pH: 1,    cp: 3.47, T: 20, haz: "Corrosive",                 ico: "HCl",  pre: "HCL" },
- h2so4:    { n: "Sulfuric acid 10 %",         f: "H₂SO₄",     g: 1, pH: 0.8,  cp: 3.89, T: 20, haz: "Corrosive",                 ico: "H2SO", pre: "SA" },
- hno3:     { n: "Nitric acid 10 %",           f: "HNO₃",      g: 1, pH: 0.9,  cp: 3.85, T: 20, haz: "Corrosive, oxidiser",       ico: "HNO3", pre: "NA" },
- h3po4:    { n: "Phosphoric acid 10 %",       f: "H₃PO₄",     g: 1, pH: 1.6,  cp: 3.90, T: 20, haz: "Corrosive",                 ico: "H3PO", pre: "PA" },
- acetic:   { n: "Acetic acid 5 %",            f: "CH₃COOH",   g: 1, pH: 2.4,  cp: 4.05, T: 20, haz: "Irritant",                  ico: "AcOH", pre: "AA" },
- co2w:     { n: "Carbonated water (CO₂)",     f: "H₂CO₃",     g: 1, pH: 4.5,  cp: 4.17, T: 15, haz: "",                          ico: "CO2",  pre: "CO2" },
- naoh:     { n: "Caustic soda 10 %",          f: "NaOH",      g: 2, pH: 13,   cp: 3.65, T: 20, haz: "Corrosive",                 ico: "NaOH", pre: "CS" },
- koh:      { n: "Potassium hydroxide 10 %",   f: "KOH",       g: 2, pH: 13,   cp: 3.70, T: 20, haz: "Corrosive",                 ico: "KOH",  pre: "KOH" },
- lime:     { n: "Lime slurry",                f: "Ca(OH)₂",   g: 2, pH: 12.4, cp: 3.90, T: 20, haz: "Irritant, abrasive slurry", ico: "LIME", pre: "LM" },
- nh3:      { n: "Ammonia solution 10 %",      f: "NH₄OH",     g: 2, pH: 11.6, cp: 4.30, T: 20, haz: "Corrosive, toxic vapour",   ico: "NH3",  pre: "AM" },
- na2co3:   { n: "Soda ash 10 %",              f: "Na₂CO₃",    g: 2, pH: 11.6, cp: 3.80, T: 20, haz: "Irritant",                  ico: "SASH", pre: "SAS" },
- naocl:    { n: "Sodium hypochlorite 12 %",   f: "NaOCl",     g: 3, pH: 12,   cp: 3.80, T: 20, haz: "Corrosive, oxidiser",       ico: "OCl",  pre: "HYP" },
- brine:    { n: "Brine 20 %",                 f: "NaCl",      g: 3, pH: 7,    cp: 3.30, T: 20, haz: "",                          ico: "NaCl", pre: "BR" },
- cacl2:    { n: "Calcium chloride brine 25 %",f: "CaCl₂",     g: 3, pH: 8,    cp: 2.90, T: -10, haz: "Irritant",                 ico: "CaCl", pre: "CB" },
- fecl3:    { n: "Ferric chloride 40 %",       f: "FeCl₃",     g: 3, pH: 1.5,  cp: 2.90, T: 20, haz: "Corrosive (coagulant)",     ico: "FeCl", pre: "FC" },
- alum:     { n: "Aluminium sulfate 8 %",      f: "Al₂(SO₄)₃", g: 3, pH: 3,    cp: 3.80, T: 20, haz: "Irritant (coagulant)",      ico: "ALUM", pre: "ALS" },
- glycol:   { n: "Ethylene glycol 50 %",       f: "C₂H₆O₂",    g: 4, pH: 7,    cp: 3.28, T: 20, haz: "Harmful if swallowed",      ico: "MEG",  pre: "GL" },
- ethanol:  { n: "Ethanol",                    f: "C₂H₅OH",    g: 4, pH: 7,    cp: 2.44, T: 20, haz: "Flammable",                 ico: "EtOH", pre: "ET" },
- methanol: { n: "Methanol",                   f: "CH₃OH",     g: 4, pH: 7,    cp: 2.53, T: 20, haz: "Flammable, toxic",          ico: "MeOH", pre: "ME" },
- oil:      { n: "Light hydrocarbon oil",      f: "—",         g: 4, pH: 7,    cp: 2.00, T: 40, haz: "Flammable",                 ico: "OIL",  pre: "OIL" }
+ water:    { n: "Water",                 s: "Water",         f: "H₂O",       g: 0, pH: 7,    cp: 4.18, T: 20, haz: "",                          ico: "H2O",  pre: "W" },
+ demin:    { n: "Demineralised water",   s: "Demin. water",  f: "H₂O",       g: 0, pH: 7,    cp: 4.18, T: 20, haz: "",                          ico: "DMW",  pre: "DMW" },
+ hotw:     { n: "Hot water",             s: "Hot water",     f: "H₂O",       g: 0, pH: 7,    cp: 4.19, T: 80, haz: "Hot surface / scald risk",  ico: "HW",   pre: "HW" },
+ coolw:    { n: "Cooling water",         s: "Cooling water", f: "H₂O",       g: 0, pH: 7,    cp: 4.18, T: 25, haz: "",                          ico: "CW",   pre: "CWS" },
+ brine:    { n: "Brine",                 s: "Brine",         f: "NaCl",      g: 0, pH: 7,    cp: 3.30, T: 20, haz: "", sol: "20 % solution",     ico: "NaCl", pre: "BR" },
+ crude:    { n: "Crude oil",             s: "Crude oil",     f: "",          g: 1, pH: 7,    cp: 1.95, T: 40, haz: "Flammable", noPH: true,      ico: "CRD",  pre: "CR" },
+ oil:      { n: "Light hydrocarbon oil", s: "Light oil",     f: "",          g: 1, pH: 7,    cp: 2.00, T: 40, haz: "Flammable", noPH: true,      ico: "OIL",  pre: "OIL" },
+ air:      { n: "Air",                   s: "Air",           f: "",          g: 2, pH: 7,    cp: 1.01, T: 20, haz: "", noPH: true, gas: true,    ico: "AIR",  pre: "AIR" },
+ n2:       { n: "Nitrogen",              s: "Nitrogen",      f: "N₂",        g: 2, pH: 7,    cp: 1.04, T: 20, haz: "Asphyxiant", noPH: true, gas: true, ico: "N2", pre: "N2" },
+ co2:      { n: "Carbon dioxide",        s: "CO₂ gas",       f: "CO₂",       g: 2, pH: 7,    cp: 0.84, T: 20, haz: "Asphyxiant", noPH: true, gas: true, ico: "CO2G", pre: "CDG" },
+ natgas:   { n: "Natural gas",           s: "Natural gas",   f: "mainly CH₄", g: 2, pH: 7,   cp: 2.20, T: 20, haz: "Flammable", noPH: true, gas: true, ico: "NG", pre: "NG" },
+ hcl:      { n: "Hydrochloric acid",     s: "HCl",           f: "HCl",       g: 3, pH: 1,    cp: 3.47, T: 20, haz: "Corrosive", sol: "10 % solution", ico: "HCl",  pre: "HCL" },
+ h2so4:    { n: "Sulfuric acid",         s: "H₂SO₄",         f: "H₂SO₄",     g: 3, pH: 0.8,  cp: 3.89, T: 20, haz: "Corrosive", sol: "10 % solution", ico: "H2SO", pre: "SA" },
+ hno3:     { n: "Nitric acid",           s: "HNO₃",          f: "HNO₃",      g: 3, pH: 0.9,  cp: 3.85, T: 20, haz: "Corrosive, oxidiser", sol: "10 % solution", ico: "HNO3", pre: "NA" },
+ h3po4:    { n: "Phosphoric acid",       s: "H₃PO₄",         f: "H₃PO₄",     g: 3, pH: 1.6,  cp: 3.90, T: 20, haz: "Corrosive", sol: "10 % solution", ico: "H3PO", pre: "PA" },
+ acetic:   { n: "Acetic acid",           s: "Acetic acid",   f: "CH₃COOH",   g: 3, pH: 2.4,  cp: 4.05, T: 20, haz: "Irritant", sol: "5 % solution", ico: "AcOH", pre: "AA" },
+ acidw:    { n: "Acidic wastewater",     s: "Acidic waste",  f: "",          g: 3, pH: 3.5,  cp: 4.15, T: 25, haz: "Irritant",                  ico: "AWW",  pre: "AWW" },
+ naoh:     { n: "Sodium hydroxide",      s: "NaOH",          f: "NaOH",      g: 4, pH: 13,   cp: 3.65, T: 20, haz: "Corrosive", sol: "10 % solution", ico: "NaOH", pre: "CS", alt: "caustic soda" },
+ koh:      { n: "Potassium hydroxide",   s: "KOH",           f: "KOH",       g: 4, pH: 13,   cp: 3.70, T: 20, haz: "Corrosive", sol: "10 % solution", ico: "KOH",  pre: "KOH" },
+ nh3:      { n: "Ammonia solution",      s: "Ammonia",       f: "NH₄OH",     g: 4, pH: 11.6, cp: 4.30, T: 20, haz: "Corrosive, toxic vapour", sol: "10 % solution", ico: "NH3", pre: "AM" },
+ lime:     { n: "Lime slurry",           s: "Lime slurry",   f: "Ca(OH)₂",   g: 4, pH: 12.4, cp: 3.90, T: 20, haz: "Irritant, abrasive slurry", ico: "LIME", pre: "LM" },
+ na2co3:   { n: "Soda ash",              s: "Soda ash",      f: "Na₂CO₃",    g: 4, pH: 11.6, cp: 3.80, T: 20, haz: "Irritant", sol: "10 % solution", ico: "SASH", pre: "SAS", alt: "sodium carbonate" },
+ alkw:     { n: "Alkaline wastewater",   s: "Alkaline waste", f: "",         g: 4, pH: 10.5, cp: 4.15, T: 25, haz: "Irritant",                  ico: "KWW",  pre: "KWW" },
+ naocl:    { n: "Sodium hypochlorite",   s: "Hypochlorite",  f: "NaOCl",     g: 5, pH: 12,   cp: 3.80, T: 20, haz: "Corrosive, oxidiser", sol: "12 % solution", ico: "OCl", pre: "HYP", alt: "bleach" },
+ cacl2:    { n: "Calcium chloride",      s: "CaCl₂",         f: "CaCl₂",     g: 5, pH: 8,    cp: 2.90, T: -10, haz: "Irritant", sol: "25 % brine",  ico: "CaCl", pre: "CB" },
+ fecl3:    { n: "Ferric chloride",       s: "FeCl₃",         f: "FeCl₃",     g: 5, pH: 1.5,  cp: 2.90, T: 20, haz: "Corrosive (coagulant)", sol: "40 % solution", ico: "FeCl", pre: "FC" },
+ alum:     { n: "Aluminium sulfate",     s: "Alum",          f: "Al₂(SO₄)₃", g: 5, pH: 3,    cp: 3.80, T: 20, haz: "Irritant (coagulant)", sol: "8 % solution", ico: "ALUM", pre: "ALS", alt: "alum" },
+ glycol:   { n: "Ethylene glycol",       s: "Glycol",        f: "C₂H₆O₂",    g: 6, pH: 7,    cp: 3.28, T: 20, haz: "Harmful if swallowed", sol: "50 % solution", ico: "MEG", pre: "GL", alt: "antifreeze" },
+ ethanol:  { n: "Ethanol",               s: "Ethanol",       f: "C₂H₅OH",    g: 6, pH: 7,    cp: 2.44, T: 20, haz: "Flammable", noPH: true,      ico: "EtOH", pre: "ET" },
+ methanol: { n: "Methanol",              s: "Methanol",      f: "CH₃OH",     g: 6, pH: 7,    cp: 2.53, T: 20, haz: "Flammable, toxic", noPH: true, ico: "MeOH", pre: "ME" },
+ co2w:     { n: "Carbonated water",      s: "Carb. water",   f: "H₂CO₃",     g: 6, pH: 4.5,  cp: 4.17, T: 15, haz: "",                          ico: "CO2",  pre: "CO2" }
 };
 
-/** Applies a chemical to a feed: sets what the engine uses (pH, cp) and the symbol label; T only if asked. */
+/** Applies a fluid to a source: sets what the engine uses (pH, cp) and the symbol label; T only if asked. */
 export function applyChem(u, key, withT) {
  const c = CHEMICALS[key]; if (!c || u.type !== "feed") return false;
  u.p.chem = key; u.p.pH = c.pH; u.p.cp = c.cp; u.p.ico = c.ico; if (withT) u.p.T = c.T; return true

@@ -3,7 +3,8 @@
 /* In-app documentation: a full-window page with topics, the equipment and shortcut references generated
    from the live data (palette, unit types, command registry), and About. Works offline. */
 import { TYPES, FAULTS } from "../engine.js";
-import { CHEMICALS } from "../core/chemicals.js";
+import { CHEMICALS, CHEM_GROUPS } from "../core/chemicals.js";
+import { PROPS, NOT_MODELLED, GAS_NOTE } from "../core/materials.js";
 import { ITEMS, SECTIONS } from "./library.js";
 import { $ } from "./state.js";
 import { esc } from "./symbols.js";
@@ -61,18 +62,21 @@ const TOPICS = [
 <li>${cmd("file.open")} ${k("file.open")} opens .looplab and .json projects, including LoopLab 1.0 exports.</li><li>${cmd("file.saveLib")} keeps a project inside LoopLab on this computer.</li>
 <li>Unsaved work is autosaved for recovery (Settings › Files). After a crash the start screen offers to recover it. Autosave is not a replacement for Save.</li>
 <li>LoopLab asks before closing or replacing a project with unsaved changes.</li></ul>`],
- ["chem", "Chemicals and pH control", "disturb", chemHelp],
+ ["chem", "Material streams and pH", "disturb", chemHelp],
  ["equipment", "Equipment reference", "equip", equipment],
  ["keys", "Keyboard shortcuts", "keys", keysRef],
  ["about", "About", "info", aboutHTML]
 ];
 function chemHelp() {
- return `<p class="lead">The Chemicals section of the Equipment panel holds ready-made feeds for common process chemicals. Choosing one sets the feed's pH, heat capacity (cp) and supply temperature; you can change the chemical of any feed later in Properties › Fluid.</p>
-<h3>What is modelled</h3><ul><li><b>pH</b>: each stream carries an excess-base value; streams and tanks mix it linearly, which gives a titration-like curve (gentler than a real strong acid/base titration).</li><li><b>Heat capacity</b>: feeds carry their own cp through pipes and heaters. Vessels and exchangers still use water's cp.</li><li><b>Temperature</b> and the generic composition value.</li></ul>
-<h3>What is not modelled</h3><p>Density, viscosity, concentration changes from dilution, reactions, gas release and buffering. pH values of the chemicals are representative values for the model (0–14), not measured values of the concentrated product. Hazard notes are reference information only.</p>
+ return `<p class="lead">Every source is a <b>Material stream</b> (Equipment › Streams). Place it, choose a fluid, say whether you set the flow or the pressure, and add it. Double-click it, or use ${cmd("u.spec")}, to open the specification again.</p>
+<h3>Source type</h3><ul><li><b>Fixed flow</b>: you set the flow; the pressure is calculated. This is an idealised source, not a pump. A control valve behind it can only hold the flow back.</li><li><b>Supply pressure</b>: you set the pressure; the flow follows from the equipment downstream. Use this when a valve or controller should set the flow.</li></ul>
+<h3>Design and operating values</h3><p>The specification holds the design. While the plant runs, Properties changes only the operating flow, pressure or temperature; the fluid and the design stay. When they differ, Properties shows the design value and <b>Use design</b> returns to it.</p>
+<h3>Products</h3><p>A product is a destination that holds a constant back pressure. The destination name is a label. Properties lists the sources whose pipes lead there; it does not calculate amounts.</p>
+<h3>What is modelled</h3><ul>${PROPS.map(a => `<li><b>${a.l}</b>: ${a.d[0].toLowerCase() + a.d.slice(1)}.</li>`).join("")}<li><b>Temperature</b>, carried with the heat capacity through pipes, vessels, mixers and exchangers.</li></ul><p>With the default pH model, mixing gives a curve gentler than a real titration. Weak and strong acids behave alike: only the pH value counts.</p>
+<h3>What is not modelled</h3><p>${NOT_MODELLED} Gas release and buffering are not modelled either. The pH values are representative values for the model (0–14), not measured values of the product. Where a solution is named, it only says what the property values are typical of. Hazard notes are reference information.</p><p>${GAS_NOTE}</p>
 <h3>pH control</h3><ul><li>Use a <b>pH transmitter</b> (Sensors › pH) on the tank or pipe.</li><li><b>pH ctrl</b> (Control) is a PID controller with set point pH 7 and tag AIC. Reverse acting when the reagent raises the pH (caustic), direct when it lowers it (acid).</li><li>Drive a <b>dosing pump</b> (Movers): a positive-displacement pump whose flow is proportional to the controller output, or a control valve on a pressurised reagent feed.</li>
 <li>For acid <i>and</i> caustic, use a <b>split range</b> block. For large flow changes add a flow loop in cascade.</li><li>Mix tanks give the residence time a pH loop needs; small volumes make pH loops hard to tune.</li></ul>
-<h3>Chemicals available</h3><table class="ktab"><tr><th>Chemical</th><th>Formula</th><th>pH</th><th>cp kJ/kg·K</th><th>Hazard</th></tr>${Object.values(CHEMICALS).map(c => `<tr><td>${esc(c.n)}</td><td>${esc(c.f)}</td><td>${c.pH}</td><td>${c.cp}</td><td class="g">${esc(c.haz || "—")}</td></tr>`).join("")}</table>
+<h3>Fluids available</h3>${CHEM_GROUPS.map((g, i) => `<h4>${esc(g)}</h4><table class="ktab"><tr><th>Fluid</th><th>Formula</th><th>pH</th><th>cp kJ/kg·K</th><th>Values typical of</th><th>Hazard</th></tr>${Object.values(CHEMICALS).filter(c => c.g === i).map(c => `<tr><td>${esc(c.n)}</td><td>${esc(c.f || "—")}</td><td>${c.noPH ? "—" : c.pH}</td><td>${c.cp}</td><td class="g">${esc(c.sol || "—")}</td><td class="g">${esc(c.haz || "—")}</td></tr>`).join("")}</table>`).join("")}
 <p>Example: <b>Neutralisation with a dosing pump</b> on the start screen (acid waste, caustic dosing pump on pH, level control on the outlet).</p>`
 }
 function equipment() {

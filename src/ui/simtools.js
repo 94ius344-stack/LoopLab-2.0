@@ -2,6 +2,7 @@
    LoopLab — Process Control Training & Simulation. */
 /* Free-sandbox tools for Run mode: step disturbances on operating values, and fault injection / repair using
    the same fault models as the troubleshooting scenarios (core/faults.js). Not offered in lessons or exams. */
+import { holdDesign } from "../core/materials.js";
 import { FAULTS, faultsFor, setFault, repair, unitBy } from "../engine.js";
 import { OPERATING } from "../core/types.js";
 import { limit } from "../storage/import-export.js";
@@ -38,7 +39,7 @@ $("mbx").addEventListener("click", e => {
  let v = BOOL.includes(k) ? raw === "true" : k === "mode" ? raw : parseFloat(raw);
  if (NUMBER(k)) { if (!isFinite(v)) { toast("Enter a number", "w"); return } v = limit(u, k, v) }
  if (k === "mode" && v === "CAS" && !ui.fs.signals.some(g => g.b[0] === u.id && g.b[1] === "sp")) { toast(`${u.tag} has no cascade set point input`, "w"); return }
- u.p[k] = v; if (k === "mode") u.s.shed = false; mark(`Disturbance: ${u.tag} ${FL[k] ? FL[k].replace(/ \(.*\)/, "").toLowerCase() : k} → ${BOOL.includes(k) ? (v ? "on" : "off") : v}`); changed(true);
+ const keep = holdDesign(ui.fs); u.p[k] = v; keep(); if (k === "mode") u.s.shed = false; mark(`Disturbance: ${u.tag} ${FL[k] ? FL[k].replace(/ \(.*\)/, "").toLowerCase() : k} → ${BOOL.includes(k) ? (v ? "on" : "off") : v}`); changed(true);
  $("modal").classList.remove("on"); poke(); toast(`${u.tag}: ${FL[k] || k} set to ${BOOL.includes(k) ? (v ? "on" : "off") : v}`)
 });
 

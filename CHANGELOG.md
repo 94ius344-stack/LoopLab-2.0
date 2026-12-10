@@ -2,6 +2,15 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Material streams (2026-12-10)
+
+- One **Material stream** replaces the separate feed, steam, cooling water and chemical entries in the palette. Placing it opens a specification: fluid (31 in 7 categories, with search, or custom), source type, conditions and properties.
+- New fluids: cooling water, crude oil, air, nitrogen, carbon dioxide, natural gas. The 25 earlier fluids keep their values; concentrations moved out of the names.
+- The source type is explicit. A specified source is no longer switched from fixed flow to pressure when a valve or pump is added; LoopLab warns instead.
+- Changing pH or heat capacity no longer erases the fluid. Design values are kept apart from operating values.
+- Products have a destination and a back-pressure specification.
+- The physics and the file format are unchanged. New fields are optional, so older projects, exams and results load as before.
+
 ### Sandbox-centred workspace (2026-12-10)
 
 - **One workspace.** Sandbox, troubleshooting and exams use the same canvas, palette, faceplates, trends and alarms. Scenarios add permissions, checked on the control, in the action and before every simulation step. The sandbox has no restrictions.

@@ -161,8 +161,10 @@ The choice is stored in the project file.
 - This is exact for fully dissociated acids and bases with no buffering, so it reproduces the real, very steep curve near pH 7. Mixing 1 % excess of 0.1 M acid into 0.1 M base gives pH ≈ 3.3; the teaching curve stays near 7.
 - **Limitation:** weak acids and bases (acetic acid, ammonia, carbonate, phosphate) are treated as strong ones with the same pH. Real buffered solutions need much more reagent to move pH than the model predicts.
 
-**Chemical feeds**
-- They set pH, cp and temperature only.
+**Material streams** (`core/materials.js`)
+- A fluid sets pH, cp and temperature only. `PROPS` lists every property a source carries; a new one needs a row there, a library value and engine support.
+- Design values (`dF`, `dP`, `dT`), the custom fluid name and the product destination are never read by the engine.
+- Gases use the same balances with 1 kg per litre, so their heat duties are not realistic.
 - Not modelled:
   - density
   - viscosity

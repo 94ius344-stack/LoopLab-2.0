@@ -46,10 +46,17 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - Units are SI only (bar, °C, L/s). The setting exists but has a single value; other unit systems are not implemented.
 - Grid dots setting changes the display only; parts still snap to the 10 px grid.
 
-## Chemicals (2026-12-09)
-- Chemical feeds set pH, cp and temperature only. Density, viscosity, dilution, buffering and reactions are not modelled.
-- Chemical pH values are representative for the simplified pH model (0–14), not measured values of the concentrated product.
+## Material streams
+- A source carries temperature, pH, heat capacity and one generic composition tracer. Concentration, density (1 kg/L for every fluid), viscosity, phase change, dilution, buffering and reactions are not modelled.
+- Weak and strong acids and bases behave alike: only the pH value counts. pH values are representative for the simplified model, not measured values of the product.
+- Gases use the same stream model. Their heat balances take 1 kg per litre, so heater and cooler duties are not realistic. LoopLab warns when a gas goes to a tank or pump.
+- Steam is not offered as a fluid because latent heat is not modelled. Steam feeds in older projects still work as a hot liquid; use the steam heater for steam heating.
+- The fluid names shown for a product come from the piping, not from a component balance.
+- A pump fed from a mixer can draw more than the mixer receives: the mixer pressure stops at 0.01 bar(a) and the flows then no longer balance. Size the line so the pump is not starved.
+- The example "Neutralisation with a dosing pump" keeps the tag "NaOH 10 %", because exams made from it refer to that tag. The percentage is not simulated.
 - Hazard notes are reference text only. No ORP or conductivity measurement.
+
+## Wiring
 - Manual linking: ports appear while Ctrl is held; touch screens have no Ctrl, so on small touch screens ports show on the selected unit.
 
 ## Start screen

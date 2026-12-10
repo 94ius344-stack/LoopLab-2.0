@@ -13,6 +13,7 @@ import { chip } from "./toolbar.js";
 import { toast } from "./sheets.js";
 import { poke } from "./registry.js";
 import { scn, sync } from "./access.js";
+import { isSpecified } from "../core/materials.js";
 
 /** Records the sheet before an edit (one undo step). */
 export function snap(){ui.undoS.push(serT(ui.fs));if(ui.undoS.length>60)ui.undoS.shift();ui.redoS=[];ui.mod=true;updUndo()}
@@ -23,7 +24,7 @@ export function restore(json){const old=ui.fs,nf=JSON.parse(json);nf.t=old.t;nf.
  ui.fs=nf;ui.sel=null;ui.msel=[];ui.connecting=null;ui.pick=null;pill();openInsp(false);changed(true)}
 export function undo(){if(!building()||!ui.undoS.length)return;ui.redoS.push(serT(ui.fs));restore(ui.undoS.pop());updUndo()}
 export function redo(){if(!building()||!ui.redoS.length)return;ui.undoS.push(serT(ui.fs));restore(ui.redoS.pop());updUndo()}
-export function feedRule(){let msg=null;for(const g of ui.cmp.segs){const a=g.a.u;if(a.type!=="feed"||a.p.mode!=="F")continue;
+export function feedRule(){let msg=null;for(const g of ui.cmp.segs){const a=g.a.u;if(a.type!=="feed"||a.p.mode!=="F"||isSpecified(a))continue;
   const els=g.items.filter(i=>i.el).map(i=>i.el),v=els.find(e=>e.type==="valve"&&e.p.st!=="check"&&e.p.st!=="orifice"),pm=els.find(e=>e.type==="pump"||e.type==="comp");
   if(!v&&!pm&&!els.some(e=>e.type==="psv"))continue;const F=a.p.F;a.p.mode="P";a.p.P=pm&&!v?0.5:3;ui.cmp=compile(ui.fs);if(v)sizeValve(v,F);msg=`${a.tag} → ${a.p.P} barg`}
  if(msg){ui.cmp=compile(ui.fs);toast(msg)}}

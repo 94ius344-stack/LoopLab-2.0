@@ -3,9 +3,10 @@
 /* parts library: palette sections and the "add next" suggestions */
 import { CHEMICALS } from "../core/chemicals.js";
 export const ITEMS={
- feed:{t:"feed",p:{mode:"F",F:2},l:"Feed"},product:{t:"product",l:"Product"},
+ feed:{t:"feed",p:{mode:"F",F:2,pre:"FEED"},l:"Material stream"},product:{t:"product",p:{pre:"PROD"},l:"Product"},
+ /* steam, cw and chem:* are no longer in the palette (every source is a material stream); kept for old shortcuts and scripts */
  steam:{t:"feed",p:{mode:"P",P:10,T:180,pre:"STM",ico:"STM"},l:"Steam"},cw:{t:"feed",p:{mode:"P",P:4,T:25,pre:"CWS",ico:"CW"},l:"Cool. water"},
- flare:{t:"product",p:{P:0,pre:"FLR",ico:"FLR"},l:"Flare"},drain:{t:"product",p:{P:0,pre:"DRN",ico:"DRN"},l:"Drain"},
+ flare:{t:"product",p:{P:0,dest:"flare",pre:"FLR",ico:"FLR"},l:"Flare"},drain:{t:"product",p:{P:0,dest:"drain",pre:"DRN",ico:"DRN"},l:"Drain"},
  tank:{t:"tank",l:"Tank"},reactor:{t:"tank",p:{style:"reactor",heater:true,Qmax:1500},l:"Reactor"},
  drum:{t:"drum",l:"Drum"},bullet:{t:"drum",p:{style:"h"},l:"Bullet"},sphere:{t:"drum",p:{style:"s",pre:"SP"},l:"Sphere"},
  mixer:{t:"mixer",l:"Mixer"},splitter:{t:"splitter",l:"Tee"},filter:{t:"filter",l:"Strainer"},
@@ -24,14 +25,13 @@ export const ITEMS={
  pg:{t:"tx",p:{k:"PT",ind:true,pre:"PI"},l:"P gauge"},tg:{t:"tx",p:{k:"TT",ind:true,pre:"TI"},l:"T gauge"},lg:{t:"tx",p:{k:"LT",ind:true,pre:"LG"},l:"Lvl glass"},
  pid:{t:"pid",l:"PID"},hic:{t:"hic",l:"Hand st."},ratio:{t:"ratio",l:"Ratio"},sum:{t:"sum",l:"Sum/bias"},gain:{t:"gain",l:"Gain"},split:{t:"split",l:"Split rng"},
  hs:{t:"sel",p:{fn:"HS"},l:"High sel."},ls:{t:"sel",p:{fn:"LS"},l:"Low sel."},ll:{t:"ll",l:"Lead-lag"},diff:{t:"diff",l:"Diff."}};
-/* chemical feeds (src/core/chemicals.js), dosing pump, mix tank, pH controller */
-const SHORT={water:"Water",demin:"Demin. water",hotw:"Hot water",acidw:"Acid waste",alkw:"Alk. waste",hcl:"HCl",h2so4:"H₂SO₄",hno3:"HNO₃",h3po4:"H₃PO₄",acetic:"Acetic acid",co2w:"CO₂ water",naoh:"NaOH",koh:"KOH",lime:"Lime",nh3:"Ammonia",na2co3:"Soda ash",naocl:"Hypochlorite",brine:"Brine",cacl2:"CaCl₂ brine",fecl3:"FeCl₃",alum:"Alum",glycol:"Glycol",ethanol:"Ethanol",methanol:"Methanol",oil:"Oil"};
-for(const[k,c]of Object.entries(CHEMICALS))ITEMS["chem:"+k]={t:"feed",p:{mode:"P",P:3,pH:c.pH,cp:c.cp,T:c.T,chem:k,pre:c.pre,ico:c.ico},l:SHORT[k]||c.n};
+/* sources by fluid (src/core/chemicals.js), dosing pump, mix tank, pH controller */
+for(const[k,c]of Object.entries(CHEMICALS))ITEMS["chem:"+k]={t:"feed",p:{mode:"P",P:3,pH:c.pH,cp:c.cp,T:c.T,chem:k,pre:c.pre,ico:c.ico},l:c.s};
 Object.assign(ITEMS,{dose:{t:"pump",p:{st:"pd",Fpd:2,pre:"P"},l:"Dosing pump"},mixtank:{t:"tank",p:{style:"reactor",heater:false,pre:"TK"},l:"Mix tank"},phc:{t:"pid",p:{sp:7,pre:"AIC"},l:"pH ctrl"}});
-export const SECTIONS=[["SOURCES",["feed","product","steam","cw","flare","drain"]],["VESSELS",["tank","reactor","drum","bullet","sphere","mixer","splitter"]],
+export const SECTIONS=[["STREAMS",["feed","product","flare","drain"]],["VESSELS",["tank","reactor","mixtank","drum","bullet","sphere","mixer","splitter"]],
  ["VALVES",["valve","bfly","xv","globe","gate","ball","plug","diaph","needle","check","orifice","filter"]],["MOVERS",["pump","pdpump","dose","comp","blower"]],
  ["HEAT",["hx","plate","heater","steamh","cooler","aircool","furnace"]],["SAFETY",["psv","rd","bpr","prv","trip","esd"]],
- ["SENSORS",["tx:FT","tx:LT","tx:PT","tx:TT","tx:pH","tx:x","lsw","psw","tsw","fsw","pg","tg","lg"]],["CONTROL",["pid","phc","hic","ratio","sum","gain","split","hs","ls","ll","diff"]],["CHEMICALS",["mixtank",...Object.keys(CHEMICALS).map(k=>"chem:"+k)]]];
+ ["SENSORS",["tx:FT","tx:LT","tx:PT","tx:TT","tx:pH","tx:x","lsw","psw","tsw","fsw","pg","tg","lg"]],["CONTROL",["pid","phc","hic","ratio","sum","gain","split","hs","ls","ll","diff"]]];
 /* add-next buttons, by unit type: [label, action] */
 const DOWN=[["Product","it:product"],["Tank","it:tank"],["Valve","it:valve"],["Pump","it:pump"],["Flow","it:tx:FT"],["Temp.","it:tx:TT"]];
 export const NEXT={

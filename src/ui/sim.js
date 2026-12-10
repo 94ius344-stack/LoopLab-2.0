@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Run mode: pre-run checks, mode switch, score, trend, main loop. */
+import { isSpecified, materialOf } from "../core/materials.js";
 import { VARS, clamp, unitBy, initState, compile, srcOf, info, fromPct, step, validate } from "../engine.js";
 import { esc } from "./symbols.js";
 import { settings, ui, $, cssv, fmt, BEST, building } from "./state.js";
@@ -22,6 +23,8 @@ export function preChecks(){const out=validate(ui.fs,ui.cmp).filter(i=>i.l!=="in
  else if(!ui.fs.units.some(u=>u.type==="feed"))out.push({l:"err",m:"No feed"});
  for(const u of ui.fs.units){if(u.type==="pid"&&u.p.cm===false)out.push({l:"warn",id:u.id,m:`${u.tag} · not tuned`});
   if(u.type==="feed"&&u.p.mode==="P"){const g=ui.cmp.segs.find(s=>s.a.u===u);if(g&&g.b&&!g.items.some(i=>i.el&&(i.el.type==="valve"||i.el.type==="psv"||i.el.type==="filter")))out.push({l:"warn",id:u.id,m:`${u.tag} · pressure feed with no valve`})}
+  if(u.type==="feed"){const g=ui.cmp.segs.find(s=>s.a.u===u);if(g&&isSpecified(u)&&u.p.mode==="F"){const v=g.items.map(i=>i.el).find(e=>e&&((e.type==="valve"&&!["check","orifice"].includes(e.p.st))||e.type==="pump"||e.type==="comp"));if(v)out.push({l:"warn",id:u.id,m:`${u.tag} fixes the flow, so ${v.tag} can only hold it back, not set it. Use a supply pressure source to control flow with ${v.tag}`})}
+   if(g&&materialOf(u).gas&&((g.b&&g.b.u.type==="tank")||g.items.some(i=>i.el&&i.el.type==="pump")))out.push({l:"warn",id:u.id,m:`${u.tag} is a gas, but tanks and pumps treat it as a liquid`})}
   if(u.type==="drum"&&!ui.fs.streams.some(s=>s.a[0]===u.id&&unitBy(ui.fs,s.b[0])&&unitBy(ui.fs,s.b[0]).type==="psv"))out.push({l:"warn",id:u.id,m:`${u.tag} · no relief valve`})}
  return out}
 export function trySim(){if(!ui.fs)return;if(!building())return;ui.cmp=compile(ui.fs);const L=preChecks(),E=L.filter(i=>i.l==="err"),W=L.filter(i=>i.l==="warn");

@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Opening sheets (blank, examples, files), the start screen switch, dialogs, text import/export, routing. */
+import { holdDesign } from "../core/materials.js";
 import { PATM, newSheet, unitBy, initState, compile, settle } from "../engine.js";
 import { ALL_SCN as SCN } from "../scenarios/catalog.js";
 import { MODEL_NEW } from "../core/models.js";
@@ -22,7 +23,7 @@ import { examLeaving, leaveExam } from "./exams.js";
 
 export function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));poke()}
 export function actsBar(){const ta=taskActs();if(ta!==null){$("acts").innerHTML=ta;return}const s=scnOf();$("acts").innerHTML=s?s.lesson.exps.map((x,i)=>`<button data-x="${i}" title="Apply this disturbance">⚡ ${esc(x.l)}</button>`).join("")+`<button data-x="r" aria-label="Restart" title="Restart the example">↺</button>`:""}
-$("acts").onclick=e=>{const b=e.target.closest("[data-x]");if(!b)return;if(ui.task){taskAct(+b.dataset.x);return}const s=scnOf();if(!s)return;if(b.dataset.x==="r"){openScenario(ui.fs.scn);return}const x=s.lesson.exps[+b.dataset.x];x.f(ui.fs);mark(x.l);changed(true);startScore(x.l);if(!ui.running)toggleRun()};
+$("acts").onclick=e=>{const b=e.target.closest("[data-x]");if(!b)return;if(ui.task){taskAct(+b.dataset.x);return}const s=scnOf();if(!s)return;if(b.dataset.x==="r"){openScenario(ui.fs.scn);return}const x=s.lesson.exps[+b.dataset.x];const keep=holdDesign(ui.fs);x.f(ui.fs);keep();mark(x.l);changed(true);startScore(x.l);if(!ui.running)toggleRun()};
 /** Shows a sheet. Callers that know where it came from set ui.file afterwards. */
 export function openSheet(f,m,task){examLeaving();rec.clear();ui.task=task||null;ui.exam=null;document.documentElement.classList.toggle("tasking",!!ui.task);ui.fs=f;ui.fs.trend=ui.fs.trend||[];ui.fs.signals=ui.fs.signals||[];ui.fs.n=ui.fs.n||999;ui.fs.units.forEach(u=>initState(u));ui.fs.streams.forEach(s=>{s.s=s.s||{F:0,T:20,c:0,x:0,P:PATM}});
  ui.openN=(ui.openN||0)+1;ui.cmp=compile(ui.fs);ui.hist=[];ui.undoS=[];ui.redoS=[];ui.msel=[];ui.snaps=[];ui.ref=null;ui.engErr=null;ui.rw=null;ui.mod=false;ui.file=null;updUndo();ui.sel=null;ui.pick=null;ui.connecting=null;ui.lastSample=ui.fs.t;ui.speed=settings.get("speed");ui.score=null;$("score").classList.remove("on");$("ebar").classList.remove("on");

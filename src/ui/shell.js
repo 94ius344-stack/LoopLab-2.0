@@ -43,6 +43,7 @@ function ctxTab(x) {
  if (u.type === "valve") return { id: "ctx", t: "Valve", groups: [g("Characteristic", "v.lin", "v.eq"), g("Fail action", "v.fc", "v.fo"), g("Sizing", "v.size"), faultG("valve"), ITEM] };
  if (u.type === "pump" || u.type === "comp") return { id: "ctx", t: u.type === "pump" ? "Pump" : "Compressor", groups: [g("Operate", L("p.run"), "p.speed"), ...(u.type === "pump" ? [faultG("pump")] : []), ITEM] };
  if (u.type === "tx") return { id: "ctx", t: "Transmitter", groups: [g("Trend", L("u.trend")), g("Configure", "u.range", "u.reattach"), faultG("tx"), ITEM] };
+ if (u.type === "feed" || u.type === "product") return { id: "ctx", t: TYPES[u.type].n, groups: [g("Stream", L("u.spec")), ITEM] };
  if (["filter", "cooler", "hx"].includes(u.type)) return { id: "ctx", t: TYPES[u.type].n, groups: [faultG(u.type), ITEM] };
  return { id: "ctx", t: TYPES[u.type] ? TYPES[u.type].n : "Selection", groups: [ITEM] }
 }
@@ -142,6 +143,7 @@ $("cv").addEventListener("contextmenu", e => {
   if (un) { ids = ["u.props", "edit.rename", "edit.copy", "edit.cut", "edit.duplicate", "edit.flip", "edit.delete"];
    if (u && u.type === "pid") ids = ["ctl.man", "ctl.auto", "ctl.cas", "ctl.sp", "ctl.tune", "|", ...ids];
    if (u && u.type === "tx") ids = ["u.trend", "|", ...ids];
+   if (u && (u.type === "feed" || u.type === "product")) ids = ["u.spec", "|", ...ids];
    if (u && scn()) ids = ["learn.diagnose", "|", ...ids];
    else if (u && FAULTS && Object.values(FAULTS).some(f => f.on === u.type) && x.sim) ids = [...ids, "|", ...Object.entries(FAULTS).filter(([, f]) => f.on === u.type).map(([k]) => `fault.${k}`), "fault.repair"];
    if (x.msel.length) ids = ["arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom", "arr.distH", "arr.distV", "|", "edit.copy", "edit.duplicate", "edit.delete"] }

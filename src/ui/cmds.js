@@ -138,6 +138,7 @@ function focusField(k, sl) { shell.showPanel("properties"); setTimeout(() => { c
 
 /* ---------- contextual: selected unit ---------- */
 add({ id: "u.props", label: "Properties", group: "Selection", icon: "panel", keys: "Alt+Enter", run: () => shell.showPanel("properties"), when: R.sel });
+add({ id: "u.spec", label: "Specification…", group: "Selection", icon: "table", words: "material stream fluid feed product", desc: "Fluid, source type, conditions and properties of the selected stream.", run: x => inspAct("spec", x.unit), when: need(R.open, isType("feed", "product")) });
 add({ id: "u.trend", label: "Trend", group: "Selection", icon: "trend", desc: "Add or remove this transmitter in the trend.", run: x => inspAct("trend", x.unit), checked: x => !!x.unit && (ui.fs.trend || []).includes(x.unit.id), when: need(R.open, isType("tx")) });
 add({ id: "u.range", label: "Auto range", group: "Selection", icon: "fit", run: x => { inspAct("arange", x.unit) }, when: need(designR, isType("tx")) });
 add({ id: "u.reattach", label: "Re-attach", group: "Selection", icon: "sensor", desc: "Pick what this transmitter measures.", run: x => inspAct("reatt", x.unit), when: need(designR, isType("tx")) });
