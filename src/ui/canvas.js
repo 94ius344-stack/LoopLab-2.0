@@ -57,32 +57,34 @@ export function renderAll(){if(!ui.fs)return;let h=`<rect x="-8000" y="-8000" wi
  $("world").innerHTML=h;applyCam();ui.dirty=false;updateDyn()}
 export function applyCam(){const t=`translate(${ui.cam.x} ${ui.cam.y}) scale(${ui.cam.k})`;$("world").setAttribute("transform",t);$("ghost").setAttribute("transform",t)}
 export const setT=(id,t,c)=>{const e=document.getElementById(id);if(e){if(e.textContent!==t)e.textContent=t;if(c)e.style.fill=c}};
-export const setF=(id,on)=>{const e=document.getElementById(id);if(e)e.style.fill=on?"var(--eq)":""};
+/** Shows the state of a symbol part: "on", "stby", "ilk", "trip", "hot" or "" (css/style.css). */
+export const setS=(id,s)=>{const e=document.getElementById(id);if(e&&e.getAttribute("data-st")!==(s||""))e.setAttribute("data-st",s||"")};
+export const setF=(id,on)=>setS(id,on?"on":"");
 export const sumF=l=>(l||[]).reduce((a,g)=>a+g.F,0);
 export const outS=(u,p)=>ui.fs.streams.find(s=>s.a[0]===u.id&&s.a[1]===(p||"out"));
 export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=board();if(ui.fs.view==="draw"){$("clk").textContent="";return}
- for(const s of ui.fs.streams)setT("sv-"+s.id,!R&&s.s.F>0.005?fmt(s.s.F,2)+" L/s":"");
+ const dry=!building()&&!R;for(const s of ui.fs.streams){setT("sv-"+s.id,!R&&s.s.F>0.005?fmt(s.s.F,2)+" L/s":"");const g=document.querySelector(`[data-s="${s.id}"]`);if(g)g.setAttribute("data-st",dry&&!(s.s.F>0.005)?"dry":"")}
  for(const u of ui.fs.units){const z=u.s,io=ui.cmp.io[u.id];let t="";
   switch(u.type){
   case"feed":t=(u.p.mode==="F"?`${fmt(sumF(io&&io.outs),2)} L/s`:`${fmt(u.p.P,1)} barg`)+` · ${fmt(u.p.T,0)}°C`;break;
   case"product":t=`${fmt(sumF(io&&io.ins),2)} L/s`;break;
   case"tank":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100,lq=document.getElementById("lq-"+u.id);if(lq){const hh=clamp(L,0,100)*(u.p.style==="reactor"?1.18:1.08);lq.setAttribute("y",59-hh);lq.setAttribute("height",hh)}
-   const ph=pHOf(z.c);t=`${fmt(L,0)}% · ${fmt(z.T,0)}°C`+(Math.abs(ph-7)>0.05?` · pH ${fmt(ph,1)}`:"");const hz=document.getElementById("hz-"+u.id);if(hz)hz.style.stroke=z.q>1?"var(--alarm)":"";break}
-  case"cstr":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100,lq=document.getElementById("lq-"+u.id);if(lq){const hh=clamp(L,0,100)*1.14;lq.setAttribute("y",54-hh);lq.setAttribute("height",hh)}setF("pb-"+u.id,(z.spd||0)>1);t=`${fmt(L,0)}% · ${fmt(z.T,1)}°C`+(z.trip?" · TRIP":!building()&&!((z.spd||0)>1)?" · stirrer off":"");break}
+   const ph=pHOf(z.c);t=`${fmt(L,0)}% · ${fmt(z.T,0)}°C`+(Math.abs(ph-7)>0.05?` · pH ${fmt(ph,1)}`:"");const hz=document.getElementById("hz-"+u.id);if(hz)setS("hz-"+u.id,z.q>1?"hot":"");break}
+  case"cstr":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100,lq=document.getElementById("lq-"+u.id);if(lq){const hh=clamp(L,0,100)*1.14;lq.setAttribute("y",54-hh);lq.setAttribute("height",hh)}setS("pb-"+u.id,z.trip?"trip":(z.spd||0)>1?"on":"");t=`${fmt(L,0)}% · ${fmt(z.T,1)}°C`+(z.trip?" · TRIP":!building()&&!((z.spd||0)>1)?" · stirrer off":"");break}
   case"drum":t=z.rup?"RUPTURED":`${fmt(z.P-PATM,2)} barg`;break;
-  case"valve":setF("vb-"+u.id,(R?command(u):z.open)>0.5);t=z.trip?"TRIP":u.p.st==="check"||u.p.st==="orifice"?`${fmt(z.F,2)} L/s`:`${fmt(z.open,0)}%`;break;
-  case"psv":setF("vb-"+u.id,z.open>0.5);t=z.burst?"BURST":z.open>0.5?(u.p.st==="prv"||u.p.st==="bpr"?`${fmt(z.open,0)}%`:"OPEN"):`${fmt(u.p.set,1)} barg`;break;
-  case"pump":case"comp":{const on=!!(z.out&&z.out.rs>50);setF("pb-"+u.id,on&&(!!R||(z.F||0)>0.01));t=z.trip?"TRIP":!u.p.on?"STOP":z.run===false?"STANDBY":`${fmt(z.F,2)} L/s`+((z.spd??100)<99.5?` · ${fmt(z.spd,0)}%`:"");break}
+  case"valve":setS("vb-"+u.id,z.trip?"trip":(u.p.st==="check"?(z.F||0)>0.005:(R?command(u):z.open)>0.5)?"on":"");/* a check valve is open while liquid passes */t=z.trip?"TRIP":u.p.st==="check"||u.p.st==="orifice"?`${fmt(z.F,2)} L/s`:`${fmt(z.open,0)}%`;break;
+  case"psv":setS("vb-"+u.id,z.burst?"trip":z.open>0.5?"ilk":"");t=z.burst?"BURST":z.open>0.5?(u.p.st==="prv"||u.p.st==="bpr"?`${fmt(z.open,0)}%`:"OPEN"):`${fmt(u.p.set,1)} barg`;break;
+  case"pump":case"comp":{const on=!!(z.out&&z.out.rs>50);setS("pb-"+u.id,z.trip?"trip":on&&(!!R||(z.F||0)>0.01)?"on":u.p.on&&z.run===false?"stby":"");t=z.trip?"TRIP":!u.p.on?"STOP":z.run===false?"STANDBY":`${fmt(z.F,2)} L/s`+((z.spd??100)<99.5?` · ${fmt(z.spd,0)}%`:"");break}
   case"hx":t=`${fmt(Math.abs(z.Q||0),0)} kW`;break;
-  case"heater":case"furnace":{const e=document.getElementById((u.type==="furnace"?"fz-":"hz-")+u.id);if(e)e.style.stroke=z.q>1?"var(--alarm)":"";const o=outS(u);t=z.trip?"TRIP":`${fmt(z.Q,0)} kW`+(o?` · ${fmt(o.s.T,0)}°C`:"");break}
+  case"heater":case"furnace":{setS((u.type==="furnace"?"fz-":"hz-")+u.id,!z.trip&&z.q>1?"hot":"");if(u.type==="furnace")setS("fb-"+u.id,z.trip?"trip":"");const o=outS(u);t=z.trip?"TRIP":`${fmt(z.Q,0)} kW`+(o?` · ${fmt(o.s.T,0)}°C`:"");break}
   case"cooler":{const o=outS(u);t=o?`${fmt(o.s.T,0)}°C`:"";break}
   case"filter":t=`ΔP ${fmt(z.dP,2)}`;break;
   case"tx":{const V=VARS[u.p.v];t=z.bad||z.v===undefined?"BAD":`${fmt(z.v,V.d)} ${V.u}`;break}
   case"pid":{const inf=info(ui.cmp,srcOf(ui.cmp,u,"pv"));t=z.pv===undefined?"—":`${fmt(fromPct(inf,z.pv),inf.d)} → ${fmt(u.p.nosp?undefined:u.p.sp,inf.d)}`;const m=z.iman?"IMAN":u.p.mode;setT("vm-"+u.id,`${m} ${fmt(u.p.op,0)}%`,m==="AUTO"||m==="CAS"?"var(--tx-3)":"var(--warn)");break}
   case"hic":setT("vm-"+u.id,`OP ${fmt(u.p.op,0)}%`,"var(--tx-3)");break;
-  case"logic":t=z.q?"ON":"off";break;
-  case"trip":if(u.p.role==="ilk"){setF("vb-"+u.id,z.tr&&!u.p.byp);t=u.p.byp?"BYPASS":z.tr?"ON":`${u.p.dir} ${fmt(u.p.lim,1)}`;break}t=z.tr?(u.p.byp?"BYP·TRIP":"TRIP"):u.p.byp?"BYPASS":`${u.p.dir} ${fmt(u.p.lim,1)}`;break;
-  case"esd":setF("vb-"+u.id,u.p.on);t=u.p.on?"ACTIVE":"";break;
+  case"logic":setS("vb-"+u.id,z.q?"ilk":"");t=z.q?"ON":"off";break;
+  case"trip":setS("vb-"+u.id,u.p.role==="ilk"?(z.tr&&!u.p.byp?"ilk":""):z.tr?"trip":"");if(u.p.role==="ilk"){t=u.p.byp?"BYPASS":z.tr?"ON":`${u.p.dir} ${fmt(u.p.lim,1)}`;break}t=z.tr?(u.p.byp?"BYP·TRIP":"TRIP"):u.p.byp?"BYPASS":`${u.p.dir} ${fmt(u.p.lim,1)}`;break;
+  case"esd":setS("vb-"+u.id,u.p.on?"trip":"");t=u.p.on?"ACTIVE":"";break;
   case"sum":case"gain":case"sel":case"ll":t=`${fmt(z.out&&z.out.out,1)}%`;break;
   case"ratio":t=`R ${fmt(z.R,2)}`;break;
   case"split":t=`${fmt(z.out&&z.out.a,0)} / ${fmt(z.out&&z.out.b,0)}`;break;

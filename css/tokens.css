@@ -32,6 +32,10 @@
   --eq-2:        #7D8896;   /* secondary linework: signal lines, leaders */
   --fluid:       #C9DBEE;   /* liquid inventory */
   --fluid-line:  #8FB1D6;
+   --fluid-top:   #DCEAF8;   /* liquid, lighter at the surface */
+   --run:         #1E8F46;   /* running, open */
+   --run-bg:      #DDF2E3;
+   --hot:         #E8590C;   /* firing, heating */
   --band:        #E6EBF0;   /* normal operating band on bars */
   --acc:         #0A64C2;
   --acc-tx:      #FFFFFF;
@@ -61,6 +65,10 @@
   --eq-2:        #5F6C7C;
   --fluid:       #1B3550;
   --fluid-line:  #2F5A85;
+   --fluid-top:   #2A5F91;
+   --run:         #3DD07A;
+   --run-bg:      #12301F;
+   --hot:         #FF8A3D;
   --band:        #1E2630;
   --acc:         #4C9EFF;
   --acc-tx:      #06111F;
