@@ -2,6 +2,20 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.12 (2026-12-11)
+
+- Acid and base neutralise wherever they meet: in a mixer, a tee, a tank or the reactor. HCl + NaOH and H₂SO₄ + 2 NaOH, as data with their source. The heat (−55.8 kJ per mol water, from CODATA formation enthalpies) warms the liquid.
+- New library fluids: Dilute hydrochloric acid (0.1 mol/L) and Dilute sulfuric acid (0.05 mol/L). The pH of a stream that carries acid or base follows from its composition and is no longer typed in.
+- Solubility: a stream or tank above the solubility of salt (35.96 g per 100 g water at 25 °C) gets a note. Only salt has a solubility value.
+- Own reaction for a reactor (Properties › More › Own reaction…, Advanced). LoopLab checks the atoms, the amounts, the orders, the ranges, a source and that the reaction is not too fast to calculate. A reaction that passes is still marked as not checked by LoopLab.
+- Values that become invalid (not a number, or a negative amount) now stop the run with a message that names the equipment and the time, instead of being reset silently.
+- A mixer or tee in Run mode shows flow, temperature, pH, concentrations and the neutralisation heat. Before, its Properties were empty.
+- Equipment panel: a list with the sheet symbol, the name and the tag prefix. Group headers stay visible while the list scrolls. An opened group scrolls into view.
+- Fixed: a tank lost a small part of its dissolved amounts each step (500 mol sodium became 499.994). Amounts are now kept exactly.
+- Fixed: a substance that was only in a tank's start contents disappeared after the first step.
+- Fixed: a mixer mixed temperatures by volume even when the heat capacities of the inflows differed. It now mixes heat. With equal heat capacities the result is unchanged.
+- Projects without acid and base, and all 70 runs of the built-in examples and their experiments, give identical results.
+
 ### Test release 2.0.0-beta.11 (2026-12-11)
 
 - Dissolved substances. A material stream can carry a composition of 17 substances, entered in mol/L, g/L or mass %. Advanced: composition… in the stream specification searches by name, formula or PubChem number and shows each value with its conditions and source. Unknown substances cannot be added.

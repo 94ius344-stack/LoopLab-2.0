@@ -49,7 +49,7 @@ export const CHEMICALS = {
  esters:   { n: "Ethyl acetate solution", s: "Ester sol.",   f: "CH₃COOC₂H₅", g: 7, pH: 7,   cp: 4.18, T: 25, haz: "Flammable vapour", comp: "etoac:0.1", ico: "ESTR", pre: "ES", alt: "reactant saponification" },
  hcls:     { n: "Dilute hydrochloric acid", s: "Dilute HCl",  f: "HCl",       g: 7, pH: 1,    cp: 4.18, T: 25, haz: "Irritant",  comp: "hcl:0.1",    ico: "DHCl", pre: "DHA", alt: "acid neutralisation titration" },
  h2so4s:   { n: "Dilute sulfuric acid",  s: "Dilute H₂SO₄",  f: "H₂SO₄",     g: 7, pH: 1,    cp: 4.18, T: 25, haz: "Irritant",  comp: "h2so4:0.05", ico: "DH2S", pre: "DSA", alt: "acid neutralisation sulphuric" },
- naohs:    { n: "Dilute caustic solution", s: "Dilute NaOH", f: "NaOH",      g: 7, pH: 13,   cp: 4.18, T: 25, haz: "Corrosive", comp: "naoh:0.1",   ico: "CAUS", pre: "DC", alt: "reactant saponification sodium hydroxide" },
+ naohs:    { n: "Dilute caustic solution", s: "Dilute NaOH", f: "NaOH",      g: 7, pH: 13,   cp: 4.18, T: 25, haz: "Irritant",  comp: "naoh:0.1",   ico: "CAUS", pre: "DC", alt: "reactant saponification sodium hydroxide" },
  thios:    { n: "Thiosulfate solution",  s: "Thiosulfate",   f: "Na₂S₂O₃",   g: 7, pH: 7,    cp: 4.18, T: 20, haz: "", comp: "s2o3:1",            ico: "THIO", pre: "TS", alt: "reactant oxidation" },
  h2o2s:    { n: "Hydrogen peroxide solution", s: "Peroxide", f: "H₂O₂",      g: 7, pH: 7,    cp: 4.18, T: 20, haz: "Oxidiser, irritant", comp: "h2o2:2", ico: "H2O2", pre: "HP", alt: "reactant oxidation" },
  cpds:     { n: "Cyclopentadiene feed",  s: "CPD feed",      f: "C₅H₆",      g: 7, pH: 7,    cp: 2.812, T: 105, haz: "Flammable", noPH: true, comp: "cpd:5.1", ico: "CPD", pre: "CPD", alt: "reactant cyclopentenol" }

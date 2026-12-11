@@ -15,7 +15,7 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 - Loss of electrical power does not stop the heater built into a tank.
 - Valve law is a per-project option. Built-in examples, lessons and old exams keep the v1 linear law (F = G·ΔP) so their behaviour and the v1 regression are unchanged; new projects use the square-root law.
 - pH is a per-project option. New projects use the strong acid / strong base model. Built-in examples keep the teaching curve they were tuned for; it is gentler than a real titration and unsuitable for dosing calculations. The "strong acid / strong base" model is exact for strong electrolytes but has no buffering, so weak acids and bases need more reagent in reality than it predicts.
-- Heat capacity is carried through vessels, junctions and exchangers (2.0). Density is 1 kg/L everywhere; no heat losses; no heat of neutralisation.
+- Heat capacity is carried through vessels, junctions and exchangers (2.0). Density is 1 kg/L everywhere; no heat losses. Heat of neutralisation is included for the strong acids and NaOH (2.0.0-beta.12); heat of dilution is not.
 
 ## Platform
 - Alarms: equipment alarms have fixed priorities, and the alarm history is not saved with the project (save it as CSV). The alarm system follows common practice; no conformity with a standard is claimed.
@@ -70,11 +70,16 @@ Full reference: `docs/ENGINEERING_MODEL.md` (what is simulated, assumptions, val
 
 ## Material streams
 - A source carries temperature, pH, heat capacity, one generic composition tracer and, optionally, concentrations of the 17 substances LoopLab knows. Density (1 kg/L for every fluid), viscosity, phase change, heat of dilution, solubility and buffering are not modelled.
-- Reactions take place only in the stirred reactor, and only the three reactions in the list. See docs/CHEMISTRY_MODEL.md.
+- Reactions take place only in the stirred reactor, and only the three reactions in the list or one reaction entered by the user. The exception is acid and base: HCl and H₂SO₄ neutralise NaOH wherever they meet. See docs/CHEMISTRY_MODEL.md.
+- Neutralisation uses −55.8 kJ per mol water from formation enthalpies. Measured values for dilute solutions are about −57 kJ/mol; the difference is heat of dilution, which is not modelled.
+- Sulfuric acid is counted as fully dissociated. Its second step is not complete in reality, so the pH of dilute sulfuric acid is slightly low.
+- Solubility is known only for sodium chloride, at 25 °C. Above it LoopLab gives a note; nothing precipitates.
+- In a tank, the amounts of dissolved substances are kept exactly. Temperature, the generic tracer and concentrations for display use a first-order step with the volume floored at 20 L, so a nearly empty tank follows its inflow quickly.
+- An own reaction is checked for balance, ranges and calculation speed only. Its rate constants and heat are the user's responsibility.
 - The thiosulfate data cover 20 to 60 °C. Runaway temperatures above 60 °C are an extrapolation; the oxygen that hydrogen peroxide forms there is not modelled.
 - The reactor model is checked against its own equations and against independent calculations (closed balances, analytic steady state, a published adiabatic end temperature). It is not validated against plant measurements.
 - Reactor mixing time, the unmixed share of the feed and the film share of the jacket resistance are assumptions, not measured values.
-- Weak and strong acids and bases behave alike: only the pH value counts. pH values are representative for the simplified model, not measured values of the product.
+- Weak acids and bases (acetic acid, ammonia, soda ash and the other library fluids without a composition) behave like strong ones: only their pH value counts, and they do not neutralise by composition. pH values are representative for the simplified model, not measured values of the product.
 - Gases use the same stream model. Their heat balances take 1 kg per litre, so heater and cooler duties are not realistic. LoopLab warns when a gas goes to a tank or pump.
 - Steam is not offered as a fluid because latent heat is not modelled. Steam feeds in older projects still work as a hot liquid; use the steam heater for steam heating.
 - The fluid names shown for a product come from the piping, not from a component balance.

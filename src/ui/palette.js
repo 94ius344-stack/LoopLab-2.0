@@ -6,6 +6,7 @@ import { unitSvg } from "./symbols.js";
 import { ITEMS, SECTIONS,SHOWN } from "./library.js";
 import { ui, $, mobile, cv } from "./state.js";
 import { esc } from "./symbols.js";
+import { CHEMICALS } from "../core/chemicals.js";
 import { toWorld } from "./edit.js";
 import { smartAdd, placeAt } from "./build.js";
 
@@ -20,8 +21,10 @@ const name=i=>{const h=SECTIONS[i][0];return h.charAt(0)+h.slice(1).toLowerCase(
 const pre=k=>{const I=ITEMS[k],p={...TYPES[I.t].p,...(I.p||{})};if(I.t==="feed"||I.t==="product"||TYPES[I.t].draw)return"";return I.t==="tx"?p.k||"":p.pre||(I.t==="tank"&&p.style==="reactor"?"R":TYPES[I.t].pre)||""};
 const tile=k=>`<button class="it" data-it="${k}" title="${esc(ITEMS[k].l)}: click to add, or drag onto the sheet"><i class="sym">${palIcon(k)}</i><span class="nm">${esc(ITEMS[k].l)}</span>${pre(k)?`<em class="pf">${esc(pre(k))}</em>`:""}</button>`;
 const find=s=>{const w=s.toLowerCase().split(/\s+/).filter(Boolean);return SHOWN.map(i=>[i,SECTIONS[i][1].filter(k=>{const t=`${ITEMS[k].l} ${name(i)} ${TYPES[ITEMS[k].t].n||""}`.toLowerCase();return w.every(x=>t.includes(x))})]).filter(([,L])=>L.length)};
+/* the search is for equipment; say where fluids are chosen when the words name one */
+const fluid=s=>{const w=s.toLowerCase().split(/\s+/).filter(Boolean);return Object.values(CHEMICALS).some(c=>{const t=`${c.n} ${c.s||""} ${c.f||""} ${c.alt||""}`.toLowerCase();return w.every(x=>t.includes(x))})};
 function drawItems(){const el=$("its");
- if(q.trim()){const R=find(q);el.innerHTML=R.length?R.map(([i,L])=>`<div class="pg"><div class="pg-c">${name(i)}</div><div class="pg-b">${L.map(tile).join("")}</div></div>`).join(""):`<p class="pg-none">Nothing matches “${esc(q.trim())}”.</p>`;return}
+ if(q.trim()){const R=find(q);el.innerHTML=R.length?R.map(([i,L])=>`<div class="pg"><div class="pg-c">${name(i)}</div><div class="pg-b">${L.map(tile).join("")}</div></div>`).join(""):`<p class="pg-none">Nothing matches “${esc(q.trim())}”.${fluid(q)?" Fluids are chosen in a Material stream: add one from Streams, then pick the fluid in its Properties.":""}</p>`;return}
  el.innerHTML=SHOWN.map(i=>{const on=open.has(i),L=SECTIONS[i][1];return`<div class="pg${on?" on":""}"><button type="button" class="pg-h" data-sec="${i}" aria-expanded="${on}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 2l4 3-4 3"/></svg><b>${name(i)}</b><span>${L.length}</span></button>${on?`<div class="pg-b">${L.map(tile).join("")}</div>`:""}</div>`}).join("")}
 export function renderPal(jump=true){
  if(!$("palq")){$("tabs").innerHTML=`<label class="pq"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="palq" type="search" placeholder="Search equipment" aria-label="Search equipment" autocomplete="off" spellcheck="false"></label>`;

@@ -98,7 +98,27 @@ The assumptions that were not measured are:
 - volumes that add up;
 - a heat capacity that does not change by reaction.
 
-## 5. Compatibility
+## 5. Additions in 2.0.0-beta.12
+
+### Acid and base
+- New substances: hydrogen chloride (HCl, CID 313) and sulfuric acid (H₂SO₄, CID 1118). Each substance has an acid-base value `ab`: NaOH +1, HCl −1, H₂SO₄ −2.
+- Two instant reactions, as data in `INSTANT` in `src/core/reactions.js`: HCl + NaOH → NaCl + H₂O and H₂SO₄ + 2 NaOH → Na₂SO₄ + 2 H₂O. They run to completion wherever acid and base meet: junctions, tanks and the reactor zones.
+- Heat: −55.815 kJ per mol water = ΔfH(H₂O, l) − ΔfH(OH⁻, aq) with H⁺(aq) = 0, from the CODATA Key Values (−285.830 and −230.015 kJ/mol). Measured values are about −57 kJ/mol; the difference is heat of dilution, not modelled.
+- pH of a stream follows from the excess base E = Σ ab·c, with the strong acid / strong base formula. A stream without acid or base keeps the pH typed for it.
+- Temperatures at a junction now mix as heat (Σ F·cp·T / Σ F·cp). With equal cp this equals the old volume mixing, so v1 results are unchanged.
+
+### Solubility
+- Sodium chloride: 35.96 g per 100 g water at 25 °C. The value is compared with the molality of the stream or tank; above it Checks and Properties give a note. No other substance has a value, and nothing precipitates.
+
+### Own reaction
+- One reaction per reactor, entered in the Advanced editor: 1 or 2 reactants, 1 to 3 products, orders 0 to 3, k0, Ea, ΔH, a temperature range and a source.
+- Checks in this order: known substances, amounts, atom balance, name, orders, k0 up to 1e25, Ea up to 250 kJ/mol, |ΔH| up to 1500 kJ/mol, temperature range −20 to 250 °C, a source of at least 3 characters, and a rate that the 0.1 s step can follow.
+- A reaction that passes runs exactly like a built-in one. It is shown as given by the user, and the checks say LoopLab has not checked its numbers. Files keep only known fields; a reaction that fails the checks on opening is dropped and counted.
+
+### Guards
+- After every step the engine reports values it had to repair (not a number, or an amount below −1e-9). The run stops and names the equipment and the time. No built-in plant or assignment needs a repair.
+
+## 6. Compatibility
 - Old projects contain no compositions and no reactor, so they take none of the new code paths.
 - The 70 runs of the built-in examples and their experiments give results identical to the version before the chemistry work. This was compared step by step against a saved copy of the old engine.
 - Project files gain optional fields (`comp`, `comp0`, the reactor parameters). Files without them open as before. Unknown substances in a file are dropped on import and counted.

@@ -122,6 +122,13 @@ What the engine uses: **pH, cp, T**. Formula, group and hazard are information o
 | 24 | Methanol | CH₃OH | Solvents & organics | 7 | 2.53 | 20 | Flammable, toxic | MeOH / ME |
 | 25 | Light hydrocarbon oil | — | Solvents & organics | 7 | 2.00 | 40 | Flammable | OIL / OIL |
 
+Added in 2.0.0-beta.12, group Acids: Dilute hydrochloric acid (HCl 0.1 mol/L, pH 1, cp 4.18, 25 °C, Irritant, DHCl / DHA) and Dilute sulfuric acid (H₂SO₄ 0.05 mol/L, pH 1, cp 4.18, 25 °C, DH2S / DSA). These two carry a composition, so their pH follows from it and they neutralise NaOH. The other acids and bases in the table carry only a pH value.
+
+Data sources added in 2.0.0-beta.12:
+- CODATA Key Values for Thermodynamics (Cox, Wagman, Medvedev, 1989): formation enthalpies of H₂O(l) and OH⁻(aq) for the heat of neutralisation. Published reference values; numbers only are used.
+- Sodium chloride solubility 35.96 g/100 g water at 25 °C: PMC11079913, table 1 (open-access article in PubMed Central). Numbers only are used.
+- A textbook neutralisation value was used for comparison only; no value was taken from it.
+
 Choosing a chemical from the palette sets T to the chemical's supply temperature. Switching an existing feed's Fluid in Properties also sets T.
 
 ---
