@@ -17,7 +17,7 @@ export const PROPS = [
  { k: "cp", l: "Heat capacity", u: "kJ/kg·K", st: 0.1, d: "Used in every heat balance" },
  { k: "x", l: "Composition tracer", u: "0–1", st: 0.1, d: "A generic fraction that mixes by flow; not a concentration of the fluid", def: 0 }
 ];
-export const NOT_MODELLED = "Not modelled: density (1 kg/L for every fluid), viscosity and phase change. Concentrations are calculated only for the substances in the composition; reactions take place only in the Reactor.";
+export const NOT_MODELLED = "Not modelled: density (1 kg/L for every fluid), viscosity and phase change. Concentrations are calculated only for the substances in the composition; acid and base neutralise wherever they meet; other reactions take place only in the Reactor.";
 export const GAS_NOTE = "Gas: use it with drums, compressors and gas valves. Heat balances take 1 kg per litre, so heater and cooler duties are not realistic for a gas.";
 export const DESTS = { "": "Not specified", storage: "Storage", process: "Process unit", header: "Header", drain: "Drain", flare: "Flare", atm: "Atmosphere" };
 

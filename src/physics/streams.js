@@ -74,7 +74,7 @@ export function propagate(segs, juncs, io, dt, model, sp = []) {
    for (const g of io[j.id].ins) { const ci = g.out.cp || 4.18; F += g.F; T += g.F * g.out.T; H += g.F * ci * g.out.T; c += g.F * toMix(pm, g.out.c); x += g.F * g.out.x; cp += g.F * ci; if (ci !== cp0) same = false }
    // liquids of different heat capacity mix by heat, not by volume (energy balance); with one heat capacity both are the same
    if (F > 1e-6) { j.s.T = same ? T / F : H / cp; j.s.c = fromMix(pm, c / F); j.s.x = x / F; if (!same) j.s.cp = cp / F;
-    if (chem) { const q = {}; for (const k of sp) { let a = 0; for (const g of io[j.id].ins) a += g.F * (g.out.cq[k] || 0); q[k] = a / F } const h = neutralise(q); if (h) j.s.T += h / (j.s.cp || 4.18); j.s.cq = q } }
+    if (chem) { const q = {}; for (const k of sp) { let a = 0; for (const g of io[j.id].ins) a += g.F * (g.out.cq[k] || 0); q[k] = a / F } const h = neutralise(q); if (h) j.s.T += h / (j.s.cp || 4.18); j.s.Qn = h * F; j.s.cq = q } }
   }
  }
 }

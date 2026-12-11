@@ -90,7 +90,7 @@ function chemHelp() {
 <p>Example: <b>Neutralisation with a dosing pump</b> on the start screen (acid waste, caustic dosing pump on pH, level control on the outlet).</p>`
 }
 function reactHelp() {
- return `<p class="lead">A stream can carry dissolved substances. LoopLab follows their concentrations through pipes, tanks and the stirred reactor. Reactions take place only in the reactor.</p>
+ return `<p class="lead">A stream can carry dissolved substances. LoopLab follows their concentrations through pipes, tanks and the stirred reactor. Strong acids and bases neutralise wherever they meet, with heat. Other reactions take place only in the reactor.</p>
 <h3>Composition of a stream</h3><ul><li>Open the specification of a material stream and choose <b>Advanced: composition…</b>.</li><li>Search a substance by name, formula or PubChem number, and enter its concentration in mol/L, g/L or mass %.</li><li><b>Data</b> shows the values LoopLab uses, with conditions and source. Values that are not used are named as such.</li><li>When the pH of the stream does not fit the composition, LoopLab says so and offers the calculated value.</li><li><b>Save mixture</b> keeps the composition, pH, heat capacity and temperature on this computer, under <b>My mixtures</b>. A stream keeps its own copy, so deleting a mixture does not change a project.</li></ul>
 <p>Concentrations are per litre of solution, with 1 kg/L everywhere. Solubility is not checked. Substances that LoopLab does not know cannot be added.</p>
 <h3>Tanks</h3><p>A tank starts as water. In Build mode, Properties › More › <b>Start with the present contents</b> stores what is in the tank now as its start.</p>
