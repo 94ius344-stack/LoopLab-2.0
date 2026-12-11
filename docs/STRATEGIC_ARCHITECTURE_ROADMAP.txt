@@ -1,0 +1,584 @@
+LOOPLAB 2.0 — Strategic Engineering Architecture & Development Roadmap
+Copyright (c) 2026 Nour Mustafa. All rights reserved.
+Review of 2.0.0-beta.12, 11 December 2026. Based on the source code (src/, about 10,000 dense lines), the tests (564),
+the model documents and the accuracy study (docs/ACCURACY_STUDY.pdf). No code was changed for this review.
+
+
+SUMMARY
+
+LoopLab is a sound process-control trainer with a deterministic, well-tested engine. It can grow into a wider
+engineering environment, but not by adding equipment and equations on top of what exists today.
+
+Two things block growth:
+  1. There is no equipment interface. Each unit type is handled by "if type ===" branches spread over 27 files.
+     A new piece of equipment touches 10 to 15 files.
+  2. There is no shared physical-property layer. Streams carry a loose set of numbers (flow in L/s, T, cp, a pH
+     variable, a tracer and optional concentrations). Density is 1 kg/L. Water's heat capacity, 4.18, is written
+     35 times in 13 files. Mixing and heat balances are coded four times, slightly differently each time.
+
+Recommendation: the next phase changes no behaviour a user can see. It builds the equipment interface, one stream
+state with one mixing function, and a property-package interface. The current constants become the first property
+package, so every result, example, lesson and exam stays exactly as it is. Better physics (water and steam), the
+analysis workspace and, much later, vapour-liquid equilibrium and distillation then build on that foundation
+instead of beside it.
+
+3D, rigorous equations of state, CFD and a general mathematics tool should not be on the roadmap now.
+
+
+======================================================================================================================
+1. LOOPLAB'S INTENDED IDENTITY
+======================================================================================================================
+
+What LoopLab is
+- A process-control simulator first. Its core is the control loop: measurement, controller, final element, process,
+  and the operator who runs it. Alarms, trips, interlocks, faults, disturbances and exams exist to train that loop.
+- An offline teaching tool for students and instructors: reading P&IDs, understanding DCS behaviour, tuning,
+  troubleshooting.
+- A trainer, not a design or rating tool. That was decided earlier, and it should stay the boundary for every new
+  discipline. Distillation in LoopLab should teach how a column responds and is controlled. It should not size one.
+
+What it should become
+- One engineering environment in which a flowsheet is the shared object. Other disciplines are views of the same
+  plant and the same data, not separate programs.
+- A user should be able to start from a drawing, a model or a control problem, and move between them without
+  re-entering data.
+- Complexity on request. A sketch stays a sketch. A plant runs with simple physics unless the user or instructor
+  asks for more.
+
+What it should not become
+- A process simulator that competes with commercial steady-state packages on thermodynamics. It cannot, and the
+  attempt would consume the project.
+- A general mathematics application. Mathematics belongs where it explains a plant or a loop.
+- A 3D showcase.
+
+
+======================================================================================================================
+2. HONEST ASSESSMENT OF CURRENT CAPABILITIES
+======================================================================================================================
+
+Strong, and worth protecting
+- Engine design. The engine has no DOM, runs in Node and the browser, uses a fixed 0.1 s step, and is deterministic
+  (seeded random numbers). Exams replay because of this. (src/core/simulation.js)
+- Control. Positional PID with back-calculation anti-windup, derivative on PV with a filter, MAN/AUTO/CAS, bumpless
+  transfer, IMAN initialisation, shedding on bad PV, cascade, ratio, split range, selectors, lead-lag, logic, auto-tune
+  in a Web Worker. (src/control/)
+- Instrumentation: transmitter ranges, noise, dead time, damping, bad-value states, analysers.
+- Safety: alarm system with priorities, deadband, on/off delay, shelving and suppression; trips separate from
+  interlocks; ESD; relief valves; drum rupture.
+- Faults and events: a fault catalogue per equipment type, one rule system for sandbox and exams, utility failures
+  (air, power, cooling water), field crew checks and repairs.
+- Assessment: one run object for troubleshooting and exams, permissions enforced three times, action log and replay,
+  economics meter, report. Exam formats 1 to 3 kept.
+- Compatibility discipline: absent fields mean old behaviour, LoopLab 1.0 printouts are frozen as baseline tests,
+  physics choices are stored per project (fs.model). This is rarer and more valuable than it looks.
+- Reactor: the one model with a proper state vector, adaptive Bogacki–Shampine integration, conserved amounts,
+  sourced kinetic data and an independent cross-check.
+- Testing: 564 tests, including formula checks and the new accuracy study.
+
+Adequate for teaching, with stated limits
+- Hydraulics: a segment network with junction pressures found by bisection. Linear (1.0) or square-root valve law.
+  Quasi-steady flow, no reverse flow.
+- Heat: heater, furnace, cooler, counter-current exchanger (ε-NTU), tank heater, jacket. Constant cp, no heat loss.
+- pH: strong acid/base charge balance; the old teaching curve kept for old content.
+- Chemistry: 19 dissolved substances with sourced molar masses; instant neutralisation; three sourced reactions and
+  user reactions in the stirred reactor.
+
+Weak or missing
+- Physical properties: density 1 kg/L for every fluid, no viscosity, cp constant, no enthalpy, no phase.
+- Gases: treated with liquid balances. Gas drum is a linear capacitance, not a gas law.
+- Steam: a hot liquid without latent heat. A heater can heat water to 400 °C as a liquid (heldHeat caps at 400 °C,
+  no boiling there), while a tank boils at 100 °C and the reactor boils at the Antoine temperature. Three different
+  treatments of the same water.
+- Weak acids, buffers, activities: not modelled. 5 % acetic acid appears as under 1 % of its real acid content.
+- Separation: none. No flash, no VLE, no column.
+- Mathematical analysis: performance metrics (IAE, overshoot, settling), CSV export, auto-tune bump test. No model
+  fitting, no linearisation, no frequency response, no comparison of theory with simulation in the app itself
+  (the accuracy study does this, but only as a script).
+- Validation: one whole-plant comparison with a measurement (the thiosulfate reactor). Everything else is
+  verification against the model's own equations. Passing tests shows the code solves its equations. It does not
+  show that the equations describe a plant.
+
+Small defects found during the review
+- package.json: the description contains a broken em dash ("â€”"), so the copyright line there is garbled.
+- Tank boiling ignores pressure (open tank, so acceptable), heater and furnace never boil (not acceptable once water
+  properties improve).
+
+
+======================================================================================================================
+3. MOST IMPORTANT ARCHITECTURAL LIMITATIONS
+======================================================================================================================
+
+3.1 No equipment interface (the main limitation)
+Equipment behaviour is selected by type checks spread across the code. Checks for only five types (tank, valve, pump,
+heater, cstr) occur 77 times in 27 files: simulation.js (actuate), flow-solver.js (conductances, PA/PB),
+streams.js (propagate), heat-transfer.js (applyHeat), vessels.js, points.js, canvas.js (live labels), inspector,
+import-export.js (LIM and field whitelists), types.js (OPERATING), alarms, economics, validation, wiring.
+Consequences:
+- A new equipment type is a cross-cutting change. The risk of forgetting one place grows with each type.
+- The visual definition (ports, symbol box) and the physical defaults live in one table (types.js), while
+  behaviour lives in many places. Neither is complete on its own.
+- A distillation column or a packed-bed reactor written this way would add another few hundred lines of branches.
+What to do: one module per equipment type that declares everything about it (parameters and limits, ports, operating
+fields, how it actuates, how it restricts flow, how it changes a stream, its holdup equations, its measurable points,
+its faults, its live label). The engine and UI loop over these modules. Migrate one type at a time, with the
+baseline tests proving identical output after each move.
+
+3.2 No shared stream state and no single mixing rule
+The properties travelling with a stream are an ad hoc object {T, c, x, cp, cq}. "c" is the pH variable stored in the
+units of the old teaching curve and converted on every mix (toMix/fromMix). Acid and base are represented twice:
+as c, and as concentrations in cq.
+The mixing of heat and composition is written four times:
+  - pipe holdup (streams.js pipeHold),
+  - junctions (streams.js propagate),
+  - tanks and drums (vessels.js integrateVessels),
+  - the reactor (reactor.js load/store).
+Each has its own handling of different cp values and of neutralisation. They agree today because tests compare
+them, not because they share code.
+What to do: one stream-state type and one function that mixes streams and contents. Every vessel, junction and pipe
+calls it.
+
+3.3 No property layer
+There is no place that answers "what is the density, cp, enthalpy, boiling point of this material at this T and P".
+Constants are written where they are used: 4.18 (35 times), 2257, 0.0981 bar/m, PATM, 1 kg/L implicit in every
+volume balance. Water's boiling point is computed in reactor.js only.
+Consequence: improving any property means a search through the code, and different equipment would disagree.
+What to do: a property-package interface (see section 5). Equipment asks it; nobody writes constants.
+
+3.4 Volume basis
+Flows are L/s and balances are volume balances. With 1 kg/L this is the same as a mass balance. With real densities
+it is not, and an energy balance on T·cp is not correct when cp changes with temperature.
+What to do: keep L/s for the user and for hydraulics. Carry mass flow and specific enthalpy inside the stream state
+once a property package provides density and enthalpy. With the current package (ρ = 1, h = cp·T) the numbers are
+identical, which is what keeps compatibility.
+
+3.5 Time integration is good, but the pattern is not formalised
+The outer loop is a fixed 0.1 s explicit Euler step. That is right for a trainer: replay and exams depend on it.
+Small holdups are kept stable by floors (tank mixing volume at least 20 L, pipe volume at least 0.5 L). The reactor
+already solves its fast internal equations with its own adaptive integrator inside the 0.1 s step. That is the
+correct pattern for future stiff equipment (column trays, packed beds), but it is local to reactor.js.
+What to do: make "a unit may integrate its own state inside the engine step" part of the equipment interface, with a
+shared small integrator, instead of each unit writing its own.
+
+3.6 Model options as independent flags
+fs.model holds hyd, pH, dyn and sig. Each new physics choice adds a flag, and the number of combinations doubles.
+Today 16 combinations exist and few are tested.
+What to do: physics profiles. "1.0" (today's old projects), "2.0" (today's new projects), and later "2.1" with
+better properties. A profile fixes all choices together. Single flags remain only where a teacher has a reason to
+switch one thing (for example the teaching pH curve in a lesson).
+
+3.7 Data between workspaces is partly there
+core/points.js is a strong idea: every measurable value is addressed by tag and key, independent of layout. Rules,
+objectives and the alarm system use it. But the run history (ui.hist) records only controllers and transmitters, and
+it lives in the UI state, not in the engine. An analysis workspace needs any point recorded, with time, as data that
+belongs to the run.
+
+3.8 Persistence is safe but laborious
+sanitize() is a careful whitelist: unknown fields are dropped, numbers are clamped. Every new parameter must be added
+to LIM and to the right list in import-export.js. With an equipment interface, each module would declare its own
+parameters and limits, and sanitize would read them. Same safety, one place.
+
+3.9 Desktop and offline
+The C# launcher serves the app from memory on 127.0.0.1 and opens Microsoft Edge in app mode with its own profile.
+Projects are user files (File System Access handles) and browser storage. This is light, fully offline, needs no
+runtime, and suits the copyright protection already built. It depends on Edge being installed, which is true on
+current Windows. There is no strong reason to move to Electron or another framework: it would add about 100 MB
+and a dependency without new capability. Keep it.
+
+3.10 Visual and physical separation
+Mostly good. The engine does not import UI code. Drawing objects (text, areas, arrows, equipment without a model)
+have no physics. Symbol size is drawing-only. The weak point is the live display: canvas.js updateDyn has its own
+switch over every type to build labels. That belongs in each equipment module too.
+
+
+======================================================================================================================
+4. SCIENTIFIC MODELLING LIMITATIONS
+======================================================================================================================
+
+Grades used here:
+  [D] defensible for teaching: the simplification does not change what a student should learn from it.
+  [A] educational approximation: acceptable if labelled; numbers are not realistic.
+  [L] limits future work: must change before the disciplines that depend on it.
+Numbers below are from docs/ACCURACY_STUDY.pdf.
+
+Fluid properties
+- Density 1 kg/L for every liquid. [A] Water within 0.2 % at 20 °C, 2.9 % at 80 °C. Wrong for oils, brines and
+  solvents. [L] for distillation and anything with mass and energy together.
+- Viscosity: absent. [D] for valve and pipe teaching at present, because the pipe is a fixed conductance.
+  [L] only if pressure drop in real pipes or pumps with viscous fluids becomes a topic.
+- Heat capacity: constant per stream, carried and mixed correctly by energy. [D] for water (0.4 % at 80 °C).
+- Temperature and pressure dependence: none. [L].
+- Phase: none. A heater makes liquid water at 400 °C. [L], and this one is also a teaching error, because students
+  will see it.
+
+Thermodynamics
+- Enthalpy is not a variable; heat balances use cp·T. [D] with constant cp; [L] for phase change.
+- Latent heat 2257 kJ/kg at every pressure. [A] 7 % off at 5 bar(a).
+- Boiling point: Antoine fit in the reactor, within 0.2 % up to 5 bar(a). [D]. Not used anywhere else.
+- Steam stream: a hot liquid, about 7 times too little heat per kg. [A] and labelled. The steam heater exists.
+- Gas drum: linear capacitance, not P·V = n·R·T. [A] for teaching pressure control; [L] for any gas process.
+- Gas density: 1 kg/L. [A] and labelled; gas heat duties are meaningless.
+
+Vapour-liquid equilibrium
+- Absent. [L] for flash, evaporation, distillation, boiling of mixtures.
+
+Heat transfer
+- Exchanger: counter-current ε-NTU with constant UA and a 15 s outlet lag. [D] for teaching exchanger behaviour.
+  UA does not depend on flow (no film coefficients). [A].
+- Cooler: an efficiency against a cooling-water temperature. [A].
+- Jacket: UA follows stirrer speed and wetted area. [D], with stated unmeasured factors.
+- No heat loss to the surroundings anywhere. [A].
+
+Mass transfer
+- Absent. Mixing in vessels is ideal, except the reactor's pool model. [L] for absorption, extraction, columns with
+  tray efficiency.
+
+Chemical kinetics
+- Power-law rates with Arrhenius constants, conserved amounts, sourced data for three reactions, user reactions with
+  checks. [D]. This is the strongest scientific part.
+- Validation: one independent experiment (52 °C measured, 51.5 °C simulated). Not validated against plant data.
+- Heat of neutralisation at infinite dilution: 2.3 % below calorimetry near 1 mol/L. [D].
+- pH from concentration, not activity: 0.11 pH units low at 0.1 mol/L HCl. [D].
+- Weak acids as strong acids: [A], and badly wrong in amount of reagent. [L] for any buffer or wastewater topic.
+
+Material and energy balances
+- Material: conserved by construction and checked on every example (analysis/balance.js). [D].
+- Energy: conserved on a cp·T basis. [D] for liquids with constant cp; not a true enthalpy balance.
+
+Hydraulics
+- Linear law (1.0 content) [A]: flow doubles with doubled ΔP instead of rising by √2.
+- Square-root law [D] for liquid valves; gas valves use a simple compressible form with a choke limit [A].
+- No reverse flow: every segment acts as if it had a check valve. [A]. It hides some real troubleshooting cases
+  (back-flow through a stopped pump, failed check valve).
+- Quasi-steady flow, no fluid inertia or water hammer. [D] for a control trainer.
+
+Which assumptions are defensible
+- Fixed step, quasi-steady flow, ideal mixing, constant cp for aqueous systems, strong acid/base charge balance,
+  power-law kinetics, ε-NTU. These match the level at which control is taught.
+
+Which limit future development
+- Density 1 kg/L, no enthalpy, no phase, no VLE, no gas law, no property layer. Every future discipline in the
+  list (thermodynamics, separation, distillation, gas processing) depends on these.
+
+A rule for every model, existing and new
+Each model should carry one of three labels, visible in the documentation and in the app where its numbers are shown:
+  Teaching approximation  - qualitatively right, numbers not realistic.
+  Engineering estimate    - formula-based, checked against handbook values, error band stated.
+  Validated               - compared with independent measurements, error band stated, source named.
+Today only the thiosulfate reactor reaches the third label, and only for one condition. Nothing in LoopLab should be
+described as industrially accurate.
+
+
+======================================================================================================================
+5. PROPOSED SHARED ENGINEERING FOUNDATION
+======================================================================================================================
+
+The foundation has five parts. All are plain JavaScript modules without DOM, like the engine today. No new
+dependencies.
+
+5.1 Material and component data
+- One registry of components: the 19 substances, water, and later a small set of volatile components
+  (for example methanol, ethanol, benzene, toluene, n-hexane, n-heptane) chosen for teaching columns.
+- Each value has a source, unit and validity range, as substances.js already requires.
+- Materials (the library fluids in chemicals.js) become named mixtures of components with a basis, not separate
+  sets of typed-in pH and cp.
+
+5.2 Property packages
+One interface, several packages. Equipment asks; it never knows which package answers.
+  props.density(state)          kg/L
+  props.cp(state)               kJ/(kg·K)
+  props.enthalpy(state)         kJ/kg, liquid and vapour
+  props.Tsat(P) / props.Psat(T) per component
+  props.phase(state)            liquid, vapour, two-phase
+  props.K(state)                VLE ratios (later)
+  props.validity(state)         whether the state is inside the package's range
+
+Packages, in the order they should exist:
+  "LoopLab 1"   ρ = 1, cp as given on the stream, h = cp·T, no phase. Reproduces today exactly.
+  "Water"       water and steam from a published IAPWS-IF97 subset (regions 1, 2 and the saturation line), with
+                aqueous solutions treated as water plus dissolved amounts. Fixes density, cp, latent heat with
+                pressure, boiling in heaters, steam streams.
+  "Ideal"       ideal liquid mixing, Antoine vapour pressures, Raoult's law, ideal-gas vapour. Enough for flash
+                and binary distillation at teaching level. No activity models at first.
+The package is part of the physics profile (section 3.6), so a project always replays with the package it was made
+with.
+
+5.3 Stream state
+One object, the same everywhere:
+  F (L/s, for hydraulics and display), m (kg/s), P, T, h (kJ/kg), phase / vapour fraction, composition (mol/L for
+  dissolved substances; mole fractions for mixtures), the pH variable, the tracer.
+One mixing function for streams and holdups. One function that flashes a state when the package supports phases.
+With the "LoopLab 1" package these reduce to today's numbers; the baseline tests prove it.
+
+5.4 Equipment interface
+One module per type, declaring:
+  definition: name, ports, parameters with units, limits and which are operating values
+  behaviour: actuate, flow restriction (conductance or pump curve), change of a passing stream, holdup state and
+             its derivatives, optional own integrator inside the step
+  observation: measurable points, faults it can have, live label, maintenance checks
+  documentation: model label (teaching approximation / engineering estimate / validated) and its assumptions
+The symbol stays in ui/symbols.js, linked by type. Physics never imports drawing.
+
+5.5 Run data
+- A recorder in the engine, not the UI: any point (tag.key) at a chosen interval, with events and operator actions,
+  stored with the run.
+- The trend, the report, the exam replay, CSV export and the analysis workspace all read the same record.
+- Snapshots (core/snapshot.js) already exist and become the way to hand an operating point to analysis.
+
+What stays as it is
+- The sheet format (units, streams, signals), the fixed 0.1 s step, the junction solver, the PID, the alarm system,
+  the rule system, the run object and the exam formats. They work and they carry compatibility.
+
+
+======================================================================================================================
+6. STRATEGY FOR CONNECTED SPECIALIST WORKSPACES
+======================================================================================================================
+
+Principle: one plant, several views. A workspace is a way of working on the shared sheet and run data. It is never
+a second engine.
+
+Workspaces that make sense
+- Flowsheet (exists): build, simulate, operate, troubleshoot. Stays the centre.
+- Instructor (exists in parts): lessons, assignments, exams, replay, reports.
+- Analysis (new, second priority): step-response identification, comparison of theory with simulation, sensitivity,
+  linearisation of the plant around an operating point. Reads run records and snapshots; can run the engine
+  headless (as auto-tune already does in a Worker).
+- Materials and properties (new, small): see what a stream is, what the property package says about it, its validity
+  range and sources. Mostly an expansion of today's stream specification and chemistry editor.
+- Equipment detail (later, per equipment): for a column, a tray profile view; for an exchanger, temperature profiles.
+  These are views of one unit, opened from the flowsheet, not separate projects.
+
+How they exchange data
+- By tag.key points (core/points.js) and the run record, never by copying numbers.
+- A workspace that changes the plant changes the sheet through the same commit path the flowsheet uses, so
+  permissions, undo and exam rules apply unchanged.
+- Exams can then include analysis tasks (for example: identify this loop's gain and time constant) using the same
+  objectives system.
+
+What to avoid
+- A workspace with its own model of the plant ("simplified copy for analysis"). It would drift from the simulation.
+- Putting every workspace on the same screen. The ribbon's context switch already handles this; keep its original
+  design and change only its content.
+
+
+======================================================================================================================
+7. PRIORITISED DEVELOPMENT ROADMAP
+======================================================================================================================
+
+Phase 0  Housekeeping (days)
+  Purpose      Fix the small defects found, before structural work.
+  Work         package.json description encoding; a written list of the 16 model-flag combinations and which ones
+               are tested; agree the three model labels.
+  Out of scope Anything else.
+
+Phase 1  Foundation without visible change (the next phase)
+  Purpose      Make LoopLab extendable without duplicating physics.
+  Depends on   The engine as it is; baseline tests; accuracy study as a numeric guard.
+  Rebuild      (a) Equipment interface, migrating one type at a time: valve, pump, heater, cooler, exchanger, tank,
+               drum, junctions, reactor, then instruments and control blocks.
+               (b) One stream state and one mixing function replacing the four copies.
+               (c) Property-package interface with only the "LoopLab 1" package; all constants moved behind it.
+               (d) Physics profiles replacing independent flags, while still reading old flags.
+               (e) Engine-side run recorder for any point.
+  Science      None new. That is deliberate.
+  Testing      The 1.0 baseline printouts must stay identical. All 564 tests pass unchanged. The accuracy study's
+               formula cases give the same numbers to the last digit. Add a test per equipment module that its
+               declared points, limits and ports match what the UI and sanitize use.
+  Risks        Hidden behaviour changes during migration; time spent with nothing new to show. Mitigation: migrate
+               per type, one commit each, baseline after each.
+  Out of scope New equipment, new physics, UI redesign.
+
+Phase 2  Water and steam properties
+  Purpose      Remove the most visible scientific errors: liquid water at 400 °C, steam without latent heat, constant
+               latent heat, three different boiling treatments.
+  Depends on   Phase 1 (b), (c), (d).
+  Rebuild      "Water" property package; enthalpy-based energy balance in the stream state; boiling in heaters and
+               furnaces; steam source streams with latent heat; tank boiling from the package.
+  Science      IAPWS-IF97 regions 1 and 2 and saturation, implemented from the published equations (no library).
+  Testing      Verification against IAPWS-IF97 check values (published with the standard). Accuracy study extended:
+               R4, R6, R8, R18 should fall under 1 %. Old projects unchanged (profile "1.0" and "2.0").
+  Risks        Energy balance on enthalpy changes the meaning of "T" in a two-phase holdup; controllers on
+               temperature then see a saturation plateau. That is real behaviour but changes existing new-project
+               results: only in a new profile.
+  Out of scope Mixtures other than water with dissolved salts; gas properties beyond steam.
+
+Phase 2b  Informative visualisation (small, can run beside Phase 2)
+  Purpose      Animation that shows engineering behaviour.
+  Work         Flow direction and magnitude on pipes (moving dashes whose speed follows flow, off when stopped);
+               temperature shown by a restrained colour on lines and vessels, with a legend; valve stem position;
+               pump run-up and coast-down visible; filling and emptying with rate arrows; clear abnormal states
+               (dry pump, no flow, boiling, relief lifting, rupture). Every visual element reads the stream state,
+               never invents motion.
+  Depends on   Stream state (Phase 1 b); current data-st states.
+  Testing      Visual states driven by values in tests (a pipe with F = 0 is not animated); reduced-motion setting
+               honoured, as today; performance on the largest example at 20× speed.
+  Risks        Distraction and clutter on dense sheets. Default to subtle; let the teacher switch layers.
+  Out of scope 3D, decorative effects.
+
+Phase 3  Analysis workspace
+  Purpose      Connect mathematics to the plant.
+  Depends on   Phase 1 (e) run recorder; snapshots; the headless engine in a Worker.
+  Work         In order of value:
+               1. Step-response identification: fit first-order-plus-dead-time and second-order models to recorded
+                  data; show the fit against the data and the error.
+               2. Theory against simulation: for a selected loop, predicted response (first and second order, with
+                  dead time) beside the simulated one; the student explains the difference.
+               3. Linearisation: perturb the plant around a snapshot to get gains and time constants between any
+                  input and output; closed-loop poles and stability margins for a selected loop.
+               4. Sensitivity: run the plant headless over a parameter range and plot the result.
+               5. Parameter estimation for reactions from recorded reactor data (uses the kinetics already there).
+  Science      Least-squares fitting, finite-difference Jacobians, eigenvalues of small matrices, Bode and Nyquist
+               of linear models. All small, written in plain JavaScript.
+  Testing      Against analytic cases (known first-order and second-order systems, the textbook.test.js plants);
+               identification recovers the known parameters within stated error.
+  Risks        Becoming a general calculator. Rule: every analysis starts from a point, a loop or a run.
+  Out of scope Free function plotting with no plant link; symbolic algebra; general ODE editor. A small
+               "write your own equation" model block may come later, only as a unit on the flowsheet.
+
+Phase 4  Vapour-liquid equilibrium and flash
+  Purpose      The prerequisite for every separation topic.
+  Depends on   Phases 1 and 2 (enthalpy, phase in the stream state).
+  Work         "Ideal" property package (Antoine, Raoult, ideal gas); composition vectors in mole fractions;
+               a flash drum with level and pressure control; a gas law for gas drums in the new profile.
+  Science      Rachford–Rice flash, bubble and dew points, ideal gas. Component data from sourced tables.
+  Testing      Bubble and dew points against published data for the chosen binaries; flash mass and energy closure
+               exact; a comparison with published T-x-y diagrams, with error bands.
+  Risks        Non-ideal mixtures (ethanol–water azeotrope) are wrong with Raoult's law. Choose near-ideal pairs first
+               and say why. Do not include ethanol–water until an activity model exists.
+  Out of scope Equations of state, activity models, three phases, electrolytes in VLE.
+
+Phase 5  Binary distillation column
+  Purpose      The most requested advanced equipment, at teaching scope: how a column responds and is controlled.
+  Depends on   Phase 4; the equipment interface with its own integrator (Phase 1).
+  Work         Tray-by-tray column with constant molar overflow at first, tray holdups, Francis-weir liquid dynamics
+               (simple), reboiler and condenser with duties, reflux drum, standard control schemes (LV, DV),
+               tray temperature control, flooding and weeping as warnings rather than hydraulics.
+  Science      Component balances per tray, ideal VLE, Murphree efficiency as a parameter, energy balance later.
+  Testing      Steady state against McCabe–Thiele for the same assumptions (verification); against a published
+               teaching-column data set if one can be found and its licence allows (validation). Dynamics: stable at
+               0.1 s outer step with the inner integrator; responses in the right direction and order of magnitude.
+  Risks        Stiffness and run time for 20 to 40 trays at 20× speed. Measure early. Scope creep into rigorous design.
+  Out of scope Multicomponent columns, tray design, packing, column sizing, azeotropic or extractive distillation.
+
+Phase 6  Further equipment, one at a time, each justified by a teaching goal
+  Candidates, in order:
+  - Vessel configurations: horizontal and spherical vessels (level-to-volume curves), jacketed tank, agitated
+    storage. Small; mostly geometry. Can come early, after Phase 1.
+  - Tubular reactor as a chain of stirred tanks (reuses the reactor). Teaches residence-time distribution and hot spots.
+  - Exchanger with film coefficients from flow (UA changes with throughput), fouling growth, shell-and-tube with
+    phase change on one side (condenser, reboiler) once Phase 2 exists.
+  - Catalytic packed bed: only after the tubular reactor, as a pseudo-homogeneous model. No diffusion inside pellets.
+  - Absorber or stripper: after distillation, reusing the tray code.
+  For each: state the model label, the physical model, its dependencies, and the tests before building it.
+
+
+======================================================================================================================
+8. MAJOR TECHNICAL RISKS AND TRADE-OFFS
+======================================================================================================================
+
+Regression drift
+  Every foundation change can shift numbers that lessons and exams were tuned for. The baseline tests and physics
+  profiles are the defence. Never change an existing profile's physics; add a new profile.
+
+Compatibility versus correctness
+  Old content keeps old physics, so students may see two answers for the same plant depending on its profile. This is
+  the right trade-off, but the app must show the profile and its label clearly.
+
+Effort without visible progress
+  Phase 1 shows nothing new to users. It is still the most important phase. Without it, Phases 2 to 6 multiply the
+  duplication found in section 3.
+
+Validation burden
+  Each new model needs independent data with a usable licence. That data is scarce, especially for dynamics. Be ready
+  to ship models labelled "engineering estimate" and say so.
+
+Performance
+  The engine is single-threaded JavaScript. Today's sheets are small. A property call per stream per step, and a
+  30-tray column, multiply the cost. Measure before and after each phase on the largest example at 20×. Cache
+  properties when the state has not changed. Keep the Worker route for headless analysis.
+
+Numerical stiffness
+  Small holdups and fast equilibria are stiff. The inner-integrator pattern of the reactor handles this; the outer
+  0.1 s step must stay for replay.
+
+Single developer and scope
+  The disciplines listed in the brief are each a field of their own. Trying to cover all of them would produce many
+  shallow models. Depth in the order above is better than breadth.
+
+Reverse flow
+  Adding it touches the junction solver and every equipment's flow behaviour. It would make some troubleshooting
+  cases realistic. It is a large change; defer it until after Phase 2 and decide then.
+
+
+======================================================================================================================
+9. FEATURES OR DIRECTIONS TO POSTPONE
+======================================================================================================================
+
+3D visualisation
+  Not in the near-term roadmap. A P&ID is a 2D language, and LoopLab's purpose is to teach reading and operating it.
+  3D would help only for spatial topics (plant layout, nozzle orientation, walk-through of a unit), which LoopLab does
+  not teach. Its cost is high: a rendering library or a large amount of own code, performance on school computers,
+  and models for every piece of equipment. Informative 2D (Phase 2b) gives more teaching value for far less.
+  Reconsider only if a specific lesson needs spatial understanding.
+
+Rigorous thermodynamics
+  Cubic equations of state, activity-coefficient models, electrolyte thermodynamics, three-phase flash. Each is large,
+  needs extensive data, and is hard to validate. Not before Phases 4 and 5 are in use and a lesson needs them.
+
+Multicomponent distillation, column design and rating
+  Outside a trainer's scope.
+
+Two-phase and compressible pipe flow, water hammer, CFD
+  Not needed to teach control. Quasi-steady flow is defensible.
+
+General mathematics application
+  Function plotting, symbolic algebra or free ODE solving with no link to the plant. Not LoopLab's identity.
+
+Weak-acid and buffer chemistry
+  Worth doing, but after Phase 1; it is a property-package feature (pKa per substance), not new equipment.
+
+Collaboration, cloud storage, accounts
+  Conflicts with offline operation and local privacy. Files already allow sharing.
+
+Built-in AI
+  Already decided: offline, no data sent out. Keep the current draft-request approach.
+
+New frameworks
+  React, Electron, a WebGL engine or numerical libraries are not justified. The present plain-module design has no
+  dependencies and that is an asset for an offline tool with copyright protection.
+
+
+======================================================================================================================
+10. RECOMMENDATION FOR THE NEXT DEVELOPMENT PHASE
+======================================================================================================================
+
+Do Phase 0, then Phase 1: the foundation without visible change.
+
+Concretely, in this order:
+  1. Fix the package.json encoding. Write down the model-label scheme and the physics-profile scheme.
+  2. Define the equipment-module interface on paper, using the valve and the tank as the two test cases (one inline
+     element, one holdup).
+  3. Migrate the valve, then run the baseline and the full suite. Continue type by type. One commit per type.
+  4. Introduce the single stream state and mixing function; remove the four copies one at a time.
+  5. Put the "LoopLab 1" property package behind an interface; remove the 35 copies of 4.18 and the other constants.
+  6. Add physics profiles that read the existing flags, so every saved file keeps its meaning.
+  7. Move recording into the engine for any point.
+
+Success criteria for the phase
+  - The LoopLab 1.0 baseline printouts are identical.
+  - All existing tests pass without edits to their expected values.
+  - The accuracy study gives the same numbers.
+  - Adding a dummy equipment type for a test needs one new module and no edits elsewhere.
+  - No new dependency, no network use, no change to the user interface.
+
+What this phase does not claim
+  It does not improve any physical model. Its value is that every later improvement is made once, in one place, and
+  cannot silently disagree between equipment.
+
+Decisions needed from the owner before it starts
+  - Agree that the next phase shows nothing new to users.
+  - Agree the physics-profile approach (old projects never change physics; new physics only in new profiles).
+  - Choose whether Phase 2 (water and steam) or Phase 3 (analysis) comes first after the foundation. This review
+    recommends water and steam first, because the 400 °C liquid water and the latent-heat-free steam are errors a
+    student can see, while analysis adds a capability that does not yet exist.
+
+End of document.
