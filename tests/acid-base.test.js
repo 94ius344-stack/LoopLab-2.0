@@ -8,9 +8,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as E from "../src/engine.js";
-import { SUBSTANCES, SOURCES, baseOf, molality, oversat, atomsOf } from "../src/core/substances.js";
+import { SUBSTANCES, SOURCES, baseOf, molality, oversat, atomsOf, feedPH } from "../src/core/substances.js";
 import { INSTANT, neutralise, atomError } from "../src/core/reactions.js";
 import { pHOf } from "../src/core/constants.js";
+import { feedNotes } from "../src/flowsheet/chem-check.js";
+import { CHEMICALS } from "../src/core/chemicals.js";
 
 const near = (a, b, t, m) => assert.ok(Math.abs(a - b) <= t, `${m || ""} got ${a}, expected ${b} ± ${t}`);
 const NEU = 55.815, CP = 4.18;
@@ -85,8 +87,12 @@ test("reactor without a reaction: acid and base still neutralise, and the heat i
  near(R.s.T, 20 + 0.5 * NEU / CP, 0.1, "insulated reactor, no jacket water: outlet as warm as the heat says")
 });
 test("solubility note: a tank above the solubility of salt says so; below it does not", () => {
- const f = sheet(), t = E.addUnit(f, "tank", 0, 0, { L0: 50, comp0: "nacl:5" }); E.initAll(f); const c = E.compile(f); E.run(f, c, 1); assert.deepEqual(t.s.sat, ["nacl"]);
- const g = sheet(), u = E.addUnit(g, "tank", 0, 0, { L0: 50, comp0: "nacl:3" }); E.initAll(g); E.run(g, E.compile(g), 1); assert.deepEqual(u.s.sat, [])
+ const f = sheet(), t = E.addUnit(f, "tank", 0, 0, { L0: 50, comp0: "nacl:5" }); E.initAll(f); const c = E.compile(f); E.run(f, c, 1); assert.deepEqual(oversat(t.s.cq), ["nacl"]);
+ const g = sheet(), u = E.addUnit(g, "tank", 0, 0, { L0: 50, comp0: "nacl:3" }); E.initAll(g); E.run(g, E.compile(g), 1); assert.deepEqual(oversat(u.s.cq), [], "and the tank keeps the salt it started with");
+ assert.match(feedNotes({ nacl: 5.5 }, false)[0], /above its solubility/); assert.match(feedNotes({ hcl: 0.1, naoh: 0.1 }, false)[0], /neutralise each other/); assert.equal(feedNotes({ hcl: 0.1 }, false).length, 0)
+});
+test("the ready dilute acids carry their acid as a concentration, and their library pH matches it", () => {
+ for (const k of ["hcls", "h2so4s", "naohs"]) { const c = CHEMICALS[k], u = { p: { comp: c.comp, pH: 7 } }; near(feedPH(u), c.pH, 0.01, k) }
 });
 test("sheets without acid or base are untouched: a salt mixer has no heat and no pH change", () => {
  const { m } = mixer({ F: 1, comp: "nacl:1", pH: 7 }, { F: 1, pH: 7 }); near(m.s.T, 20, 1e-12); near(pHOf(m.s.c), 7, 1e-9); near(m.s.cq.nacl, 0.5, 1e-12)

@@ -18,7 +18,7 @@ import { openSpec } from "./stream-spec.js";
 import { modelOf, signalOf, DYN, eOfPH } from "../core/models.js";
 import { sourcesOf } from "../core/materials.js";
 import { hasNozzles, concKey, valueOf } from "../engine.js";
-import { SUBSTANCES, compText, compOf, compStr } from "../core/substances.js";
+import { SUBSTANCES, compText, compOf, compStr, feedPH, oversat } from "../core/substances.js";
 import { reactionOf } from "../core/reactions.js";
 import { unmixed } from "../physics/reactor.js";
 import { whyReactor } from "../flowsheet/reactor-why.js";
@@ -40,12 +40,13 @@ const hasPH=id=>{const S=sourcesOf(ui.fs,id);return!S.length||S.some(x=>!materia
 const acid=pH=>{const e=eOfPH(pH)*1000;return Math.abs(e)<5e-4?["neutral",""]:[`${+Math.abs(e).toPrecision(3)} mmol/L`,e<0?"acid":"base"]};
 /** Concentrations as table rows. */
 const concRows=q=>Object.keys(q||{}).filter(k=>q[k]>1e-5).map(k=>`<tr><td>${esc(SUBSTANCES[k].s)}</td><td class="n">${fmt(q[k],3)} mol/L</td></tr>`).join("");
-const concTable=(q,t)=>{const r=concRows(q);return r?`<div class="sub">${t}</div><table class="kv ct">${r}</table>`:""};
+const satNote=q=>{const L=oversat(q);return L.length?`<p class="note hz">${esc(L.map(k=>SUBSTANCES[k].n).join(", "))} above its solubility at 25 °C. Real liquid would form crystals; LoopLab keeps it dissolved.</p>`:""};
+const concTable=(q,t)=>{const r=concRows(q);return r?`<div class="sub">${t}</div><table class="kv ct">${r}</table>${satNote(q)}`:""};
 /** Measures: every substance would be a long list, so only those on the sheet and the one in use. */
 const varsOf=u=>KINDS[u.p.k].v.filter(v=>!concKey(v)||v===u.p.v||(ui.cmp.sp||[]).includes(concKey(v)));
 function cstrHTML(u){const z=u.s,R=reactionOf(u),L=z.V/vmax(u)*100,q=k=>valueOf(ui.cmp,u,k),ad=(l,v)=>`<tr><td>${l}</td><td class="n">${v}</td></tr>`,pc=(l,k)=>q(k)===undefined?"":ad(l,`${fmt(q(k),1)} %`),um=unmixed(u);
  return`<div class="hero">${H("LEVEL",fmt(L,1),"%")+H("TEMP",fmt(z.T,1),"°C")+H("JACKET",fmt(z.Tj,1),"°C")+(R?H("CONVERSION",fmt(q("conv"),1),"%"):"")}</div>${bar(L,"pv")}`+
- (R?`<div class="sub">PRODUCT</div><table class="kv ct">${pc("Yield","yld")}${pc("Selectivity","sel")}${pc("Purity, without water","pur")}${concRows(z.cq)}</table>`:concTable(z.cq,"CONTENTS"))+
+ (R?`<div class="sub">PRODUCT</div><table class="kv ct">${pc("Yield","yld")}${pc("Selectivity","sel")}${pc("Purity, without water","pur")}${concRows(z.cq)}</table>${satNote(z.cq)}`:concTable(z.cq,"CONTENTS"))+
  `<div class="sub">HEAT AND FLOW</div><table class="kv ct">${R?ad("Made by the reaction",`${fmt(z.Qr,0)} kW`):""}${ad("Taken by the jacket",`${fmt(z.Qj,0)} kW`)}${ad("Taken by the feed",`${fmt(z.Qf,0)} kW`)}${ad("Heat transfer now",`${fmt(z.ua,2)} kW/K`)}${ad("Flow in, out",`${fmt(z.Fin,2)}, ${fmt(z.Fout,2)} L/s`)}${z.Fout>0.001?ad("Mean time in the reactor",`${fmt(z.V/z.Fout/60,1)} min`):""}${ad("Stirrer",`${fmt(z.spd||0,0)} %`)}${um>0.05?ad("Not mixed in yet",`${fmt(um,1)} %`):""}${hasPH(u.id)?ad("pH",fmt(pHOf(z.c),2)):""}${[["spill","Overflowed"],["evap","Boiled off"]].map(([k,l])=>z[k]>0.05?ad(l,`${fmt(z[k],0)} L`):"").join("")}</table>`}
 let whyOn=false;
 const whyHTML=u=>{const L=whyReactor(ui.cmp,u);return L.length?L.slice(0,4).map(x=>`<div class="why"><b>${esc(x.t)}</b><p>${esc(x.m)}</p></div>`).join(""):`<p class="note mu">Nothing unusual.</p>`};
@@ -73,7 +74,7 @@ export function heroHTML(){if(!ui.sel||!ui.fs)return"";
  if(ui.sel.s){const s=ui.fs.streams.find(x=>x.id===ui.sel.s);if(!s)return"";if(board())return boardH(boardHero(s));const z=s.s;return`<div class="hero">${H("FLOW",fmt(z.F,2),"L/s")+H("TEMP",fmt(z.T,1),"°C")+H("PRESS",fmt(z.P-PATM,2),"barg")+(hasPH(s.id)?H("pH",fmt(pHOf(z.c),2)):"")}</div>`+(modelOf(ui.fs).pH==="strong"&&hasPH(s.id)&&Math.abs(pHOf(z.c)-7)>0.05?`<p class="note mu">Carries ${acid(pHOf(z.c)).join(" excess ")}</p>`:"")+concTable(z.cq,"CONCENTRATIONS")}
  if(ui.sel.g)return"";const u=unitBy(ui.fs,ui.sel.u);if(!u)return"";if(board()){const b=boardHero(u);if(b)return boardH(b)+(u.type==="tank"&&boardLevel(u)!==null?bar(boardLevel(u),"pv"):"")}const z=u.s,io=ui.cmp.io[u.id]||{},o=outS(u);let h="";
  switch(u.type){
- case"feed":h=H("FLOW",fmt(sumF(io.outs),2),"L/s")+H("TEMP",fmt(u.p.T,0),"°C")+(o?H("PRESS",fmt(o.s.P-PATM,2),"barg"):"")+(materialOf(u).noPH?"":H("pH",fmt(u.p.pH,1),""));break;
+ case"feed":h=H("FLOW",fmt(sumF(io.outs),2),"L/s")+H("TEMP",fmt(u.p.T,0),"°C")+(o?H("PRESS",fmt(o.s.P-PATM,2),"barg"):"")+(materialOf(u).noPH?"":H("pH",fmt(feedPH(u),1),""));break;
  case"product":{const s=ui.fs.streams.find(x=>x.b[0]===u.id);return`<div class="hero">${H("FLOW",fmt(sumF(io.ins),2),"L/s")+(s?H("TEMP",fmt(s.s.T,1),"°C"):"")}</div>`+concTable(s&&s.s.cq,"CONCENTRATIONS")}
  case"tank":{const L=z.V/vmax(u)*100;return`<div class="hero">${H("LEVEL",fmt(L,1),"%")+H("TEMP",fmt(z.T,1),"°C")+H("IN",fmt(z.Fin,2),"L/s")+H("OUT",fmt(z.Fout,2),"L/s")}</div>${bar(L,"pv")}${contents(u)}`}
  case"cstr":return cstrHTML(u);

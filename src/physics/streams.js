@@ -8,14 +8,12 @@ import { valveDrop, strainerDrop } from "./valves.js";
 import { pumpRise, pumpRunning } from "./pumps.js";
 import { applyHeat } from "./heat-transfer.js";
 import { toMix, fromMix, DYN } from "../core/models.js";
-import { compOf, baseOf } from "../core/substances.js";
-import { pHOfE } from "../core/models.js";
+import { compOf, feedPH } from "../core/substances.js";
 import { neutralise } from "../core/reactions.js";
 
 /* Heat capacity travels with the liquid: feeds set it, vessels and junctions mix it (volume-weighted, 1 kg/L). */
 /* A feed whose composition holds a strong acid or base takes its pH from that composition, so pH and concentrations agree. */
-const feedC = u => { if (u.p.comp) { const e = baseOf(compOf(u)); if (e !== undefined) return cOf(pHOfE(e)) } return cOf(u.p.pH) };
-const propsOf = u => u.type === "cstr" ? { T: u.s.o.T, c: u.s.o.c, x: u.s.o.x, cp: u.s.o.cp } : u.type === "feed" ? { T: u.p.T, c: feedC(u), x: u.p.x, cp: u.p.cp || 4.18 } : { T: u.s.T, c: u.s.c, x: u.s.x, cp: u.s.cp || 4.18 };
+const propsOf = u => u.type === "cstr" ? { T: u.s.o.T, c: u.s.o.c, x: u.s.o.x, cp: u.s.o.cp } : u.type === "feed" ? { T: u.p.T, c: cOf(feedPH(u)), x: u.p.x, cp: u.p.cp || 4.18 } : { T: u.s.T, c: u.s.c, x: u.s.x, cp: u.s.cp || 4.18 };
 /* Concentrations, mol/L: pr.cq = {substance: value}. Only present on sheets with chemistry. Never changed in place. */
 const concOf = u => u.type === "feed" ? compOf(u) : u.type === "cstr" ? u.s.o.cq : u.s.cq || {};
 

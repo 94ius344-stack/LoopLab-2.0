@@ -3,8 +3,8 @@
 /* Checks of the chemistry on a sheet: what the models do not cover is said before the run, never passed over.
    Same form as validate.js: { l: "warn" | "info", id, m }. */
 import { TYPES } from "../core/types.js";
-import { SUBSTANCES, parseComp, compOf } from "../core/substances.js";
-import { REACTIONS, reactionOf, speciesOf, reactantsOf, reactionsWith } from "../core/reactions.js";
+import { SUBSTANCES, parseComp, compOf, oversat } from "../core/substances.js";
+import { REACTIONS, INSTANT, reactionOf, speciesOf, reactantsOf, reactionsWith } from "../core/reactions.js";
 import { sourcesOf, materialOf } from "../core/materials.js";
 
 const N = k => SUBSTANCES[k].s;
@@ -16,6 +16,8 @@ function reaching(fs, cmp, id) {
 /** What is wrong with a composition by itself: [text]. */
 export function feedNotes(c, gas) {
  const L = Object.values(REACTIONS).filter(r => r.with && reactantsOf(r).every(k => c[k] > 0)).map(r => `${reactantsOf(r).map(N).join(" and ")} are in the same stream. In reality they would react on the way; here they react only in a Reactor`);
+ for (const R of Object.values(INSTANT)) { const a = Object.keys(R.nu).filter(k => R.nu[k] < 0); if (a.every(k => c[k] > 0)) L.push(`${a.map(N).join(" and ")} are in the same stream. They neutralise each other where the stream first meets a mixer, tank or reactor`) }
+ const hi = oversat(c); if (hi.length) L.push(`${hi.map(N).join(", ")} is above its solubility at 25 °C. LoopLab keeps it dissolved; a real solution would form crystals`);
  if (gas && Object.keys(c).length) L.push("A gas cannot carry dissolved substances in this model"); return L
 }
 /** Substances that can be found at a place (unit or pipe): from the sources behind it and the reactors on the way, reactants first. */
@@ -46,7 +48,7 @@ export function chemIssues(fs, cmp) {
   } else {
    const L = Object.values(REACTIONS).filter(r => r.with && reactantsOf(r).every(k => S.has(k))); if (L.length) E(u, u.type === "tank" ? "warn" : "info", `${reactantsOf(L[0]).map(N).join(" and ")} meet here, but reactions are calculated only in a Reactor`)
   }
-  if (S.has("naoh") && from.some(f => !parseComp(f.p.comp).naoh && materialOf(f).lib && materialOf(f).lib.g === 3)) E(u, "warn", "an acid meets NaOH here. The pH changes, but the NaOH concentration does not count the neutralisation")
+  if (S.has("naoh") && from.some(f => !parseComp(f.p.comp).naoh && materialOf(f).lib && materialOf(f).lib.g === 3)) E(u, "warn", "an acid without a composition meets NaOH here. The pH changes, but the NaOH concentration does not count the neutralisation. Use Dilute HCl or Dilute H₂SO₄, which carry their acid as a concentration")
  }
  return out
 }

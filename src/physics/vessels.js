@@ -11,7 +11,6 @@ import { toMix, fromMix } from "../core/models.js";
 import { failed } from "../core/faults.js";
 import { stepReactor } from "./reactor.js";
 import { neutralise } from "../core/reactions.js";
-import { oversat } from "../core/substances.js";
 
 /** sp: substances on the sheet (compile.js). Without any, concentrations are not calculated at all. */
 export function integrateVessels(fs, io, dt, model, sp = []) {
@@ -29,7 +28,7 @@ export function integrateVessels(fs, io, dt, model, sp = []) {
   else { let aH = 0; for (const g of io[u.id].ins) aH += g.F * (g.out.cp || 4.18) * g.out.T; s.T += (aH - acp * s.T) / (cp0 * V) * dt; s.cp = cp0 + (acp - Fin * cp0) / V * dt }
   const cm = toMix(pm, s.c); s.c = fromMix(pm, cm + (ac - Fin * cm) / V * dt); s.x += (ax - Fin * s.x) / V * dt;
   // amounts are kept exactly: divided by the volume after the step, not before; never below what flows in, so it cannot overshoot
-  if (chem) { const q = {}, Vq = u.type === "tank" ? Math.max(s.V + (Fin - Fout) * dt, Fin * dt, 1e-9) : V; for (const k of sp) { const c = s.cq && s.cq[k] || 0; let a = 0; for (const g of io[u.id].ins) a += g.F * (g.out.cq && g.out.cq[k] || 0); q[k] = c + (a - Fin * c) / Vq * dt } const h = neutralise(q); if (h) s.T += h / (s.cp || 4.18); s.cq = q; s.sat = oversat(q) }
+  if (chem) { const q = {}, Vq = u.type === "tank" ? Math.max(s.V + (Fin - Fout) * dt, Fin * dt, 1e-9) : V; for (const k of sp) { const c = s.cq && s.cq[k] || 0; let a = 0; for (const g of io[u.id].ins) a += g.F * (g.out.cq && g.out.cq[k] || 0); q[k] = c + (a - Fin * c) / Vq * dt } const h = neutralise(q); if (h) s.T += h / (s.cp || 4.18); s.cq = q }
   if (u.type === "tank") {
    const cp = s.cp || 4.18;
    if (u.p.heater) s.T += u.p.Qmax * s.q / 100 / (cp * V) * dt; s.boil = s.T > 100; if (s.boil) { const V0 = s.V; s.V = Math.max(0, s.V - (s.T - 100) * cp * V / 2257); s.evap = (s.evap || 0) + V0 - s.V; s.T = 100; if (chem && s.V > 20) for (const k of sp) s.cq[k] *= V0 / s.V }

@@ -47,6 +47,8 @@ export const CHEMICALS = {
  co2w:     { n: "Carbonated water",      s: "Carb. water",   f: "H₂CO₃",     g: 6, pH: 4.5,  cp: 4.17, T: 15, haz: "",                          ico: "CO2",  pre: "CO2" },
  salts:    { n: "Salt solution",         s: "Salt sol.",     f: "NaCl",      g: 7, pH: 7,    cp: 4.18, T: 20, haz: "", comp: "nacl:1",              ico: "SALT", pre: "SS", alt: "sodium chloride dilution" },
  esters:   { n: "Ethyl acetate solution", s: "Ester sol.",   f: "CH₃COOC₂H₅", g: 7, pH: 7,   cp: 4.18, T: 25, haz: "Flammable vapour", comp: "etoac:0.1", ico: "ESTR", pre: "ES", alt: "reactant saponification" },
+ hcls:     { n: "Dilute hydrochloric acid", s: "Dilute HCl",  f: "HCl",       g: 7, pH: 1,    cp: 4.18, T: 25, haz: "Irritant",  comp: "hcl:0.1",    ico: "DHCl", pre: "DHA", alt: "acid neutralisation titration" },
+ h2so4s:   { n: "Dilute sulfuric acid",  s: "Dilute H₂SO₄",  f: "H₂SO₄",     g: 7, pH: 1,    cp: 4.18, T: 25, haz: "Irritant",  comp: "h2so4:0.05", ico: "DH2S", pre: "DSA", alt: "acid neutralisation sulphuric" },
  naohs:    { n: "Dilute caustic solution", s: "Dilute NaOH", f: "NaOH",      g: 7, pH: 13,   cp: 4.18, T: 25, haz: "Corrosive", comp: "naoh:0.1",   ico: "CAUS", pre: "DC", alt: "reactant saponification sodium hydroxide" },
  thios:    { n: "Thiosulfate solution",  s: "Thiosulfate",   f: "Na₂S₂O₃",   g: 7, pH: 7,    cp: 4.18, T: 20, haz: "", comp: "s2o3:1",            ico: "THIO", pre: "TS", alt: "reactant oxidation" },
  h2o2s:    { n: "Hydrogen peroxide solution", s: "Peroxide", f: "H₂O₂",      g: 7, pH: 7,    cp: 4.18, T: 20, haz: "Oxidiser, irritant", comp: "h2o2:2", ico: "H2O2", pre: "HP", alt: "reactant oxidation" },

@@ -6,6 +6,7 @@
    - molar masses are calculated from the formula and the standard atomic weights below, not typed in;
    - nothing here is fetched while LoopLab runs.
    A new substance needs a line in SUBSTANCES. A property that the simulation does not use must not be added as if it did. */
+import { pHOfE } from "./models.js";
 
 /** Where values come from: t title, by authors or body, url, lic licence or terms, how it was read. */
 export const SOURCES = {
@@ -56,6 +57,8 @@ export const isSubstance = k => Object.hasOwn(SUBSTANCES, k);
 /** Excess base of a composition, mol/L: Σ ab·c. Exact for strong acids and bases; sulfuric acid is counted as giving both H⁺
     at once, although its second step is only partly complete in dilute solution (pKa about 2). */
 export function baseOf(c) { let e = 0, any = false; for (const k in c) { const a = SUBSTANCES[k] && SUBSTANCES[k].ab; if (a) { e += a * c[k]; any = true } } return any ? e : undefined }
+/** pH of a source: from its composition when that holds a strong acid or base, otherwise the pH typed for it. 25 °C, ideal solution. */
+export function feedPH(u) { if (u.p.comp) { const e = baseOf(compOf(u)); if (e !== undefined) return pHOfE(e) } return u.p.pH }
 /** Molality, mol per kg of water, of a substance at c mol/L, with 1 kg per litre of solution as everywhere in LoopLab. */
 export const molality = (k, c) => { const w = 1 - c * SUBSTANCES[k].M / 1000; return w > 0 ? c / w : Infinity };
 /** Substances above their solubility at the measured temperature it was given for: [key]. Only substances with a sourced value. */

@@ -22,7 +22,7 @@ import { PATM, clamp } from "../core/constants.js";
 import { vmax } from "../core/model.js";
 import { toMix, fromMix } from "../core/models.js";
 import { REACTIONS, reactionOf, kOf, RGAS, neutralise } from "../core/reactions.js";
-import { SOLVENT, oversat } from "../core/substances.js";
+import { SOLVENT } from "../core/substances.js";
 import { failed } from "../core/faults.js";
 
 /** Mixing time without stirrer, s; share of the film in the heat resistance at full speed; lowest film coefficient (fraction). */
@@ -105,7 +105,7 @@ export function stepReactor(u, io, sp, dt, pm) {
  store(s, y, sp, pm, V);
  /* heat that the feed takes from the bulk as it is mixed in; feed that leaves unmixed, or is not mixed in yet, takes none */
  let Qm = 0; for (let z = 1; z < Z; z++) Qm += kx * (y[z * n + 1] * s.T - y[z * n + 2]);
- s.Fin = Fin; s.Fout = Fout; s.Qr = obs.Qr + Qn; s.Qj = obs.Qj; s.sat = oversat(s.cq); s.Qf = Qm; s.dT = 60 * (s.T - T0) / dt; s.r = obs.r; s.ua = kua * y[0]; s.empty = V <= 0.5
+ s.Fin = Fin; s.Fout = Fout; s.Qr = obs.Qr + Qn; s.Qj = obs.Qj; s.Qf = Qm; s.dT = 60 * (s.T - T0) / dt; s.r = obs.r; s.ua = kua * y[0]; s.empty = V <= 0.5
 }
 /* amounts → what instruments and outlets see */
 function store(s, y, sp, pm, V) {
