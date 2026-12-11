@@ -38,7 +38,7 @@
    --hot:         #E8590C;   /* firing, heating */
   --band:        #E6EBF0;   /* normal operating band on bars */
   --acc:         #0A64C2;
-  --brand:       #0E9384;   /* logo accent: second o and signal line */
+  --brand:       #0A64C2;   /* logo accent: second o and signal line, the app blue */
   --acc-tx:      #FFFFFF;
   --warn:        #9A6B00;  --warn-bg: #FBF1D3;
   --alarm:       #C2410C;  --alarm-bg: #FCE6DA;
@@ -72,7 +72,7 @@
    --hot:         #FF8A3D;
   --band:        #1E2630;
   --acc:         #4C9EFF;
-  --brand:       #2CC4B0;
+  --brand:       #4C9EFF;
   --acc-tx:      #06111F;
   --warn:        #E8BE3A;  --warn-bg: #3A3010;
   --alarm:       #FF8A3D;  --alarm-bg: #43230F;

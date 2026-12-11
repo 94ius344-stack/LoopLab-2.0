@@ -8,12 +8,12 @@ The two o's are instrument bubbles; the dashed line between them is a signal lin
 | File | Use |
 |---|---|
 | looplab-logo.svg | Default, on white or light backgrounds |
-| looplab-logo-on-dark.svg | On navy or other dark backgrounds |
+| looplab-logo-on-dark.svg | On dark backgrounds |
 | looplab-logo-black.svg / looplab-logo-white.svg | One colour: print, stamps, exam sheets |
 | looplab-mark.svg | The oo alone, where the name is already written |
 | looplab-icon.svg | App icon, 48 px and up |
 | looplab-icon-small.svg | Favicon and icons under 48 px (no dashed line) |
 
-Colours: navy #12263A, teal #0E9384; on dark: #F2F5F7 and #2CC4B0.
+Colours (the app's own): ink #111820 and blue #0A64C2; on dark: #E4EAF1 and blue #4C9EFF, on #141920.
 Clear space: half an o (28 units) on every side. Smallest width: 96 px for the word.
 Do not retype the word in a font, recolour single letters, add effects, or stretch it.

@@ -4,7 +4,7 @@
 
 ### Test release 2.0.0-beta.12 (2026-12-11)
 
-- New logo (brand/): the word drawn from circles and lines, the two o's as instrument bubbles joined by a signal line. It replaces the old ring in the title bar, the start screen and About (ui/logo.js, colour --brand). The app icon and favicon are now the two o's on navy (packaging/make-icon.ps1).
+- New logo (brand/): the word drawn from circles and lines, the two o's as instrument bubbles joined by a signal line. It replaces the old ring in the title bar, the start screen and About (ui/logo.js, colour --brand). Letters in the text colour, the second o and the signal line in the app blue. The app icon and favicon are now the two o's on a dark tile (packaging/make-icon.ps1).
 
 - Acid and base neutralise wherever they meet: in a mixer, a tee, a tank or the reactor. HCl + NaOH and H₂SO₄ + 2 NaOH, as data with their source. The heat (−55.8 kJ per mol water, from CODATA formation enthalpies) warms the liquid.
 - New library fluids: Dilute hydrochloric acid (0.1 mol/L) and Dilute sulfuric acid (0.05 mol/L). The pH of a stream that carries acid or base follows from its composition and is no longer typed in.
