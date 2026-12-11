@@ -57,12 +57,12 @@ export const isSpecified = u => u.type === "feed" && Number.isFinite(u.p.dF) && 
     Topology only: it says nothing about amounts. */
 export function sourcesOf(fs, id) {
  const U0 = fs.units.find(x => x.id === id), jk = U0 && U0.type === "cstr" ? TYPES.cstr.pair : {};
- const q = fs.streams.filter(s => s.id === id || (s.b[0] === id && !jk[s.b[1]])), seen = new Set(), hit = new Set();
+ const sk = U0 ? TYPES[U0.type].sinks || [] : [], q = fs.streams.filter(s => s.id === id || (s.b[0] === id && !jk[s.b[1]] && !sk.includes(s.b[1]))), seen = new Set(), hit = new Set();
  while (q.length) {
   const s = q.pop(); if (seen.has(s.id)) continue; seen.add(s.id);
   const u = fs.units.find(x => x.id === s.a[0]); if (!u) continue; if (u.type === "feed") { hit.add(u); continue }
   const pair = TYPES[u.type].pair, side = pair && Object.values(pair).includes(s.a[1]);          // a reactor: the jacket is apart from the contents
-  q.push(...fs.streams.filter(t => t.b[0] === u.id && (!pair || (side ? pair[t.b[1]] === s.a[1] : !pair[t.b[1]]))))
+  q.push(...fs.streams.filter(t => t.b[0] === u.id && !(TYPES[u.type].sinks || []).includes(t.b[1]) && (!pair || (side ? pair[t.b[1]] === s.a[1] : !pair[t.b[1]]))))
  }
  return fs.units.filter(u => hit.has(u))
 }

@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Active process alarms and safety events. sev: 1 low (H/L, bypass, boiling, bad PV, dry run),
-   2 high (HH/LL, trip, overflow, relief lifting/burst), 3 critical (vessel rupture).
+   2 high (HH/LL, trip, overflow, relief lifting/burst, flame out, fuel without flame), 3 critical (vessel rupture).
    This is the bare list of conditions that scenarios are scored on. What the operator sees of it (acknowledge, shelve,
    history) is in alarm-system.js. */
 export function alarms(fs) {
@@ -20,6 +20,8 @@ export function alarms(fs) {
   if (u.type === "psv" && s.burst) a.push({ id: u.id, sev: 2, m: `${u.tag} BURST` });
   if (u.type === "psv" && s.open > 1 && !s.burst) a.push({ id: u.id, sev: 2, m: `${u.tag} ${u.p.st === "prv" || u.p.st === "bpr" ? "OPEN" : "LIFTING"}` });
   if ((u.type === "pump" || u.type === "comp") && u.fault && s.fon && (u.fault.k === "ptrip" || u.fault.k === "ctrip")) a.push({ id: u.id, sev: 2, m: `${u.tag} TRIPPED` });
+  if (u.type === "furnace" && s.raw) a.push({ id: u.id, sev: 2, m: `${u.tag} FUEL WITHOUT FLAME` });
+  else if (u.type === "furnace" && u.fault && u.fault.k === "flame" && s.fon) a.push({ id: u.id, sev: 2, m: `${u.tag} FLAME OUT` });
   if ((u.type === "heater" || u.type === "furnace") && s.hot) a.push({ id: u.id, sev: 2, m: `${u.tag} OVERHEATED` });
   if ((u.type === "pump" || u.type === "comp") && s.dry) a.push({ id: u.id, sev: 1, m: `${u.tag} DRY RUN` })
  }

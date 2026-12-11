@@ -159,7 +159,7 @@ The choice is stored in the project file.
 | Equipment | Model |
 |---|---|
 | Heater | ΔT = Q/(cp·F); capped at 400 °C; no lag without the dynamic model |
-| Furnace | same law; capped at 600 °C; 40 s coil lag |
+| Furnace | same law; capped at 600 °C; 40 s coil lag. With a fuel line: duty = Qmax · min(1, F_fuel / F_full); the fuel line ends at the burner at a set back pressure (0.3 barg by default); no combustion, flue gas or air is modelled, so F_full is a setting, not a heating value |
 | Exchanger | counter-current ε-NTU using each side's own cp; 15 s lag on each outlet |
 | Cooler | T → T − (T − T_cw)·eff·duty |
 | Tank heater | dT/dt = Q/(cp·V) |

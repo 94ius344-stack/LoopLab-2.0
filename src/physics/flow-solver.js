@@ -26,7 +26,7 @@ export function PA(g) {
  return u.s.P
 }
 /** Pressure at the end of a segment, bar(a). Tanks are open (atmospheric inlet). */
-export function PB(g) { const u = g.b.u; if (u.type === "product") return u.p.P + PATM; if (u.type === "tank") return PATM; if (u.type === "cstr") return PATM + u.p.Pg; return u.s.P }
+export function PB(g) { const u = g.b.u; if (g.b.port === "fuel") return (u.p.Pburn ?? 0.3) + PATM; if (u.type === "product") return u.p.P + PATM; if (u.type === "tank") return PATM; if (u.type === "cstr") return PATM + u.p.Pg; return u.s.P }
 
 /** Flow the pressures would drive, before the flow cap. */
 export function rawFlow(g, Pa, Pb) {
@@ -55,6 +55,7 @@ export function conductances(segs, dt, dyn) {
    else inv += 1 / GPIPE
   }
   const a = g.a.u; if (!dyn && (a.type === "tank" || a.type === "cstr") && a.s.V <= 0.5) zero = true;
+  if (g.b && g.b.port === "fuel" && g.b.u.s.trip) zero = true;       // a tripped furnace closes its burner valve
   g.zero = zero; g.G = zero ? 0 : 1 / inv; g.lin = inv; g.qa = qa; g.qg = qg; g.gas = gas; g.H = H;
   g.cap = Math.min(g.cap ?? Infinity, a.type === "feed" && a.p.mode === "F" ? Math.max(0, a.p.F) : Infinity);
   g.live = !zero && g.cap > 0     // could pass flow if the pressures allowed it (balanceFlows lowers cap later, not this)

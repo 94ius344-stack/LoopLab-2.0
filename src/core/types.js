@@ -19,7 +19,7 @@ export const TYPES = {
  comp:{n:"Compressor",cat:"eq",pre:"K",inline:true,box:[-18,-16,18,16],ports:[["in",-18,0,"p","in"],["out",18,0,"p","out"],["ts",0,-16,"s","in"],["op",-18,-12,"s","in"],["run",-18,12,"s","in"],["rs",18,12,"s","out"]],p:{on:true,head:6,Fr:40,spd:100}},
  hx:{n:"Heat exchanger",cat:"eq",pre:"E",inline:true,box:[-30,-16,30,16],ports:[["in",-30,0,"p","in"],["out",30,0,"p","out"],["sin",15,-16,"p","in"],["sout",-15,16,"p","out"]],pair:{in:"out",sin:"sout"},p:{UA:12}},
  heater:{n:"Heater",cat:"eq",pre:"E",inline:true,box:[-20,-14,20,12],ports:[["in",-20,0,"p","in"],["out",20,0,"p","out"],["q",0,-14,"s","in"],["ts",0,12,"s","in"]],p:{Qmax:500,q:50}},
- furnace:{n:"Furnace",cat:"eq",pre:"H",inline:true,box:[-24,-34,24,30],ports:[["in",-24,18,"p","in"],["out",24,-12,"p","out"],["q",0,30,"s","in"],["ts",-24,0,"s","in"]],p:{Qmax:3000,q:50}},
+ furnace:{n:"Furnace",cat:"eq",pre:"H",inline:true,box:[-24,-34,24,30],ports:[["in",-24,18,"p","in"],["out",24,-12,"p","out"],["q",0,30,"s","in"],["ts",-24,0,"s","in"],["fuel",12,30,"p","in"],["fl",24,12,"s","out"]],sinks:["fuel"],p:{Qmax:3000,q:50,Ffull:1,Pburn:0.3}},
  cooler:{n:"Cooler",cat:"eq",pre:"E",inline:true,box:[-16,-16,16,16],ports:[["in",-16,0,"p","in"],["out",16,0,"p","out"],["q",0,-16,"s","in"]],p:{Tcw:25,eff:0.8,q:100}},
  tx:{n:"Transmitter",cat:"inst",sig:true,box:[-14,-14,14,14],ports:[["out",14,0,"s","out"]],p:{k:"FT",v:"F",tg:null,lo:0,hi:20,hh:null,h:null,l:null,ll:null}},
  filter:{n:"Strainer",cat:"eq",pre:"FL",inline:true,box:[-14,-12,14,12],ports:[["in",-14,0,"p","in"],["out",14,0,"p","out"]],p:{G:40,foul:1}},

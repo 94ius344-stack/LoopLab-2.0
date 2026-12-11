@@ -16,7 +16,7 @@ const LIST = {
  cstr: [P("L", "Level", "%"), P("V", "Volume", "L", 0), T, P("Tj", "Jacket temperature", "°C"), PH, P("conv", "Conversion", "%"), P("yld", "Yield", "%"), P("sel", "Selectivity", "%"), P("pur", "Purity of the product", "mol %"), P("Qr", "Heat made by the reaction", "kW", 0), P("Qj", "Heat taken by the jacket", "kW", 0), RUN, P("spd", "Stirrer speed", "%", 0), P("spill", "Overflow so far", "L", 0)],
  mixer: [PR, T, PH, X], splitter: [PR, T, PH, X], valve: [P("open", "Position", "%", 0), FLOW], psv: [P("open", "Opening", "%", 0), FLOW],
  pump: [RUN, FLOW, P("spd", "Speed", "%", 0)], comp: [RUN, FLOW, P("spd", "Speed", "%", 0)], filter: [P("dP", "Pressure drop", "bar", 2), FLOW],
- hx: [P("Q", "Duty", "kW", 0), P("tO", "Tube outlet", "°C"), P("sO", "Shell outlet", "°C")], heater: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C")], furnace: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C"), P("Th", "Temperature in the tubes", "°C")], cooler: [P("To", "Outlet temperature", "°C")],
+ hx: [P("Q", "Duty", "kW", 0), P("tO", "Tube outlet", "°C"), P("sO", "Shell outlet", "°C")], heater: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C")], furnace: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C"), P("Th", "Temperature in the tubes", "°C"), P("fuel", "Fuel flow", "L/s", 2), P("flame", "Flame (1 or 0)", "", 0)], cooler: [P("To", "Outlet temperature", "°C")],
  pid: [P("pv", "Measured value", ""), P("sp", "Set point", ""), P("err", "Deviation from set point", "% of span"), P("op", "Output", "%", 0), P("auto", "In AUTO or CAS (1 or 0)", "", 0)],
  trip: [P("act", "Activated (1 or 0)", "", 0)], esd: [P("act", "Activated (1 or 0)", "", 0)], logic: [P("act", "True (1 or 0)", "", 0)]
 };
@@ -43,7 +43,8 @@ export function valueOf(cmp, u, k) {
   case "tank": if (concKey(k)) return s.cq && s.cq[concKey(k)] || 0; return k === "L" ? num(s.V / vmax(u) * 100) : k === "V" ? num(s.V) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : k === "x" ? num(s.x * 100) : s.spill || 0;
   case "drum": case "mixer": case "splitter": return k === "P" ? num(s.P - PATM) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : num(s.x * 100);
   case "pump": case "comp": return k === "run" ? bit((s.out && s.out.rs) > 50) : num(k === "spd" ? s.spd : s.F || 0);
-  case "heater": case "furnace": case "cooler": if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(k === "Th" ? s.Th : s.Q);
+  case "furnace": if (k === "fuel") return cmp.inS[u.id + ":fuel"] ? num(s.fuel || 0) : undefined; if (k === "flame") return bit((s.out && s.out.fl) > 50); if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(k === "Th" ? s.Th : s.Q);
+  case "heater": case "cooler": if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(k === "Th" ? s.Th : s.Q);
   case "pid": { if (k === "auto") return bit(u.p.mode !== "MAN"); if (u.p.nosp && (k === "sp" || k === "err")) return undefined; if (k === "op" || k === "sp") return num(u.p[k]); if (s.pv === undefined) return undefined; return k === "err" ? Math.abs(s.pv - s.spP) : num(fromPct(info(cmp, srcOf(cmp, u, "pv")), s.pv)) }
   case "trip": return bit(s.tr && !u.p.byp);
   case "esd": return bit(u.p.on);

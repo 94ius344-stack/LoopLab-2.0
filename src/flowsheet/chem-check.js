@@ -27,7 +27,7 @@ export function solutesAt(fs, id) {
  while (q.length) {
   const s = q.shift(); if (seen.has(s.id)) continue; seen.add(s.id); const u = fs.units.find(x => x.id === s.a[0]); if (!u) continue;
   const pair = TYPES[u.type].pair, side = pair && Object.values(pair).includes(s.a[1]); if (!(side && u.type === "cstr")) at(u);
-  q.push(...fs.streams.filter(t => t.b[0] === u.id && (!pair || (side ? pair[t.b[1]] === s.a[1] : !pair[t.b[1]]))))
+  q.push(...fs.streams.filter(t => t.b[0] === u.id && !(TYPES[u.type].sinks || []).includes(t.b[1]) && (!pair || (side ? pair[t.b[1]] === s.a[1] : !pair[t.b[1]]))))
  }
  return [...S]
 }

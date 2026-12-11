@@ -28,9 +28,10 @@ test("P-101A trips: PSL-101 starts P-101B, the flow returns and the fuel stays o
  assert.ok(Math.abs(v(f, "FT-101").v - 5) < 0.1); assert.ok(Math.abs(v(f, "TT-102").v - 350) < 5);
 });
 
-test("FV-101 fails closed: no flow, FSLL-101 cuts the fuel and stays latched", () => {
+test("FV-101 fails closed: no flow, FSLL-101 closes XV-102 on the fuel line and stays latched", () => {
  const f = after("FV-101 fails closed", 300);
- assert.ok(v(f, "FT-101").v < 0.1); assert.equal(v(f, "FSLL-101").tr, true); assert.equal(v(f, "H-101").trip, true);
+ assert.ok(v(f, "FT-101").v < 0.1); assert.equal(v(f, "FSLL-101").tr, true);
+ assert.equal(v(f, "XV-102").trip, true); assert.ok(v(f, "XV-102").open < 1); assert.equal(v(f, "H-101").fuel, 0); assert.equal(v(f, "H-101").Q, 0);
  assert.equal(!!v(f, "P-101B").run, false, "pressure rises, so the spare pump does not start");
 });
 
@@ -54,4 +55,10 @@ test("P-101A trips: the changeover takes seconds and can be watched; the dip sta
  let low = 9; for (let i = 0; i < 300; i++) { E.run(f, c, 0.1); low = Math.min(low, v(f, "FT-101").v) }
  assert.ok(low < 3, `a real dip, lowest ${low}`); assert.equal(!!v(f, "FSLL-101").tr, false);
  assert.ok(v(f, "P-101B").spd > 99 && v(f, "FT-101").v > 4, "P-101B at full speed, flow back");
+});
+
+test("burner flame lost: the burner logic closes XV-102, so no fuel enters without a flame", () => {
+ const f = after("Burner flame lost", 60);
+ assert.equal(v(f, "XV-102").trip, true); assert.equal(v(f, "H-101").fuel, 0);
+ assert.ok(!E.alarms(f).some(a => /FUEL WITHOUT FLAME/.test(a.m))); assert.ok(E.alarms(f).some(a => a.m === "H-101 FLAME OUT"));
 });

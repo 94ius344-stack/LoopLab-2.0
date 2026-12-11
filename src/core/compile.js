@@ -1,7 +1,8 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Compiles a sheet into solver structures:
-   - segments: a run from a node (feed/tank/drum/junction) through inline equipment to the next node
+   - segments: a run from a node (feed/tank/drum/junction) through inline equipment to the next node, or to a sink port
+     of inline equipment (the fuel inlet of a furnace), where it ends
    - io: segments entering/leaving each node
    - order: signal blocks in topological order (cycles appended, flagged)
    Also the signal-wiring helpers used by every block. */
@@ -31,6 +32,7 @@ export function compile(fs) {
     g.items.push({ st: s }); const t = U[s.b[0]]; if (!t) break;
     const jk = !TYPES[t.type].inline && TYPES[t.type].pair && TYPES[t.type].pair[s.b[1]];   // through the jacket of a reactor
     if (jk) { g.items.push({ el: t, side: "j" }); s = outS[t.id + ":" + jk]; if (!s) break }
+    else if ((TYPES[t.type].sinks || []).includes(s.b[1])) { g.b = { u: t, port: s.b[1] }; break }   // fuel to a burner: used up there
     else if (TYPES[t.type].inline) { const ip = s.b[1], pr = TYPES[t.type].pair, op = pr ? pr[ip] : "out"; g.items.push({ el: t, side: ip === "sin" ? "s" : "t" }); s = op && outS[t.id + ":" + op]; if (!s) break }
     else { if (!TYPES[t.type].draw) g.b = { u: t, port: s.b[1] }; break }   // a drawing object is a dead end
    }
