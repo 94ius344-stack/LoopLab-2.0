@@ -49,7 +49,7 @@ export const EXAM_V1 = { ops: ALL_OPS.filter(k => k !== "alarm" && k !== "autotu
 const F = {
  pid: { sp: "sp", mode: "mode", op: "op", kc: "tune", ti: "tune", td: "tune", action: "tune", cm: "tune", trk: "tune", nosp: "sp" },
  ratio: { R: "sp" }, hic: { op: "op" }, valve: { open: "valve" }, pump: { on: "pump", spd: "pump" }, comp: { on: "pump", spd: "pump" },
- heater: { q: "heat" }, furnace: { q: "heat" }, cooler: { q: "heat" }, tank: { q: "heat", heater: "heat" }, cstr: { on: "pump", spd: "pump" },
+ heater: { q: "heat" }, furnace: { q: "heat", ctl: "heat", Tsp: "sp" }, cooler: { q: "heat" }, tank: { q: "heat", heater: "heat" }, cstr: { on: "pump", spd: "pump" },
  feed: { F: "feed", P: "feed", T: "feed" }, product: { P: "feed" }, trip: { byp: "safety" }, esd: { on: "safety" },
  tx: { hh: "alarm", h: "alarm", l: "alarm", ll: "alarm", adb: "alarm", adl: "alarm", aof: "alarm", prh: "alarm", prhh: "alarm", act: "alarm", sup: "alarm", aos: "alarm", damp: "tune" }
 };

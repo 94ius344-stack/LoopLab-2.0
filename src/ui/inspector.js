@@ -85,7 +85,7 @@ export function heroHTML(){if(!ui.sel||!ui.fs)return"";
  case"psv":h=H("STATE",z.burst?"BURST":z.open>0.5?"OPEN":"SHUT")+H("FLOW",fmt(z.F,2),"L/s")+H("SET",fmt(u.p.set,1),"barg");break;
  case"pump":case"comp":h=H("STATE",z.trip?"TRIP":!u.p.on?"STOP":z.run===false?"STANDBY":"RUN")+H("FLOW",fmt(z.F,2),"L/s")+H("SPEED",fmt(z.spd??100,0),"%");break;
  case"hx":h=H("DUTY",fmt(Math.abs(z.Q||0),0),"kW")+H("TUBE OUT",fmt(z.tO,1),"°C")+H("SHELL OUT",fmt(z.sO,1),"°C");break;
- case"heater":case"furnace":h=H("DUTY",fmt(z.Q,0),"kW")+(o?H("OUT",fmt(o.s.T,1),"°C"):"")+(u.type==="furnace"&&u.p.fuel?H("FUEL",fmt(z.fuel||0,2),"L/s"):"");break;
+ case"heater":case"furnace":h=H("DUTY",fmt(z.Q,0),"kW")+(o?H("OUT",fmt(o.s.T,1),"°C"):"")+(u.type==="furnace"?H("POWER",fmt(z.q||0,0),"%")+(u.p.ctl==="T"&&u.p.Tsp!=null?H("SP",fmt(u.p.Tsp,1),"°C"):""):"")+(u.type==="furnace"&&u.p.fuel?H("FUEL",fmt(z.fuel||0,2),"L/s"):"");break;
  case"cooler":h=o?H("OUT",fmt(o.s.T,1),"°C"):"";break;
  case"filter":h=H("ΔP",fmt(z.dP,2),"bar")+H("CLEAN",fmt((z.k??1)*100,0),"%");break;
  case"tx":{const V=VARS[u.p.v],pc=z.out&&z.out.out;return`<div class="hero">${H(V.n.toUpperCase(),z.bad?"BAD":fmt(z.v,V.d),V.u,"pv")+H("ALARM",z.alm||"—")}</div>${bar(pc,"pv")}`}
@@ -126,7 +126,7 @@ export function opHTML(u){/* operating controls: both modes */
  case"valve":if(u.p.st==="check"||u.p.st==="orifice")return"";if(u.p.st==="xv"&&!has(u,"op"))return`<div class="segw">${BT("xvc","CLOSE",u.p.open<50?"on":"")}${BT("xvo","OPEN",u.p.open>=50?"on":"")}</div>`;return has(u,"op")?"":SL("Open %","open",u);
  case"psv":return u.s.burst&&!scn()?`<div class="btns">${BT("rdnew","Replace disk")}</div>`:"";
  case"pump":case"comp":return SW("Run","on",u)+(u.p.st!=="pd"&&!has(u,"op")?SL("Speed %","spd",u):"");
- case"heater":case"furnace":return(u.type==="furnace"?SW("Fuel","fuel",u):"")+(has(u,"q")||(u.type==="furnace"&&u.p.fuel)?"":SL("Duty %","q",u));
+ case"heater":case"furnace":return(u.type==="furnace"?SW("Fuel","fuel",u)+SEL("Control","ctl",u,[["q","Duty"],["T","Outlet temperature"]])+(u.p.ctl==="T"?NUM("Outlet set point °C","Tsp",u,5):""):"")+(has(u,"q")||(u.type==="furnace"&&(u.p.fuel||u.p.ctl==="T"))?"":SL("Duty %","q",u));
  case"cooler":return has(u,"q")?"":SL("Cooling %","q",u);
  case"filter":return scn()?"":`<div class="btns">${BT("clean","Clean")}</div>`;
  case"tx":return`<div class="btns">${BT("trend",(ui.fs.trend||[]).includes(u.id)?"Un-trend":"Trend")}</div>`;

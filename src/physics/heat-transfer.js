@@ -14,7 +14,7 @@ export function applyHeat(e, it, g, pr, pass, dt, dyn) {
  // heater: ΔT = Q/(cp·F), capped at 400 °C, no thermal lag
  if (e.type === "heater") { const Q = e.p.Qmax * e.s.q / 100; e.s.Q = Q; if (g.F > 0.02) pr.T = Math.min(400, pr.T + Q / (pr.cp * g.F)); return true }
  // furnace: same, capped at 600 °C, with a 40 s coil lag
- if (e.type === "furnace") { const Q = e.p.Qmax * e.s.q / 100; e.s.Q = Q; const tg = g.F > 0.02 ? Math.min(600, pr.T + Q / (pr.cp * g.F)) : pr.T; pr.T = lagT(e.s, "L", tg, 40, pass, dt); return true }
+ if (e.type === "furnace") { const Q = e.p.Qmax * e.s.q / 100, Tin = pr.T; e.s.Q = Q; const tg = g.F > 0.02 ? Math.min(600, pr.T + Q / (pr.cp * g.F)) : pr.T; pr.T = lagT(e.s, "L", tg, 40, pass, dt); if (pass === 2) burnerCtl(e, g.F, Tin, pr.T, pr.cp, dt, 40); return true }
  // exchanger: ε-NTU counter-current, side "t" (tube) and "s" (shell), 15 s lag on each outlet.
  // Each side stores its inlet flow/temperature so the other side's pass can use them.
  if (e.type === "hx") {
@@ -26,11 +26,25 @@ export function applyHeat(e, it, g, pr, pass, dt, dyn) {
  return false
 }
 
+/** Built-in outlet temperature control of a furnace (ctl "T", set point Tsp). Called once per step after the heat is applied.
+    Demand % = feedforward (the duty that heats the flow from its inlet to the set point, F·cp·(Tsp − Tin) / Qmax)
+    + an integral trim on the outlet error (gain scaled by the process gain Qmax/(100·cp·F), reset time 4 × the furnace's
+    time constant tau). The trim acts only within 10 °C of the set point: the feedforward makes the large moves, so a
+    change of set point settles without overshoot.
+    The trim is held while the furnace is tripped, faulted or without flow, and kept so the demand stays within 0…100 %.
+    Without fuel the demand is the firing; with fuel it limits the fuel the burner takes. */
+export function burnerCtl(e, F, Tin, Tout, cp, dt, tau) {
+ const z = e.s, sp = e.p.Tsp; if (e.p.ctl !== "T" || sp === null || sp === undefined || !isFinite(sp)) { delete z.dem; delete z.I; return }
+ const Qm = Math.max(1, e.p.Qmax), c = cp || 4.18, lim = (v, a, b) => Math.max(a, Math.min(b, v)), ff = F > 0.02 ? lim(F * c * (sp - Tin) / Qm * 100, 0, 100) : 0;
+ let I = z.I || 0; if (!(z.trip || (e.fault && z.fon) || F <= 0.02) && Math.abs(sp - Tout) < 10) I += (sp - Tout) * (100 * c * F / Qm) * dt / (4 * Math.max(10, tau));
+ z.I = lim(I, -ff, 100 - ff); z.dem = lim(ff + z.I, 0, 100);
+}
+
 /** Heater or furnace that holds liquid (dynamic model): V·cp·dT/dt = F·cp·(Tin − T) + Q. Same steady state as ΔT = Q/(cp·F).
     Without flow the contents keep heating up to the limit (no boiling is modelled); s.hot raises an alarm there. */
 function heldHeat(e, g, pr, pass, dt) {
  const z = e.s, V = Math.max(1, e.p.vol ?? DYN[e.type]), max = e.type === "furnace" ? 600 : 400, Q = e.p.Qmax * z.q / 100, F = g.F; z.Q = Q;
  if (z.Th === undefined || !isFinite(z.Th)) z.Th = F > 0.02 ? Math.min(max, pr.T + Q / (pr.cp * F)) : pr.T;
- const out = z.Th; if (pass === 2) { z.Th = Math.min(max, z.Th + (Math.min(1, F * dt / V) * (pr.T - z.Th) + Q * dt / (pr.cp * V))); z.hot = z.Th >= max - 0.5 }
+ const out = z.Th; if (pass === 2) { z.Th = Math.min(max, z.Th + (Math.min(1, F * dt / V) * (pr.T - z.Th) + Q * dt / (pr.cp * V))); z.hot = z.Th >= max - 0.5; if (e.type === "furnace") burnerCtl(e, F, pr.T, z.Th, pr.cp, dt, V / Math.max(0.02, F)) }
  pr.T = out; return true
 }

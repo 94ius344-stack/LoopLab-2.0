@@ -159,7 +159,7 @@ The choice is stored in the project file.
 | Equipment | Model |
 |---|---|
 | Heater | ΔT = Q/(cp·F); capped at 400 °C; no lag without the dynamic model |
-| Furnace | same law; capped at 600 °C; 40 s coil lag. With a fuel line: duty = Qmax · min(1, F_fuel / F_full); the fuel line ends at the burner at a set back pressure (0.3 barg by default); no combustion, flue gas or air is modelled, so F_full is a setting, not a heating value |
+| Furnace | same law; capped at 600 °C; 40 s coil lag. With a fuel line: duty = Qmax · min(1, F_fuel / F_full); the fuel line ends at the burner at a set back pressure (0.3 barg by default); no combustion, flue gas or air is modelled, so F_full is a setting, not a heating value. Built-in outlet control (Control = Outlet temperature): demand % = 100·F·cp·(T_sp − T_in)/Qmax + integral trim (gain Qmax/(100·cp·F), reset 4τ, active within 10 °C of T_sp); with fuel, the fuel flow is capped at demand·F_full. It is an idealised controller, not a model of a real burner management system |
 | Exchanger | counter-current ε-NTU using each side's own cp; 15 s lag on each outlet |
 | Cooler | T → T − (T − T_cw)·eff·duty |
 | Tank heater | dT/dt = Q/(cp·V) |
