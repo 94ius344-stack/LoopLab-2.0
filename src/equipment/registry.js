@@ -4,8 +4,9 @@
    own code for types that have no module yet. A new module is added here and nowhere else. */
 import * as valve from "./valve.js";
 import * as tank from "./tank.js";
+import * as column from "./column.js";
 
-const MODULES = Object.freeze({ valve, tank });
+const MODULES = Object.freeze({ valve, tank, column });
 
 /** The module of an equipment type, or null. */
 export const equip = type => Object.hasOwn(MODULES, type) ? MODULES[type] : null;

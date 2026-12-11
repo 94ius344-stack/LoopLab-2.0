@@ -73,7 +73,8 @@ export function propagate(segs, juncs, io, dt, model, sp = []) {
  const chem = sp.length > 0, pm = model && model.pH, dyn = !!(model && model.dyn), boil = !!(model && model.boil);
  for (let pass = 0; pass < 3; pass++) {
   for (const g of segs) {
-   const pr = { ...propsOf(g.a.u, pm) }; if (chem) pr.cq = concOf(g.a.u);
+   const om = equip(g.a.u.type), ov = om && om.outlet ? om.outlet(g.a.u, g.a.port, pm) : null;   // a node with more than one holdup says what leaves each outlet
+   const pr = ov ? { T: ov.T, c: ov.c, x: ov.x, cp: ov.cp } : { ...propsOf(g.a.u, pm) }; if (chem) pr.cq = ov ? ov.cq : concOf(g.a.u);
    // Capped segments (fixed-flow feed or PD pump): the cap, not the source pressure, sets the flow, so
    // pressures downstream of the slack element are computed back from the outlet. (v1 showed the nominal
    // 40 bar source / ignored the PD pump rise.) Uncapped segments are computed exactly as in v1.

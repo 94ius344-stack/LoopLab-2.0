@@ -9,10 +9,10 @@ import { equip, equipTypes } from "../src/equipment/registry.js";
 import { TYPES } from "../src/core/types.js";
 import * as E from "../src/engine.js";
 
-const HOOKS = ["type", "reset", "init", "actuate", "restrict", "drop", "pOut", "pIn", "integrate", "guard"];
+const HOOKS = ["type", "reset", "init", "actuate", "restrict", "drop", "pOut", "pIn", "avail", "outlet", "read", "integrate", "guard"];
 
-test("registry: valve and tank have modules; other types fall back to the engine", () => {
- assert.deepEqual(equipTypes().sort(), ["tank", "valve"]);
+test("registry: valve, tank and column have modules; other types fall back to the engine", () => {
+ assert.deepEqual(equipTypes().sort(), ["column", "tank", "valve"]);
  for (const t of equipTypes()) { assert.ok(TYPES[t], t); assert.equal(equip(t).type, t) }
  for (const t of ["pump", "drum", "pid", "__proto__", "constructor", "nope"]) assert.equal(equip(t), null, t)
 });

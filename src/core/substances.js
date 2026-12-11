@@ -44,6 +44,7 @@ export const SUBSTANCES = {
  naoh:   { n: "Sodium hydroxide",    s: "NaOH",         f: "NaOH",     show: "NaOH",       cid: 14798, alt: "caustic soda base", ab: 1, zs: 1 },
  naoac:  { n: "Sodium acetate",      s: "Na acetate",   f: "C2H3NaO2", show: "CH₃COONa",   cid: 31372, zs: 1, wk: { ac: [1, 1] } },
  etoh:   { n: "Ethanol",             s: "Ethanol",      f: "C2H6O",    show: "C₂H₅OH",     cid: 702, alt: "alcohol" },
+ meoh:   { n: "Methanol",            s: "Methanol",     f: "CH4O",     show: "CH₃OH",      cid: 887, alt: "methyl alcohol" },
  s2o3:   { n: "Sodium thiosulfate",  s: "Thiosulfate",  f: "Na2S2O3",  show: "Na₂S₂O₃",    cid: 24477 },
  h2o2:   { n: "Hydrogen peroxide",   s: "H₂O₂",         f: "H2O2",     show: "H₂O₂",       cid: 784, alt: "peroxide oxidiser" },
  s3o6:   { n: "Sodium trithionate",  s: "Trithionate",  f: "Na2S3O6",  show: "Na₂S₃O₆" },

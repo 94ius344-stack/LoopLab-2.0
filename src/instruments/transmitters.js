@@ -9,11 +9,13 @@ import { route, nearestOnPoly, boxOf } from "../flowsheet/geometry.js";
 import { measuredOf } from "../core/faults.js";
 import { signalOf } from "../core/models.js";
 import { parseComp } from "../core/substances.js";
+import { equip } from "../equipment/registry.js";
 
 /** TRUE process value at the transmitter's target, in engineering units. The measured value (s.v) is this unless the
     transmitter has dead time, noise or damping (sensed) or an instrument failure is active (core/faults.js). */
 export function measure(cmp, u) {
  const id = u.p.tg; if (!id) return undefined; const v = u.p.v, ck = concKey(v);
+ { const t = cmp.U[id]; if (t && t.type === "column") return equip("column").read(t, ck ? "c:" + ck : v, u.p.at || (v === "L" ? "bot" : "top"), cmp.model && cmp.model.pH) }   // where on the column: u.p.at
  if (ck) { const o = cmp.S[id] || cmp.U[id]; return !o || (cmp.U[id] && !["tank", "cstr"].includes(o.type) && TYPES[o.type].node !== "junc") ? undefined : o.s.cq && o.s.cq[ck] || 0 }
  const s = cmp.S[id]; if (s) { const z = s.s; return v === "F" ? z.F : v === "T" ? z.T : v === "P" ? z.P - PATM : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : undefined }
  const t = cmp.U[id]; if (!t) return undefined; const z = t.s;
@@ -62,7 +64,7 @@ export function autoRange(cmp, u) {
 }
 /** What a transmitter kind can be attached to. */
 export function targetsFor(fs, kind, v) {
- const out = []; const tanks = t => t.type === "tank" || t.type === "cstr", drums = t => t.type === "drum", juncs = t => TYPES[t.type].node === "junc";
+const out = []; const tanks = t => t.type === "tank" || t.type === "cstr" || t.type === "column", drums = t => t.type === "drum", juncs = t => TYPES[t.type].node === "junc";
  const addU = f => fs.units.filter(f).forEach(u => out.push({ kind: "unit", u }));
  const addS = () => fs.streams.forEach(s => out.push({ kind: "stream", s }));
  if (kind === "FT") addS();

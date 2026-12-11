@@ -8,6 +8,7 @@ import { SUBSTANCES } from "./substances.js";
 import { reactionOf, speciesOf, quality } from "./reactions.js";
 import { byTag, vmax } from "./model.js";
 import { srcOf, info, fromPct, speciesIn } from "./compile.js";
+import { equip } from "../equipment/registry.js";
 
 const P = (k, l, u, d = 1) => ({ k, l, u, d });
 const FLOW = P("F", "Flow", "L/s", 2), T = P("T", "Temperature", "°C"), PR = P("P", "Pressure", "barg", 2), PH = P("pH", "pH", "", 2), X = P("x", "Composition", "%"), RUN = P("run", "Running (1 or 0)", "", 0);
@@ -18,6 +19,7 @@ const LIST = {
  pump: [RUN, FLOW, P("spd", "Speed", "%", 0)], comp: [RUN, FLOW, P("spd", "Speed", "%", 0)], filter: [P("dP", "Pressure drop", "bar", 2), FLOW],
  hx: [P("Q", "Duty", "kW", 0), P("tO", "Tube outlet", "°C"), P("sO", "Shell outlet", "°C")], heater: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C")], furnace: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C"), P("Th", "Temperature in the tubes", "°C"), P("fuel", "Fuel flow", "L/s", 2), P("flame", "Flame (1 or 0)", "", 0)], cooler: [P("To", "Outlet temperature", "°C")],
  pid: [P("pv", "Measured value", ""), P("sp", "Set point", ""), P("err", "Deviation from set point", "% of span"), P("op", "Output", "%", 0), P("auto", "In AUTO or CAS (1 or 0)", "", 0)],
+ column: [P("Tt", "Top tray temperature", "°C"), P("Tc", "Control tray temperature", "°C"), P("Tb", "Bottom temperature", "°C"), P("LD", "Reflux drum level", "%"), P("LB", "Bottom level", "%"), P("xD", "Alcohol in the distillate (ethanol + methanol)", "mol %", 2), P("xB", "Alcohol in the bottoms (ethanol + methanol)", "mol %", 3), P("Qr", "Reboiler duty", "kW", 0), P("Qc", "Condenser duty", "kW", 0), P("Vb", "Boil-up", "mol/s", 2), P("R", "Reflux", "L/s", 3), P("Fs", "Vapour load (F-factor)", "Pa^0.5", 2), P("vent", "Vented so far", "mol", 1)],
  trip: [P("act", "Activated (1 or 0)", "", 0)], esd: [P("act", "Activated (1 or 0)", "", 0)], logic: [P("act", "True (1 or 0)", "", 0)]
 };
 /** Points of a unit: [{k, l, u, d}]. A transmitter offers its reading, and the true value behind it. With the sheet, vessels and
@@ -46,6 +48,9 @@ export function valueOf(cmp, u, k) {
   case "furnace": if (k === "fuel") return u.p.fuel ? num(s.fuel || 0) : undefined; if (k === "flame") return bit((s.out && s.out.fl) > 50); if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(k === "Th" ? s.Th : s.Q);
   case "heater": case "cooler": if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(k === "Th" ? s.Th : s.Q);
   case "pid": { if (k === "auto") return bit(u.p.mode !== "MAN"); if (u.p.nosp && (k === "sp" || k === "err")) return undefined; if (k === "op" || k === "sp") return num(u.p[k]); if (s.pv === undefined) return undefined; return k === "err" ? Math.abs(s.pv - s.spP) : num(fromPct(info(cmp, srcOf(cmp, u, "pv")), s.pv)) }
+  case "column": { const m = equip("column"), pm = cmp.model && cmp.model.pH, at = { Tt: "top", Tc: "ctl", Tb: "bot" }; if (!s.st) return undefined;
+   if (at[k]) return num(m.read(u, "T", at[k], pm)); if (k === "LD" || k === "LB") return num(s[k]);
+   if (k === "xD" || k === "xB") { const w = k === "xD" ? "drum" : "bot"; return num(m.read(u, "y:etoh", w, pm) + m.read(u, "y:meoh", w, pm)) } return num(s[k]) }
   case "trip": return bit(s.tr && !u.p.byp);
   case "esd": return bit(u.p.on);
   case "logic": return bit((s.out && s.out.out) > 50);

@@ -19,6 +19,7 @@ export const EXAMPLE_INFO = {
  psv: { level: 2, subject: "Safety", d: "A relief valve protects a gas drum when its outlet is blocked." },
  neutral: { level: 3, subject: "Chemical dosing", d: "A dosing pump adds caustic to acid waste while a second loop holds the level." },
  cdu: { level: 3, subject: "Safety", d: "HAZOP node of a crude unit: what happens to the furnace when the charge flow is lost, and which safeguard acts." },
- reactor: { level: 3, subject: "Reaction", d: "Two reactants make heat in a stirred reactor. Ratio, level, temperature and a trip keep it in hand." }
+ reactor: { level: 3, subject: "Reaction", d: "Two reactants make heat in a stirred reactor. Ratio, level, temperature and a trip keep it in hand." },
+ column: { level: 3, subject: "Separation", d: "A tray column splits ethanol from water. A tray temperature sets the reboiler duty; two loops hold the drum and the sump." }
 };
 export const SUBJECTS = [...new Set(Object.values(EXAMPLE_INFO).map(x => x.subject))];

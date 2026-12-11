@@ -50,6 +50,7 @@ export function meterStep(fs, cmp, m, dt, eff = EFF) {
  for (const u of fs.units) {
   if (u.type === "heater") { const Q = u.s.Q || 0; if (isSteamH(u)) add(m, "steam", Q * dt / LATENT); else add(m, "elec", Q * h) }
   else if (u.type === "furnace") add(m, "heat", (u.s.Q || 0) * h);
+  else if (u.type === "column") add(m, "heat", (u.s.Qr || 0) * h);   // reboiler duty
   else if (u.type === "tank" || u.type === "cstr") { if (u.p.heater) add(m, "heat", u.p.Qmax * (u.s.q || 0) / 100 * h); const s = u.s.spill || 0, p = m.spill0[u.id]; m.spill0[u.id] = s; if (p !== undefined) add(m, "spill", (s - p) / 1000) }
  }
 }

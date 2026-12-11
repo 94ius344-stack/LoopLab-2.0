@@ -32,6 +32,9 @@ instead of testing `u.type` in many places.
 | `drop(e, F, g)` | `physics/streams.js` | Inline element: pressure drop at flow F, bar. |
 | `pOut(u, g)` | `physics/flow-solver.js` PA | Node: pressure at the start of a segment leaving it, bar(a). |
 | `pIn(u, g)` | `physics/flow-solver.js` PB | Node: pressure at the end of a segment entering it, bar(a). |
+| `avail(u, port)` | `physics/flow-solver.js` balanceFlows | Node with a separate holdup behind each outlet (column): litres that outlet can give in this step. |
+| `outlet(u, port, pm)` | `physics/streams.js` propagate | Node with more than one holdup: `{T, c, x, cp, cq}` of what leaves through that outlet. |
+| `read(u, k, at, pm)` | `core/points.js`, `instruments/transmitters.js` | A value measured at a point `at` of the unit (column: drum, top, ctl, bot). |
 | `integrate(u, io, dt, pm, sp)` | `physics/vessels.js` | Node with holdup: advances its own state for one step (`io` its segments, `pm` the pH model, `sp` the substances on the sheet). Uses the shared mixing in `physics/holdup.js`. |
 | `guard(u, s, bad, conc)` | `physics/vessels.js` guards | Repairs non-finite values and reports them with `bad(u, what)`; `conc(u, q)` repairs concentrations. |
 

@@ -40,5 +40,29 @@ export const CHEM_SCN = [
    { l: "SP 55 °C", f: fs => set(fs, "TIC-104", "sp", 55) },
    { l: "Cooling water lost", f: fs => setFault(byTag(fs, "Cooling water"), "supply", fs.t) },
    { l: "Stirrer fails", f: fs => setFault(byTag(fs, "R-101"), "sfail", fs.t) },
-   { l: "Jacket fouled", f: fs => setFault(byTag(fs, "R-101"), "jfoul", fs.t) }] } }
+   { l: "Jacket fouled", f: fs => setFault(byTag(fs, "R-101"), "jfoul", fs.t) }] } },
+ { id: "column", kind: "SEPARATION", title: "Ethanol–water distillation column",
+  build() {
+   const f = newSheet("Ethanol–water distillation column"); f.model = { hyd: "sqrt", pH: "eq", dyn: true, boil: true };
+   const fd = addUnit(f, "feed", 80, 300, { mode: "F", F: 0.05, T: 75, comp: "etoh:2" }, "Feed");
+   const t = addUnit(f, "column", 360, 300, { N: 10, nf: 5, ct: 7, D: 0.3, Qmax: 60, qr: 45, Rmax: 0.05, rr: 25, Vd: 20, D0: 20, hs: 1, T0: 80, comp0: "etoh:2" }, "T-101");
+   const dv = addUnit(f, "valve", 580, 250, { Gmax: 0.5, open: 0 }, "LV-102"), dp = addUnit(f, "product", 740, 250, {}, "Distillate");
+   const bv = addUnit(f, "valve", 420, 500, { Gmax: 2, open: 30 }, "LV-103"), bp = addUnit(f, "product", 580, 500, {}, "Bottoms");
+   addStream(f, fd, "out", t, "feed"); addStream(f, t, "dist", dv, "in"); addStream(f, dv, "out", dp, "in"); addStream(f, t, "bot", bv, "in"); addStream(f, bv, "out", bp, "in");
+   const ld = addUnit(f, "tx", 560, 130, { k: "LT", v: "L", lo: 0, hi: 100, h: 85, l: 15, at: "drum" }, "LT-102"); att(ld, t);
+   const lcd = addUnit(f, "pid", 660, 150, { sp: 50, kc: 3, ti: 300, action: "direct", op: 0 }, "LIC-102");
+   const lb = addUnit(f, "tx", 250, 520, { k: "LT", v: "L", lo: 0, hi: 100, h: 85, l: 15, at: "bot" }, "LT-103"); att(lb, t);
+   const lcb = addUnit(f, "pid", 300, 600, { sp: 50, kc: 3, ti: 300, action: "direct", op: 30 }, "LIC-103");
+   const tt = addUnit(f, "tx", 220, 200, { k: "TT", v: "T", lo: 50, hi: 110, at: "ctl" }, "TT-104"); att(tt, t);
+   const tc = addUnit(f, "pid", 180, 420, { sp: 97, kc: 3, ti: 400, action: "reverse", op: 45 }, "TIC-104");
+   addSignal(f, ld, "out", lcd, "pv"); addSignal(f, lcd, "op", dv, "op"); addSignal(f, lb, "out", lcb, "pv"); addSignal(f, lcb, "op", bv, "op");
+   addSignal(f, tt, "out", tc, "pv"); addSignal(f, tc, "op", t, "qr");
+   f.trend = [tt.id, ld.id]; return f },
+  lesson: { exps: [
+   { l: "Feed 0.07 L/s", f: fs => set(fs, "Feed", "F", 0.07) },
+   { l: "Feed richer (3 mol/L)", f: fs => set(fs, "Feed", "comp", "etoh:3") },
+   { l: "Reflux 15 %", f: fs => set(fs, "T-101", "rr", 15) },
+   { l: "Reflux 40 % (more than the vapour)", f: fs => set(fs, "T-101", "rr", 40) },
+   { l: "Condenser cooling 20 %", f: fs => set(fs, "T-101", "qc", 20) },
+   { l: "Tray SP 99 °C", f: fs => set(fs, "TIC-104", "sp", 99) }] } }
 ];

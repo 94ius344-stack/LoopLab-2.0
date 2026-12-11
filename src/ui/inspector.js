@@ -27,6 +27,7 @@ import { unmixed } from "../physics/reactor.js";
 import { whyReactor } from "../flowsheet/reactor-why.js";
 import { reactionM, reactionOptions, needsText } from "./chem-ui.js";
 import { reactionEditor } from "./reaction-editor.js";
+import { columnHTML } from "./column-ui.js";
 import { renameInRules } from "../core/rules.js";
 import { scn, board, renameWhy, mine, setWhy, opWhy, editWhy, addWhy, crewHTML, crewTo, crewLine, boardHero, boardLevel } from "./access.js";
 import { opOf } from "../scenarios/policy.js";
@@ -83,6 +84,7 @@ export function heroHTML(){if(!ui.sel||!ui.fs)return"";
  case"product":{const s=ui.fs.streams.find(x=>x.b[0]===u.id);return`<div class="hero">${H("FLOW",fv("F",sumF(io.ins),2),un("F"))+(s?H("TEMP",fv("T",s.s.T,1),un("T")):"")}</div>`+concTable(s&&s.s.cq,"CONCENTRATIONS")}
  case"tank":{const L=z.V/vmax(u)*100;return`<div class="hero">${H("LEVEL",fmt(L,1),"%")+H("TEMP",fv("T",z.T,1),un("T"))+(u.p.heater?SPH(u):"")+H("IN",fv("F",z.Fin,2),un("F"))+H("OUT",fv("F",z.Fout,2),un("F"))}</div>${bar(L,"pv")}${contents(u)}`}
  case"cstr":return cstrHTML(u);
+ case"column":return columnHTML(u);
  case"drum":return`<div class="hero">${H("PRESS",z.rup?"RUPT":fv("P",z.P-PATM,2),un("P"))+H("IN",fv("F",z.Fin,2),un("F"))+H("OUT",fv("F",z.Fout,2),un("F"))}</div>${contents(u)}`;
  case"valve":return`<div class="hero">${H("OPEN",z.trip?"TRIP":fmt(z.open,0),"%")+H("FLOW",fv("F",z.F,2),un("F"))+H("ΔP",fv("dP",z.dP,2),un("dP"))}</div>${bar(z.open)}`;
  case"psv":h=H("STATE",z.burst?"BURST":z.open>0.5?"OPEN":"SHUT")+H("FLOW",fv("F",z.F,2),un("F"))+H("SET",fv("P",u.p.set,1),un("P"));break;
@@ -131,6 +133,7 @@ export function opHTML(u){/* operating controls: both modes */
  switch(u.type){
  case"feed":return`<div class="sub">OPERATING VALUES</div>`+(u.p.mode==="F"?NUM("Flow L/s","F",u,stepOf(u.p.F)):NUM("Supply barg","P",u,0.5))+NUM("Temp °C","T",u,5)+dsgHTML(u)+matHTML(u);
  case"product":return`<div class="sub">OPERATING VALUES</div>`+NUM("Back press. barg","P",u,0.5)+dsgHTML(u)+matHTML(u);
+ case"column":return(has(u,"qr")?"":SL("Reboiler duty %","qr",u))+(has(u,"rr")?"":SL("Reflux %","rr",u))+(has(u,"qc")?"":SL("Condenser cooling %","qc",u));
  case"tank":return SW("Heater","heater",u)+(u.p.heater?CTL(u,"Tank temperature","Temperature set point °C"):"")+(u.p.heater&&!has(u,"q")&&!ctlOn(u)?SL("Heat %","q",u):"");
  case"cstr":return SW("Stirrer","on",u)+(has(u,"op")?"":SL("Stirrer speed %","spd",u))+(board()?"":`<div class="btns"><button data-act="whyr" aria-expanded="${whyOn}"${whyOn?` class="on"`:""}>Why?</button></div><div id="whyR">${whyOn?whyHTML(u):""}</div>`);
  case"drum":return u.s.rup&&!scn()?`<div class="btns">${BT("repair","Repair vessel","bad")}</div>`:"";
@@ -154,6 +157,7 @@ export function designHTML(u){/* build-only settings */
  switch(u.type){
  case"tank":return MORE(NUM("Area m²","area",u,0.5)+NUM("Height m","height",u,0.5)+NUM("Start level %","L0",u,5)+(u.p.heater?NUM("Heat max kW","Qmax",u,100):"")+startHTML(u));
  case"cstr":return`<div class="sub">REACTION</div><label class="mf"><span>What reacts here</span><select data-k="rx"${lk(u,"rx")}>${reactionOptions(u).map(([a,b])=>`<option value="${a}"${u.p.rx===a?" selected":""}>${esc(b)}</option>`).join("")}</select></label>`+(reactionOf(u)?`<p class="note mu">${esc(needsText(reactionOf(u)))}${reactionOf(u).user?" Defined by the user, not checked by LoopLab.":""}</p><div class="btns">${BT("rxd","Reaction data…")}</div>`:"")+MORE(`<div class="btns">${BT("rxe",u.p.rxd?"Edit own reaction…":"Own reaction…","",!!setWhy(u,"rx"))}</div>`+NUM("Area m²","area",u,0.1)+NUM("Height m","height",u,0.1)+NUM("Start level %","L0",u,5)+NUM("Start temp. °C","T0",u,5)+NUM("Gas pressure barg","Pg",u,0.5)+NUM("Jacket UA kW/K","UA",u,0.5)+NUM("Jacket volume L","Vj",u,10)+NUM("Mixing time s","tmix",u,1));
+ case"column":return`<div class="sub">TRAYS</div>`+NUM("Trays","N",u,1)+NUM("Feed tray, from the top","nf",u,1)+NUM("Control tray, from the top","ct",u,1)+MORE(NUM("Diameter m","D",u,0.1)+NUM("Weir height m","hw",u,0.01)+NUM("Tray spacing m","ts",u,0.05)+NUM("Tray efficiency (Murphree)","E",u,0.05)+NUM("Top pressure barg","Pt",u,0.1)+NUM("Pressure drop per tray bar","dp",u,0.001)+NUM("Reboiler max kW","Qmax",u,10)+NUM("Condenser max kW","Qcmax",u,10)+NUM("Subcooling of the reflux K","sub",u,1)+NUM("Largest reflux L/s","Rmax",u,0.05)+NUM("Reflux drum L","Vd",u,10)+NUM("Sump height m","hs",u,0.1)+NUM("Start level of the sump %","L0",u,5)+NUM("Start level of the drum %","D0",u,5)+NUM("Start temp. °C","T0",u,5)+startHTML(u));
  case"drum":return MORE(NUM("Capacity L/bar","C",u,10)+NUM("MAWP barg","mawp",u,0.5));
  case"valve":return(u.p.st==="check"?"":MORE(NUM(szL(),"Gmax",u,stepOf(u.p.Gmax))+(MANV.has(u.p.st)?"":SEL("Trim","ch",u,[["lin","Linear"],["eq","Equal %"]])+SEL("Fail","fail",u,[["FC","Fail closed"],["FO","Fail open"]]))+(u.p.st==="orifice"?"":DNUM("Stroke time s","stroke",u,1))));
  case"psv":return NUM(u.p.st==="prv"?"Outlet barg":"Set barg","set",u,0.5)+MORE(NUM(szL(),"Gmax",u,1));
@@ -163,7 +167,7 @@ export function designHTML(u){/* build-only settings */
  case"heater":case"furnace":return MORE(NUM("Max kW","Qmax",u,100)+(u.type==="furnace"&&u.p.fuel?NUM("Fuel at full firing L/s","Ffull",u,0.1)+NUM("Burner pressure barg","Pburn",u,0.1):"")+DNUM("Liquid held L","vol",u,10));
  case"cooler":return MORE(NUM("Coolant °C","Tcw",u,5)+NUM("Effectiveness","eff",u,0.05));
  case"filter":return MORE(NUM("Size L/s·bar","G",u,5)+NUM("Fouling","foul",u,0.5));
- case"tx":{const V=VARS[u.p.v];return`<div class="row"><label>On</label><b class="tune">${esc(targetName(u))}</b></div><div class="btns">${BT("reatt","Re-attach")}</div>`+
+ case"tx":{const V=VARS[u.p.v],tg=unitBy(ui.fs,u.p.tg);return`<div class="row"><label>On</label><b class="tune">${esc(targetName(u))}</b></div><div class="btns">${BT("reatt","Re-attach")}</div>`+(tg&&tg.type==="column"?SEL("Where on the column","at",{...u,p:{...u.p,at:u.p.at||(u.p.v==="L"?"bot":"top")}},u.p.v==="L"?[["drum","Reflux drum"],["bot","Sump"]]:[["drum","Reflux drum"],["top","Top tray"],["ctl","Control tray"],["bot","Sump"]]):"")+
   `<div class="sub">ALARMS ${esc(unU(V.u))}</div>`+OPT("HH","hh",u,qOfUnit(V.u))+OPT("H","h",u,qOfUnit(V.u))+OPT("L","l",u,qOfUnit(V.u))+OPT("LL","ll",u,qOfUnit(V.u))+`<div class="btns">${BT("alm","Alarm settings…")}</div>`+
   MORE(NUM("Range low","lo",u,stepOf(u.p.hi),false,qOfUnit(V.u))+NUM("Range high","hi",u,stepOf(u.p.hi),false,qOfUnit(V.u))+(varsOf(u).length>1?SEL("Measures","v",u,varsOf(u).map(v=>[v,VARS[v].n])):"")+`<div class="btns">${BT("arange","Auto range")}</div><div class="sub">SIGNAL</div>`+(scn()?"":SNUM("Noise % of range","noise",u,0.1)+SNUM("Dead time s","dead",u,5))+SNUM("Damping s","damp",u,1))}
  case"pid":return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",{...u,p:{...u.p,trk:u.p.trk!==false}}));

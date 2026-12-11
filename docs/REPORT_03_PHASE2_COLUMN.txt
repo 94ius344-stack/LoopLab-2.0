@@ -1,0 +1,94 @@
+LOOPLAB 2.0: REPORT 3 OF THE NIGHT WORK - PHASE 2, DISTILLATION COLUMN
+© 2026 Nour Mustafa. All rights reserved.
+Date: 11 December 2026. Version in progress: 2.0.0-beta.15.
+
+
+1. WHAT WAS BUILT
+
+A new unit, "Distillation column", in the Vessels group of the equipment library.
+One symbol holds the whole column: trays, reboiler, condenser and reflux drum.
+
+Connections:
+- Feed in (left side). Distillate out (from the drum). Bottoms out (from the sump).
+- Three signal inputs: reboiler duty, reflux flow, condenser cooling.
+  Without a wire, a slider in the properties panel sets each one.
+
+Settings (properties panel, Build mode): number of trays (2 to 40), feed tray, control tray, diameter, weir height,
+tray spacing, tray efficiency, top pressure, pressure drop per tray, reboiler and condenser size, subcooling,
+largest reflux, drum size, sump height, start levels, start temperature, start composition.
+
+What the operator sees: top and bottom temperature, reboiler duty, reflux, drum and sump level, alcohol in the
+distillate and the bottoms, condenser duty, boil-up, vapour load, and a live table of every tray (temperature and
+alcohol content). Warnings in words: near flooding, liquid backing up, reboiler dry, condenser overloaded.
+
+Transmitters attach to the column and have a new setting "Where on the column": reflux drum, top tray, control tray
+or sump. All points can be used in events and assignment objectives. Reboiler energy is counted in the cost meter.
+
+New example "Ethanol-water distillation column" (library, Separation): a tray temperature sets the reboiler duty;
+two level loops hold the drum and the sump. Six disturbance buttons: feed flow, richer feed, less and more reflux,
+loss of condenser cooling, a new tray set point.
+
+New substance: methanol (PubChem CID 887, CH4O, 32.042 g/mol, checked on PubChem).
+
+
+2. THE SCIENCE (details and sources in docs/COLUMN_MODEL.md)
+
+Every tray is a real stage with its own liquid, temperature and pressure, not a shortcut formula.
+- Equilibrium: modified Raoult law with UNIFAC activity coefficients (published group parameters, six papers from
+  1979 to 2003), Antoine vapour pressures (NIST WebBook; water uses LoopLab's own constants).
+- Energy balance on every tray: a cold column warms tray by tray from the bottom; a cold reflux condenses vapour on
+  the top tray; salt in the feed raises the boiling point.
+- Tray hydraulics: Francis weir formula, so tray holdups change with the liquid load and liquid takes time to reach
+  the bottom (a real lag for level and temperature control).
+- Murphree tray efficiency. Pressure rises down the column.
+- Heat data: heats of vaporisation and liquid heat capacities from the NIST WebBook.
+
+Model checked against measured data:
+- Water boils at 100.00 C, ethanol at 78.30 C (measured 78.35), methanol at 64.55 C (measured 64.65).
+- Ethanol-water azeotrope: model 0.894 mol/mol at 78.06 C; measured 0.894 at 78.15 C. The column therefore cannot
+  make distillate purer than the azeotrope, as in reality.
+- Heat of vaporisation of ethanol 38.55 kJ/mol (NIST 38.56).
+
+Only water, ethanol and methanol evaporate. Other dissolved substances (salt, acids, bases) stay in the liquid and
+leave with the bottoms. The full list of what is not modelled is in docs/COLUMN_MODEL.md section "Not modelled"
+(entrainment and weeping, pressure build-up, reactions on trays, foaming; volumes at 1 kg/L as everywhere in LoopLab).
+
+
+3. ENGINE CHANGES
+
+The column needed three new optional hooks in the equipment interface (docs/EQUIPMENT_INTERFACE.md):
+- avail: the flow solver never takes more from the drum or the sump than they hold;
+- outlet: distillate and bottoms leave with different temperature and composition;
+- read: transmitters and points read a chosen place on the column.
+Existing equipment does not use them, so nothing else changes.
+
+
+4. HOW IT WAS CHECKED
+
+New file tests/column.test.js, 8 tests, all pass:
+- boiling points, heats of vaporisation, azeotrope, boiling point elevation by salt;
+- a column with level control for 40 min: mass balance closes to 1 part in a million; ethanol and salt balances
+  close to 0.1 % (the test samples the outlet once per step while the column works in two substeps);
+- ethanol goes up, water and salt go down; the top is colder than the bottom; salt never reaches the distillate;
+- more reflux at the same duty gives purer distillate, never past the azeotrope;
+- a cold column without duty does not boil; with duty the sump boils first while the top is still cold;
+- without condenser cooling the vapour is vented and the empty drum gives no distillate; no negative amounts;
+- transmitters read the drum, the sump and the control tray; all points give numbers; a saved and reopened
+  project keeps the column and the transmitter location.
+tests/equipment.test.js updated (the registry now has three modules; three new hooks allowed). No test removed.
+
+v1 regression fingerprint: the 16 existing examples are identical to the last digit. The fingerprint file is
+longer by one entry, the new column example.
+
+By hand in the app (built-in browser): added a column from the library; opened the new example; it runs with all
+three loops in AUTO; the properties panel shows the tray profile. No errors in the browser console.
+Example result after 80 minutes: control tray 97.0 C on set point, distillate 65 mol % alcohol, bottoms 0.03 %.
+
+Speed: one hour of simulated time of the example takes about 5 s on this PC (about 1.4 ms per step).
+
+Full test suite: see section 5.
+
+
+5. TEST RESULT
+Full suite: 610 tests, 610 pass, 0 fail (602 after phase 1 + 8 new). No test was removed.
+

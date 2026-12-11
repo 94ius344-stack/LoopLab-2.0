@@ -108,10 +108,12 @@ export function segmentFlows(segs) {
 export function balanceFlows(fs, cmp, dt) {
  const { segs, juncs, io } = cmp, sum = L => L.reduce((a, g) => a + g.F, 0);
  const cut = (L, f) => { for (const g of L) if (g.F > 0) { g.cap = g.F * f; g.starved = true; for (const it of g.items) if (it.el && (it.el.type === "pump" || it.el.type === "comp") && pumpRunning(it.el)) it.el.s.dry = true } };
+ const held = fs.units.map(u => [u, equip(u.type)]).filter(([u, m]) => m && m.avail && io[u.id].outs.length);   // nodes with a holdup per outlet (column), in every model
  const ves = cmp.model.dyn ? fs.units.filter(u => (u.type === "tank" || u.type === "drum" || u.type === "cstr") && io[u.id].outs.length) : [];
  for (let k = 0; k < juncs.length + 3; k++) {
   let again = false;
   for (const u of ves) { const have = Math.max(0, u.type !== "drum" ? u.s.V : u.p.C * (u.s.P - 0.05)) / dt, out = sum(io[u.id].outs); if (out > have * (1 + 1e-9) + 1e-9) { cut(io[u.id].outs, have / out); again = true } }
+  for (const [u, m] of held) for (const port of new Set(io[u.id].outs.map(g => g.a.port))) { const L = io[u.id].outs.filter(g => g.a.port === port), have = m.avail(u, port) / dt, out = sum(L); if (out > have * (1 + 1e-9) + 1e-9) { cut(L, have / out); again = true } }
   for (const j of juncs) {
    const i = sum(io[j.id].ins), o = sum(io[j.id].outs);
    if (j.s.P <= 0.0101 && o > i * (1 + 1e-6) + 1e-6) { cut(io[j.id].outs, i / o); again = true }
