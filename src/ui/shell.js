@@ -41,12 +41,12 @@ const RIBBON = [
 const usual = x => !x.open ? "start" : x.asg ? x.exam ? "examd" : "assign" : x.exam ? "exams" : x.task ? "learn" : x.build ? "build" : "sim";
 const place = x => !x.open ? "start" : x.asg ? x.exam ? "examd" : "asg" : x.exam ? "exam" : x.task ? "task" : x.draw ? "draw" : x.build ? "build" : "run";
 const tabsFor = x => RIBBON.filter(T => !T.show || T.show(x));
-const ITEM = g("Item", "u.props", "edit.rename", "edit.flip", "edit.duplicate", "edit.delete");
+const ITEM = g("Item", "u.props", "edit.rename", "edit.flip", "edit.larger", "edit.smaller", "edit.duplicate", "edit.delete");
 const faultG = type => scn() ? null : g("Faults", ...Object.entries(FAULTS).filter(([, f]) => f.on === type).map(([k]) => `fault.${k}`), "fault.repair");
 /** Contextual tab for the current selection, or null. */
 function ctxTab(x) { const T = ctxOf(x); if (T) T.groups = T.groups.filter(Boolean); return T }
 function ctxOf(x) {
- if (x.msel.length) return { id: "ctx", t: `Arrange (${x.msel.length + 1})`, groups: [g("Align", "arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom"), g("Space", "arr.distH", "arr.distV"), g("Edit", "edit.copy", "edit.duplicate", "edit.flip", "edit.delete")] };
+ if (x.msel.length) return { id: "ctx", t: `Arrange (${x.msel.length + 1})`, groups: [g("Align", "arr.left", "arr.center", "arr.right", "arr.top", "arr.middle", "arr.bottom"), g("Space", "arr.distH", "arr.distV"), g("Edit", "edit.copy", "edit.duplicate", "edit.flip", "edit.larger", "edit.smaller", "edit.delete")] };
  const u = x.unit; if (!u) return null;
  if (u.type === "pid") return { id: "ctx", t: "Controller", groups: [g("Mode", L("ctl.man"), L("ctl.auto"), L("ctl.cas")), g("Set point", L("ctl.sp"), "ctl.op"), g("Tuning", L("ctl.tune"), "ctl.tuning", "ctl.reverse", "ctl.direct"), faultG("pid"), ITEM] };
  if (u.type === "valve") return { id: "ctx", t: "Valve", groups: [g("Characteristic", "v.lin", "v.eq"), g("Fail action", "v.fc", "v.fo"), g("Sizing", "v.size"), faultG("valve"), ITEM] };
@@ -156,7 +156,7 @@ $("cv").addEventListener("contextmenu", e => {
  else if (st && !un) import("./edit.js").then(m => m.select({ s: st.dataset.s })); else if (sg && !un) import("./edit.js").then(m => m.select({ g: sg.dataset.g }));
  setTimeout(() => {
   const x = ctx(), u = x.unit; let ids;
-  if (un) { ids = ["u.props", "edit.rename", "edit.copy", "edit.cut", "edit.duplicate", "edit.flip", "edit.delete"];
+  if (un) { ids = ["u.props", "edit.rename", "edit.copy", "edit.cut", "edit.duplicate", "edit.flip", "edit.larger", "edit.smaller", "edit.delete"];
    if (u && u.type === "pid") ids = ["ctl.man", "ctl.auto", "ctl.cas", "ctl.sp", "ctl.tune", "|", ...ids];
    if (u && u.type === "tx") ids = ["u.trend", "|", ...ids];
    if (u && (u.type === "feed" || u.type === "product")) ids = ["u.spec", "|", ...ids];

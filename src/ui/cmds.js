@@ -7,7 +7,7 @@ import { ITEMS, SECTIONS } from "./library.js";
 import { ui, $, settings, building } from "./state.js";
 import { C, ctx, R, need, WHY, poke } from "./registry.js";
 import { align, distribute, ALIGN, extract, paste } from "../app/arrange.js";
-import { snap, undo, redo, changed, select, setSel, selectedUnits, ensureVisible, viewCenter } from "./edit.js";
+import { snap, undo, redo, changed, select, setSel, selectedUnits, ensureVisible, viewCenter, resizeUnits } from "./edit.js";
 import { del, smartAdd, pill } from "./build.js";
 import { selectedLinks } from "./edit.js";
 import { boxFor, compile, run, utilOff } from "../engine.js";
@@ -82,6 +82,8 @@ add({ id: "edit.cut", label: "Cut", group: "Edit", icon: "cut", keys: "Ctrl+X", 
 add({ id: "edit.paste", label: "Paste", group: "Edit", icon: "paste", keys: "Ctrl+V", run: () => pasteClip(), when: need(R.build, () => ui.clip && ui.clip.units.length ? true : "Copy units first (Ctrl+C)") });
 add({ id: "edit.duplicate", label: "Duplicate", group: "Edit", icon: "dup", keys: "Ctrl+D", desc: "Copy the selected units, with the connections between them, next to the originals.", run: () => { ui.clip = extract(ui.fs, selectedUnits().map(u => u.id)); pasteClip(60, 60) }, when: need(R.build, x => x.unit || x.msel.length ? true : WHY.unit) });
 add({ id: "edit.rename", label: "Rename tag", group: "Edit", icon: "rename", keys: "F2", run: () => { shell.showPanel("properties"); setTimeout(() => { const i = document.querySelector("#insp input.tg"); if (i) { i.focus(); i.select() } }, 30) }, when: need(R.build, R.unit) });
+add({ id: "edit.larger", label: "Larger symbol", group: "Edit", icon: "grow", words: "size bigger scale symbol", desc: "Draws the selected symbols one size larger, up to 200 %. Drawing only: the plant behaves the same.", run: () => resizeUnits(selectedUnits(), 1), when: need(canEdit, ownSel, x => x.unit || x.msel.length ? true : WHY.unit) });
+add({ id: "edit.smaller", label: "Smaller symbol", group: "Edit", icon: "shrink", words: "size scale symbol", desc: "Draws the selected symbols one size smaller, down to 50 %. Drawing only: the plant behaves the same.", run: () => resizeUnits(selectedUnits(), -1), when: need(canEdit, ownSel, x => x.unit || x.msel.length ? true : WHY.unit) });
 add({ id: "edit.flip", label: "Flip", group: "Edit", icon: "flip", keys: "Ctrl+Shift+F", words: "mirror", run: () => { const L = selectedUnits(); snap(); L.forEach(u => { u.flip = !u.flip }); changed(true) }, when: need(canEdit, ownSel, x => x.unit || x.msel.length ? true : WHY.unit) });
 function pasteClip(dx, dy) {
  const c = ui.clip; if (!c || !c.units.length) return; snap();

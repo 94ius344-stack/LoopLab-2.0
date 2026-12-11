@@ -11,7 +11,7 @@ import { modeWhy } from "../control/pid.js";
 import { tuneAsync } from "../control/tune-client.js";
 import { ui, $, fmt, pd, rec, building } from "./state.js";
 import { midOf, sumF, outS } from "./canvas.js";
-import { snap, changed, select, selectedUnits, selectedLinks, drawing } from "./edit.js";
+import { snap, changed, select, selectedUnits, selectedLinks, drawing, resizeUnits, sizable } from "./edit.js";
 import { freshRange, targetName, startPick, done, addSensor, del, intoPipe } from "./build.js";
 import { toast } from "./sheets.js";
 import { materialOf, destOf, DESTS, setDesign, designOf, offDesign, toDesign, holdDesign, isStream, mixText, isEdited, PROPS } from "../core/materials.js";
@@ -28,6 +28,7 @@ import { reactionEditor } from "./reaction-editor.js";
 import { renameInRules } from "../core/rules.js";
 import { scn, board, renameWhy, mine, setWhy, opWhy, editWhy, addWhy, crewHTML, crewTo, crewLine, boardHero, boardLevel } from "./access.js";
 import { opOf } from "../scenarios/policy.js";
+import { SIZES, scaleOf } from "../core/types.js";
 const szL=()=>ui.fs&&modelOf(ui.fs).hyd==="sqrt"?"Size L/s at 1 bar":"Size L/s per bar";
 /* Build mode changes the design; while the plant runs only the operating value moves and the design is remembered. */
 function put(u,k,v){if(k==="sp"&&u.p.nosp)u.p.nosp=false;if(!isStream(u)||scn()){u.p[k]=v;return}if(building()){if(["F","P","T"].includes(k))setDesign(u,k,v);else u.p[k]=v;return}const keep=holdDesign(ui.fs);u.p[k]=v;keep()}
@@ -118,6 +119,8 @@ export const SEL=(l,k,u,opts)=>`<div class="row"><label>${l}</label><select data
 function startHTML(u){const q=u.s&&u.s.cq,has=q&&Object.values(q).some(v=>v>1e-9),w=setWhy(u,"comp0");if(!u.p.comp0&&!has)return"";return`<p class="note mu">At start: ${esc(compText(compOf({p:{comp:u.p.comp0}}))||"water")}.</p><div class="btns">${has?BT("c0","Start with the present contents","",!!w):""}${u.p.comp0?BT("c0x","Start with water","",!!w):""}</div>`}
 /* "More" stays open across redraws once opened, so that several settings can be entered one after the other */
 export const MORE=h=>h?`<details data-more${ui.more?" open":""}><summary>More</summary>${h}</details>`:"";
+/** Symbol size: drawing only, so the plant behaves the same at any size. */
+const sizeHTML=u=>{if(!sizable(u))return"";const s=scaleOf(u);return`<div class="row"><label>Symbol size</label><b class="tune">${Math.round(s*100)} %</b></div><div class="btns">${BT("scdn","− Smaller","",s<=SIZES[0])}${BT("scup","+ Larger","",s>=SIZES[SIZES.length-1])}</div>`};
 export const BT=(a,l,cls,dis)=>`<button data-act="${a}"${cls?` class="${cls}"`:""}${dis?" disabled":""}>${l}</button>`;
 export function stepOf(v){const a=Math.abs(v||0);return a>=200?10:a>=50?5:a>=10?1:a>=2?0.5:0.1}
 const tuneWhy=u=>scn()&&!mine(u)?opWhy("autotune")||setWhy(u,"kc"):scn()?opWhy("autotune"):"";
@@ -187,7 +190,7 @@ export function renderInsp(){const el=$("insp");if(!ui.fs||!ui.sel){el.innerHTML
   el.innerHTML=head(`${a&&a.tag} → ${b&&b.tag}`,"Signal")+`<div class="ib2">${B||!editWhy(g)?`<div class="btns">${BT("del","Delete","bad")}</div>`:""}</div>`;return}
  const u=unitBy(ui.fs,ui.sel.u);if(!u){el.innerHTML="";return}
  el.innerHTML=head(u.tag,typeName(u),true)+`<div class="ib2"><div id="live">${drawing()||TYPES[u.type].draw?"":heroHTML()}</div>`+
-  (drawing()||TYPES[u.type].draw?"":opHTML(u))+(B||(mine(u)&&!editWhy(u))?(drawing()&&!TYPES[u.type].draw?`<p class="note mu">Part of a drawing. Make it a simulation in the Build tab to give it values.</p>`:designHTML(u))+(hasNozzles(u)?`<div class="sub">NOZZLES</div><p class="note mu">Release a pipe anywhere on the shell, or move a nozzle by dragging it.</p><div class="btns">${BT("noz",ui.noz===u.id?"Done":"Move nozzles",ui.noz===u.id?"on":"")}${u.np?BT("noz0","Reset positions"):""}</div>`:"")+`<div class="btns">${u.type==="note"||u.type==="area"?"":BT("flip","⇋ Flip")}${BT("del","Delete","bad")}</div>`:runHTML(u))+(scn()?crewHTML(u):"")+`</div>`}
+  (drawing()||TYPES[u.type].draw?"":opHTML(u))+(B||(mine(u)&&!editWhy(u))?(drawing()&&!TYPES[u.type].draw?`<p class="note mu">Part of a drawing. Make it a simulation in the Build tab to give it values.</p>`:designHTML(u))+(hasNozzles(u)?`<div class="sub">NOZZLES</div><p class="note mu">Release a pipe anywhere on the shell, or move a nozzle by dragging it.</p><div class="btns">${BT("noz",ui.noz===u.id?"Done":"Move nozzles",ui.noz===u.id?"on":"")}${u.np?BT("noz0","Reset positions"):""}</div>`:"")+sizeHTML(u)+`<div class="btns">${u.type==="note"||u.type==="area"?"":BT("flip","⇋ Flip")}${BT("del","Delete","bad")}</div>`:runHTML(u))+(scn()?crewHTML(u):"")+`</div>`}
 let crewSig="";
 export function liveInsp(){const r=scn();if(r){const s=(r.crew?r.crew.tag+r.crew.until:"")+r.reports.length;if(s!==crewSig){crewSig=s;const a=document.activeElement;if(!(a&&a.closest&&a.closest("#insp")&&a.tagName==="INPUT"))renderInsp();else crewSig=""}const c=$("crewS");if(c)c.textContent=crewLine()}
  if(!ui.sel)return;const e=$("live");if(e)e.innerHTML=heroHTML();if(whyOn&&$("whyR")&&ui.sel.u){const w=unitBy(ui.fs,ui.sel.u);if(w&&w.type==="cstr")$("whyR").innerHTML=whyHTML(w)}const u=ui.sel.u&&unitBy(ui.fs,ui.sel.u);/* a controller that went to MAN by itself (bad measurement) */if(u&&u.type==="pid"){const m=document.querySelector('#insp [data-m].on'),a=document.activeElement;if(m&&m.dataset.m!==u.p.mode&&!(a&&a.closest&&a.closest("#insp")&&a.tagName==="INPUT"))renderInsp()}if(u&&u.type==="trip"){const r=document.querySelector('#insp [data-act="reset"]');if(r)r.disabled=!u.s.tr||u.s.hit}}
@@ -212,7 +215,7 @@ ins.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!ui.f
 /** Actions on the selected item. Used by the Properties panel buttons and by ribbon commands (one implementation). */
 /* What each action changes, so that ribbon, menu, shortcut and panel all meet the same rule in a scenario. */
 const ACT_F={mode:["mode"],reset:["tr","s"],esd:["on"],dsgn:["F","P","T"],xvo:["open"],xvc:["open"]};
-function actWhy(a,u,d){if(!scn()||!u)return"";if(a==="tune")return tuneWhy(u);if(a==="set")return setWhy(u,d.k);if(ACT_F[a])return setWhy(u,...ACT_F[a]);if(["flip","arange","reatt","zero"].includes(a))return editWhy(u);return["rdnew","repair","clean"].includes(a)?"The field crew does this: see Properties":""}
+function actWhy(a,u,d){if(!scn()||!u)return"";if(a==="tune")return tuneWhy(u);if(a==="set")return setWhy(u,d.k);if(ACT_F[a])return setWhy(u,...ACT_F[a]);if(["flip","scdn","scup","arange","reatt","zero"].includes(a))return editWhy(u);return["rdnew","repair","clean"].includes(a)?"The field crew does this: see Properties":""}
 export function inspAct(a,u,d={}){
  {const w=actWhy(a,u,d);if(w){toast(w,"w");return}}
  if(a==="close")select(null);
@@ -220,6 +223,7 @@ export function inspAct(a,u,d={}){
  else if(a==="noz"&&u){ui.noz=ui.noz===u.id?null:u.id;ui.dirty=true;renderInsp()}
  else if(a==="noz0"&&u){snap();delete u.np;changed(true)}
  else if(a==="flip"&&u){snap();u.flip=!u.flip;changed(true)}
+ else if((a==="scdn"||a==="scup")&&u){resizeUnits([u],a==="scup"?1:-1)}
  else if(a==="trend"&&u){ui.fs.trend=ui.fs.trend||[];const i=ui.fs.trend.indexOf(u.id);i>=0?ui.fs.trend.splice(i,1):ui.fs.trend.push(u.id);ui.mod=true;renderInsp()}
  else if(a==="mode"&&u){const w=modeWhy(u,d.m,ui.fs.signals.some(g=>g.b[0]===u.id&&g.b[1]==="sp"));if(w){toast(w,"w");const i=$("insp").querySelector('input[data-k="sp"]');if(i)i.focus();return}u.p.mode=d.m;u.s.shed=false;mark(`${u.tag} ${u.p.mode}`);changed(true)}
  else if(a==="tune"&&u){const t0=$("tuneR");if(t0)t0.textContent="tuning…";toast(`${u.tag} · tuning…`);setTimeout(async()=>{const f0=ui.fs;const r=await tuneAsync(ui.fs,u.id);if(ui.fs!==f0)return;if(r.err){const te=$("tuneR");if(te)te.textContent=r.err;toast(`${u.tag}: ${r.err}`,"w");return}Object.assign(u.p,{action:r.action,kc:+r.kc.toFixed(2),ti:+r.ti.toFixed(1),td:0});if(u.p.mode==="MAN"&&!u.p.nosp)u.p.mode="AUTO";u.p.cm=true;u.s.tune=r;changed(true);toast(`${u.tag} ✓ Kc ${u.p.kc} · Ti ${u.p.ti}s${u.p.nosp?". Now enter SP and switch to AUTO":""}`)},30)}

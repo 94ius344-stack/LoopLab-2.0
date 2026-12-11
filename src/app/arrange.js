@@ -48,7 +48,7 @@ export function extract(fs, ids) {
     copied with them (remapped), otherwise they keep measuring the original target. */
 export function paste(fs, clip, dx, dy, add) {
  const map = {}, smap = {}, made = [];
- for (const u of clip.units) { const n = add.addUnit(fs, u.type, g(u.x + dx), g(u.y + dy), JSON.parse(JSON.stringify(u.p))); n.flip = !!u.flip; map[u.id] = n; made.push(n) }
+ for (const u of clip.units) { const n = add.addUnit(fs, u.type, g(u.x + dx), g(u.y + dy), JSON.parse(JSON.stringify(u.p))); n.flip = !!u.flip; if (u.sc) n.sc = u.sc; map[u.id] = n; made.push(n) }
  for (const s of clip.streams) { const n = add.addStream(fs, map[s.a[0]], s.a[1], map[s.b[0]], s.b[1]); smap[s.id] = n.id }
  for (const x of clip.signals) add.addSignal(fs, map[x.a[0]], x.a[1], map[x.b[0]], x.b[1]);
  for (const n of made) if (n.type === "tx" && n.p.tg) { if (map[n.p.tg]) n.p.tg = map[n.p.tg].id; else if (smap[n.p.tg]) n.p.tg = smap[n.p.tg]; else if (!fs.units.some(u => u.id === n.p.tg) && !fs.streams.some(s => s.id === n.p.tg)) n.p.tg = null }

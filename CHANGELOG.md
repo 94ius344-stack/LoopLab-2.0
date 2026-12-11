@@ -4,6 +4,8 @@
 
 ### Test release 2.0.0-beta.12 (2026-12-11)
 
+- Symbol size (Properties › Symbol size, or Larger / Smaller symbol in the right-click menu): 50 to 200 % per symbol. The symbol, its ports and its pipes scale; the model does not read it, so the plant behaves the same. Text, areas and arrows keep their own size settings. Saved with the project (`sc`).
+
 - New logo (brand/): the word drawn from circles and lines, the two o's as instrument bubbles joined by a signal line. It replaces the old ring in the title bar, the start screen and About (ui/logo.js, colour --brand). Letters in the text colour, the second o and the signal line in the app blue. The app icon and favicon are now the two o's on a dark tile (packaging/make-icon.ps1).
 
 - Acid and base neutralise wherever they meet: in a mixer, a tee, a tank or the reactor. HCl + NaOH and H₂SO₄ + 2 NaOH, as data with their source. The heat (−55.8 kJ per mol water, from CODATA formation enthalpies) warms the liquid.

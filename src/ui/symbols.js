@@ -4,13 +4,16 @@ import { clamp, vmax } from "../engine.js";
 /* ISA-style symbols. Colours come from CSS classes (css/style.css → tokens.css). The parts that show a state carry an id
    (pb-, vb-, fb-, fz-, hz-) and get data-st from canvas.js setS. Port positions are those of core/types.js: change a drawing, never a port. */
 import { materialOf, DESTS } from "../core/materials.js";
+import { scaleOf } from "../core/types.js";
 export const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export const numOf=tag=>{const m=/^([A-Za-z]+)-?(.*)$/.exec(tag||"");return m?[m[1],m[2]]:[String(tag||""),""]};
 const BODY="M-14 -9V9L14 -9V9Z";
 const HAND=`<path class="ln" d="M0 0V-14M-8 -14H8"/>`;
 const DIAPH=`<path class="ln" d="M0 0V-12"/><path class="eq" d="M-10 -12a10 8 0 0 1 20 0z"/>`;
 let clipN=0;
-export function unitSvg(u,live,icon,sheet){const id=k=>live?` id="${k}-${u.id}"`:"";const f=u.flip?-1:1;const[t0,t1]=numOf(u.tag);const P=u.p||{},st=P.st||"";
+/** A unit's symbol, drawn at its symbol size (scaleOf). */
+export function unitSvg(u,live,icon,sheet){const s=icon?1:scaleOf(u),r=symbolSvg(u,live,icon,sheet);return s===1?r:`<g transform="scale(${s})">${r}</g>`}
+function symbolSvg(u,live,icon,sheet){const id=k=>live?` id="${k}-${u.id}"`:"";const f=u.flip?-1:1;const[t0,t1]=numOf(u.tag);const P=u.p||{},st=P.st||"";
  const lab=(y,cls)=>icon?"":`<text class="${cls||"lbl"}" y="${y}" text-anchor="middle">${esc(u.tag)}</text>`;
  const val=y=>icon?"":`<text class="val"${live?` id="vt-${u.id}"`:""} y="${y}" text-anchor="middle"></text>`;
  const tagIn=(y0,sz)=>icon?`<text y="3.5" text-anchor="middle" class="ico">${esc(t0)}</text>`:`<text y="${y0}" text-anchor="middle" class="ico">${esc(t0)}</text><text y="${y0+10}" text-anchor="middle" class="ino">${esc(t1)}</text>`;

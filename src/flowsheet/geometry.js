@@ -2,16 +2,16 @@
    LoopLab — Process Control Training & Simulation. */
 /* Layout geometry: port positions, bounding boxes, orthogonal pipe routing. No physics here. */
 import { clamp } from "../core/constants.js";
-import { TYPES, MANV, boxFor } from "../core/types.js";
+import { TYPES, MANV, boxFor, scaleOf } from "../core/types.js";
 import { unitBy } from "../core/model.js";
 
 /** Visible ports of a unit in world coordinates, with outward normal (nx, ny). */
 export function ports(u) {
- const T = TYPES[u.type], f = u.flip ? -1 : 1, [x0, y0, x1, y1] = T.box, at = u.np || {};
+ const T = TYPES[u.type], f = u.flip ? -1 : 1, s = scaleOf(u), [x0, y0, x1, y1] = T.box, at = u.np || {};
  return T.ports.filter(p => !(u.type === "tank" && p[0] === "q" && !u.p.heater) && !(u.type === "valve" && (p[0] === "op" || p[0] === "ts") && MANV.has(u.p.st)) && !(u.type === "tx" && p[0] === "out" && u.p.ind) && !(u.type === "pump" && p[0] === "op" && u.p.st === "pd") && !(u.type === "furnace" && (p[0] === "q" ? u.p.fuel : !u.p.fuel && (p[0] === "fuel" || p[0] === "fl"))) && !(p[0] === "q" && u.p.ctl === "T" && (u.type === "furnace" || u.type === "heater" || u.type === "cooler" || u.type === "tank"))).map(([n, dx, dy, k, d]) => {
   if (at[n]) [dx, dy] = at[n];                                          // nozzle moved by the user (drawing only)
   const ds = [[Math.abs(dx - x0), -1, 0], [Math.abs(dx - x1), 1, 0], [Math.abs(dy - y0), 0, -1], [Math.abs(dy - y1), 0, 1]].sort((a, b) => a[0] - b[0])[0];
-  return { n, x: u.x + dx * f, y: u.y + dy, k, d, nx: ds[1] * f, ny: ds[2] }
+  return { n, x: u.x + dx * s * f, y: u.y + dy * s, k, d, nx: ds[1] * f, ny: ds[2] }
  })
 }
 export function portOf(u, n) { return ports(u).find(p => p.n === n) }
@@ -52,6 +52,6 @@ export const hasNozzles = u => u.type === "tank" || u.type === "cstr" || u.type 
 /** Nearest allowed nozzle position [dx, dy] on the shell for a world point. */
 export function shellAt(u, x, y) {
  const [x0, y0, x1, y1] = TYPES[u.type].box, f = u.flip ? -1 : 1, g = v => Math.round(v / 10) * 10, sx = u.type === "drum" ? 0 : x1 - 20, sy = u.type === "drum" ? y1 - 25 : y1 - 20;
- const px = (x - u.x) * f, py = y - u.y, c = [[x0, clamp(g(py), -sy, sy)], [x1, clamp(g(py), -sy, sy)], [clamp(g(px), -sx, sx), y0], [clamp(g(px), -sx, sx), y1]];
+ const s = scaleOf(u), px = (x - u.x) * f / s, py = (y - u.y) / s, c = [[x0, clamp(g(py), -sy, sy)], [x1, clamp(g(py), -sy, sy)], [clamp(g(px), -sx, sx), y0], [clamp(g(px), -sx, sx), y1]];
  return c.sort((a, b) => Math.hypot(a[0] - px, a[1] - py) - Math.hypot(b[0] - px, b[1] - py))[0]
 }

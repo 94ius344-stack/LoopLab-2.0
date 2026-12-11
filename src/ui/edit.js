@@ -15,8 +15,12 @@ import { toast } from "./sheets.js";
 import { poke } from "./registry.js";
 import { scn, sync, editable, mine } from "./access.js";
 import { isSpecified } from "../core/materials.js";
+import { SIZES, scaleOf } from "../core/types.js";
 
 /** Records the sheet before an edit (one undo step). */
+/** Next symbol size up (dir 1) or down (-1) for each unit that has one. Drawing only. Returns false when none can change. */
+export const sizable=u=>u.type!=="note"&&u.type!=="area"&&u.type!=="arrow";
+export function resizeUnits(L,dir){const nx=u=>{const c=scaleOf(u);return dir>0?SIZES.find(v=>v>c+1e-9):[...SIZES].reverse().find(v=>v<c-1e-9)};const M=L.filter(u=>sizable(u)&&nx(u)!==undefined);if(!M.length)return false;snap();for(const u of M){const v=nx(u);if(v===1)delete u.sc;else u.sc=v}changed(true);return true}
 export function snap(){ui.undoS.push(serT(ui.fs));if(ui.undoS.length>60)ui.undoS.shift();ui.redoS=[];ui.mod=true;updUndo()}
 export function updUndo(){poke()}
 export function restore(json){const old=ui.fs,nf=JSON.parse(json),run=!building()&&scn();nf.t=old.t;nf.ev=old.ev;nf.scn=nf.scn||old.scn;

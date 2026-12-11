@@ -81,6 +81,7 @@ export function sanitize(raw, opts = {}) {
   if (r.type === "cstr" && p.rx === "user") { const d = cleanRxd(r.p && r.p.rxd); if (d && userReaction(d).R) p.rxd = d; else { p.rx = ""; drop++ } }   // a reaction of the user's own, checked again
   else if (r.type === "cstr" && p.rx && !Object.hasOwn(REACTIONS, p.rx)) { p.rx = ""; drop++ }
   ids.add(r.id); const nu = { id: r.id, type: r.type, x: Math.round(+r.x), y: Math.round(+r.y), flip: !!r.flip, tag: String(r.tag || r.type).slice(0, 24), p, s: {} }; f.units.push(nu);
+  if (isFinite(+r.sc) && +r.sc !== 1) nu.sc = clamp(+r.sc, 0.5, 2);   // symbol size, drawing only
   if (r.np && typeof r.np === "object" && hasNozzles(nu)) { const np = {}, [x0, y0, x1, y1] = TYPES[r.type].box; for (const q of TYPES[r.type].ports) { const v = r.np[q[0]]; if (q[3] === "p" && Array.isArray(v) && isFinite(+v[0]) && isFinite(+v[1])) np[q[0]] = [clamp(+v[0], x0, x1), clamp(+v[1], y0, y1)] } if (Object.keys(np).length) nu.np = np }
  }
  const pOK = (id, n, k) => { const u = f.units.find(x => x.id === id); return u && TYPES[u.type].ports.some(q => q[0] === n && q[3] === k) }; const sids = new Set();

@@ -54,7 +54,7 @@ function put(fs, run, d) {
  fs.units = fs.units.filter(u => now.has(u.id) || !isOwn(run, u.id));
  for (const u of d.units) {
   const o = unitBy(fs, u.id); if (!o) { fs.units.push({ ...u, s: {} }); continue } if (o.type !== u.type) continue;
-  const own = isOwn(run, o.id); if (own) { o.p = { ...u.p }; o.x = u.x; o.y = u.y; o.flip = u.flip; if (u.np) o.np = u.np }
+  const own = isOwn(run, o.id); if (own) { o.p = { ...u.p }; o.x = u.x; o.y = u.y; o.flip = u.flip; if (u.sc) o.sc = u.sc; else delete o.sc; if (u.np) o.np = u.np }
   else for (const f in u.p) if (u.p[f] !== o.p[f] && (f in o.p || f === "damp") && !canSet(run.policy, o, f, "p")) o.p[f] = u.p[f]
  }
  fs.units.forEach(u => initState(u, true));

@@ -41,13 +41,17 @@ export const TYPES = {
  area:{n:"Area",cat:"draw",draw:true,pre:"AREA",box:[-120,-80,120,80],ports:[],p:{txt:"",w:240,h:160}},
  arrow:{n:"Arrow",cat:"draw",draw:true,pre:"ARW",box:[-50,-8,50,8],ports:[],p:{txt:"",w:100,rot:0}}
 };
-/** Symbol bounding box of a unit, unflipped. Drawing objects have a size of their own. */
+/** Symbol sizes a user can pick (Properties › Symbol size). Drawing only: the model never reads it. */
+export const SIZES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+/** Drawing scale of a unit's symbol. Text, areas and arrows have a size of their own and stay at 1. */
+export const scaleOf = u => u.type === "note" || u.type === "area" || u.type === "arrow" || !(+u.sc > 0) ? 1 : Math.min(2, Math.max(0.5, +u.sc));
+/** Symbol bounding box of a unit, unflipped, at its symbol size. Drawing objects have a size of their own. */
 export function boxFor(u) {
  const p = u.p || {};
  if (u.type === "area") { const w = (+p.w || 240) / 2, h = (+p.h || 160) / 2; return [-w, -h, w, h] }
  if (u.type === "arrow") { const a = (+p.rot || 0) * Math.PI / 180, w = (+p.w || 100) / 2, x = Math.abs(w * Math.cos(a)) + 8, y = Math.abs(w * Math.sin(a)) + 8; return [-x, -y, x, y] }
  if (u.type === "note") { const L = String(p.txt || "").split("\n"), s = +p.size || 14, w = Math.max(20, ...L.map(t => t.length * s * 0.3)) + 4, h = L.length * s * 0.65 + 3; return [-w, -h, w, h] }
- return TYPES[u.type].box
+ const s = scaleOf(u), b = TYPES[u.type].box; return s === 1 ? b : b.map(v => v * s)
 }
 
 /** Valve styles with no actuator (hand-operated or self-acting). */
