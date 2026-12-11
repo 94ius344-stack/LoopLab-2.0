@@ -1,0 +1,49 @@
+LoopLab 2.0 - Fix report: furnace consequences and water boiling
+Commit 81b4051, 2026-12-11
+
+WHAT WAS WRONG
+1. Furnace. With no charge flow and FSLL-101 bypassed, the fuel kept burning at full duty (5000 kW).
+   The coil temperature stopped at a hard 600 C limit and only OVERHEATED was shown.
+   Nothing else happened: no coking, no tube damage. A missing safeguard had no consequence.
+2. Heater. Water at 100 C left a heater as liquid at up to 400 C. Nothing boiled.
+
+WHAT IS FIXED (model "Boiling and coking")
+- Water boils at the boiling point of the line pressure and leaves as steam.
+  Test: 1 L/s water at 100 C, 1000 kW -> outlet 100 C, 44 % steam (1000/2257).
+  The mass flow stays 1 L/s: water that boils leaves as steam, it does not vanish.
+- Steam condenses again where it is cooled or meets a colder tank. The tank then boils off what is too much.
+- Too much heat makes superheated steam. Above 650 C the heater element burns out.
+- With no flow, held water boils away. The dry element then burns out.
+- Oil above 400 C cokes the coil. Less heat reaches the oil, the coil chokes, the tube wall runs hotter.
+- A furnace tube wall above 700 C ruptures. Duty is lost and no process flow passes.
+- A failed coil stays failed. The field crew repairs it: "Decoke and repair the coil" (furnace),
+  "Replace the element and clean the coil" (heater). Restart also clears it.
+- New alarms: BOILING, COKING, TUBE RUPTURED, ELEMENT BURNT OUT.
+  The operator alarm list shows them as "Liquid boils", "Coil is coking", "Furnace tube ruptured",
+  "Heater element burnt out".
+
+CDU-101 RESULT (checked in the app)
+- FSLL-101 in service, no flow: fuel cut, coil survives, no coke.
+- FSLL-101 bypassed, crude supply lost:
+  Coil is coking 14:27 -> Overheated 14:40 -> Furnace tube ruptured 14:42. Fuel still flows.
+
+WHERE IT APPLIES
+- New projects: on by default.
+- Any project: Simulation > Model options > Heaters and furnaces.
+- Examples, lessons, exams and saved projects keep their model. Their results did not change.
+  To see the consequence in CDU-101: Edit example, then switch the model on.
+
+CHECKS
+- npm test: 578 of 578 pass (11 new tests in tests/boiling.test.js).
+- The 45 accuracy-study values and all 16 examples after 600 s are identical to the previous commit.
+- App check: CDU-101 run in the browser, alarms and labels seen, no console errors.
+
+LIMITS (teaching approximations, not a design model)
+- Boiling point: Antoine equation. Latent heat: Watson correlation (-1.1 % at 5 bar(a)).
+- Coke rate and failure temperatures are chosen to show the consequence within minutes, in the right order.
+  They are not measured values for any furnace.
+- Not modelled: steam volume, two-phase pressure drop, vapour in pumps, the fire after a tube rupture.
+- TT-102 after the furnace keeps its last reading when nothing flows (stagnant line).
+- The Windows .exe is not rebuilt yet.
+
+Docs: docs/ENGINEERING_MODEL.md section 4 "Boiling and coking", CHANGELOG.md.
