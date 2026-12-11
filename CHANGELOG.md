@@ -10,6 +10,7 @@
 - Own reaction for a reactor (Properties › More › Own reaction…, Advanced). LoopLab checks the atoms, the amounts, the orders, the ranges, a source and that the reaction is not too fast to calculate. A reaction that passes is still marked as not checked by LoopLab.
 - Values that become invalid (not a number, or a negative amount) now stop the run with a message that names the equipment and the time, instead of being reset silently.
 - A mixer or tee in Run mode shows flow, temperature, pH, concentrations and the neutralisation heat. Before, its Properties were empty.
+- Sketch: draw freely on the sheet with a pen (Build › Sketch or View › Sketch), in Build and Run mode. Eraser, four colours, two widths, undo, clear, show or hide. The sketch is saved with the project and changes nothing in the plant: it takes no clicks, and the engine and checks never read it.
 - Equipment panel: a list with the sheet symbol, the name and the tag prefix. Group headers stay visible while the list scrolls. An opened group scrolls into view.
 - Fixed: a tank lost a small part of its dissolved amounts each step (500 mol sodium became 499.994). Amounts are now kept exactly.
 - Fixed: a substance that was only in a tank's start contents disappeared after the first step.

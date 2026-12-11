@@ -19,6 +19,7 @@ import { esc } from "./symbols.js";
 import { inspAct, renderInsp } from "./inspector.js";
 import { trySim, setMode, stepSim, drawTrend, drawScore } from "./sim.js";
 import { renderAll } from "./canvas.js";
+import { setInk, inkClear, inkShow, inkHidden, inkCount } from "./ink.js";
 import { checkIssues } from "./dock.js";
 import { ackAll, silence, alarmTable, showAlarmTab } from "./alarm-ui.js";
 import { alarmSystem } from "../safety/alarm-system.js";
@@ -213,6 +214,10 @@ for (const [p, d] of Object.entries(PANELS)) add({ id: `panel.${p}`, label: `${d
 add({ id: "view.zoomIn", label: "Zoom in", group: "View", icon: "zoomIn", keys: "Ctrl+=", run: () => zoomBy(1.25), when: R.open });
 add({ id: "view.zoomOut", label: "Zoom out", group: "View", icon: "zoomOut", keys: "Ctrl+-", run: () => zoomBy(1 / 1.25), when: R.open });
 add({ id: "view.fit", label: "Fit to window", group: "View", icon: "fit", keys: "Ctrl+0", run: () => fit(), when: R.open });
+add({ id: "ink.pen", label: "Pen", group: "Sketch", icon: "pen", words: "draw sketch freehand markup annotate", desc: "Draw freely on the sheet. The sketch changes nothing in the plant. Esc stops.", run: () => setInk(ui.ink === "pen" ? null : "pen"), checked: () => ui.ink === "pen", when: R.open });
+add({ id: "ink.erase", label: "Eraser", group: "Sketch", icon: "eraser", words: "sketch rubber remove", desc: "Drag over sketch strokes to remove them.", run: () => setInk(ui.ink === "erase" ? null : "erase"), checked: () => ui.ink === "erase", when: need(R.open, () => inkCount() > 0 || "Nothing is drawn") });
+add({ id: "ink.show", label: "Show sketch", group: "Sketch", icon: "pen", desc: "Show or hide the sketch. Hidden strokes are kept.", run: () => inkShow(inkHidden()), checked: () => !inkHidden(), when: need(R.open, () => inkCount() > 0 || "Nothing is drawn") });
+add({ id: "ink.clear", label: "Clear sketch", group: "Sketch", icon: "clear", desc: "Remove the whole sketch. Undo brings it back.", run: () => inkClear(), when: need(R.open, () => inkCount() > 0 || "Nothing is drawn") });
 add({ id: "view.grid", label: "Grid", group: "View", icon: "grid", run: () => settings.set("grid", !settings.get("grid")), checked: () => settings.get("grid"), when: () => true });
 /* display switches: each command turns one setting between two values */
 for (const { id, k, off = false, on = true, label, icon, desc } of [

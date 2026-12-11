@@ -25,6 +25,8 @@ const P = {
  distH: "M4 3v18M20 3v18M9 8h6v8H9z", distV: "M3 4h18M3 20h18M8 9h8v6H8z",
  check: "M4 12l5 5L20 6", checks: "M3 6l3 3 4-5M3 16l3 3 4-5M13 7h8M13 17h8",
  clear: "M5 5h14v14H5zM9 9l6 6M15 9l-6 6",
+pen: "M4 20l1-5L16 4l4 4L9 19zM14 6l4 4M4 20h6",
+eraser: "M8 20h12M5 15l8-8 6 6-6 6H9zM9 11l6 6",
  build: "M14 4l6 6-9 9H5v-6zM11 7l6 6",
  run: "M7 4l13 8-13 8z", pause: "M6 4h4v16H6zM14 4h4v16h-4z", play: "M7 4l13 8-13 8z",
  step: "M5 4l10 8-10 8zM18 4v16",

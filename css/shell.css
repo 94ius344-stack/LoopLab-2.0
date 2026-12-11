@@ -330,3 +330,16 @@ html.compact .ih{padding:5px 6px 3px 10px}html.compact .ih .tg{font-size:13.5px;
 /* own reaction editor (reaction-editor.js) */
 .rxe .mp th{font-size:var(--fs-xs);color:var(--tx-3);font-weight:var(--fw-bold);text-align:left}.rxe .mp select{width:100%}.rxe .mp input.num{width:80px}
 .rxv{border:1px solid var(--line);padding:8px 12px;margin:12px 0 4px;font-size:var(--fs-sm)}.rxv p,.rxv ul{margin:4px 0}.rxv ul{padding-left:18px}.rxv.bad{border-color:var(--warn);background:var(--warn-bg)}.rxv.ok b{color:var(--acc)}
+
+/* Sketch (ui/ink.js): strokes take no pointer events; the bar floats over the top of the sheet */
+.ink{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.inkL{pointer-events:none}
+#cv.inking{cursor:crosshair}#cv.erasing{cursor:cell}
+.inkbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2px;padding:4px;background:var(--bg-panel);border:1px solid var(--line-strong);border-radius:6px;box-shadow:0 4px 14px rgb(0 0 0/.18);font-size:var(--fs-sm);white-space:nowrap}
+.inkbar .ibl{padding:0 8px 0 6px;font-size:var(--fs-xs);font-weight:var(--fw-bold);letter-spacing:.07em;text-transform:uppercase;color:var(--tx-3)}
+.inkbar button{display:inline-flex;align-items:center;gap:5px;height:28px;min-width:28px;padding:0 7px;background:transparent;border:1px solid transparent;border-radius:4px;color:var(--tx-2);cursor:pointer}
+.inkbar button:hover:not(:disabled){background:var(--bg-hover);color:var(--tx)}.inkbar button.on{background:var(--bg-select);border-color:var(--acc);color:var(--tx)}
+.inkbar button:disabled{opacity:.45;cursor:default}.inkbar svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.inkbar .ikc{padding:0;width:28px;justify-content:center}.inkbar .ikc b{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1px var(--line-strong)}
+.inkbar .ikw{padding:0;width:30px;justify-content:center}.inkbar .ikw b{width:16px;border-radius:3px;background:currentColor}
+.inkbar .sep{width:1px;align-self:stretch;margin:3px 4px;background:var(--line)}
+.inkbar .done{margin-left:4px;border-color:var(--line-strong);color:var(--tx)}

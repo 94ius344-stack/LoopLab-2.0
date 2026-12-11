@@ -44,6 +44,17 @@ function cleanRxd(d) {
  const obj = o => { const r = {}; if (o && typeof o === "object") for (const k of Object.keys(o).slice(0, 8)) if (isSp(k)) r[k] = num(o[k]); return r };
  return { n: String(d.n || "").slice(0, 40), nu: obj(d.nu), ord: obj(d.ord), k0: num(d.k0), Ea: num(d.Ea), dH: d.dH === null || d.dH === undefined ? null : num(d.dH), T: Array.isArray(d.T) ? [num(d.T[0]), num(d.T[1])] : [], src: String(d.src || "").slice(0, 200) }
 }
+/** A sketch (ui/ink.js): at most 500 strokes of at most 2000 points, finite coordinates, a known colour, a width from 1 to 12. */
+const INK_C = ["ink", "blue", "red", "amber"];
+export function cleanInk(L) {
+ if (!Array.isArray(L)) return [];
+ const out = []; for (const s of L.slice(-500)) {
+  if (!s || !Array.isArray(s.p)) continue; const p = [];
+  for (const v of s.p.slice(0, 4000)) { if (typeof v !== "number" || !isFinite(v)) { p.length = 0; break } p.push(Math.round(clamp(v, -50000, 50000) * 2) / 2) }
+  if (p.length < 4 || p.length % 2) continue;
+  out.push({ c: INK_C.includes(s.c) ? s.c : "ink", w: isFinite(+s.w) ? clamp(Math.round(+s.w), 1, 12) : 2, p })
+ } return out
+}
 export function sanitize(raw, opts = {}) {
  if (!raw || !Array.isArray(raw.units) || !Array.isArray(raw.streams)) throw new Error("Not a LoopLab sheet");
  let drop = 0; const f = newSheet(String(raw.name || "Imported").slice(0, 60)); const ids = new Set();
@@ -77,6 +88,6 @@ export function sanitize(raw, opts = {}) {
  f.units.forEach(u => { if (u.type === "tx" && u.p.tg && !ids.has(u.p.tg) && !sids.has(u.p.tg)) u.p.tg = null; if (u.p.sup !== undefined && !f.units.some(m => m.id === u.p.sup && (m.type === "pump" || m.type === "comp"))) delete u.p.sup; initState(u, true) });
  const all = [...f.units, ...f.streams, ...f.signals].map(o => +o.id.slice(1)); f.n = (all.length ? Math.max(...all) : 0) + 1;
  const ev = cleanRules(raw.events); if (ev.length) f.events = ev;
- if (typeof raw.brief === "string" && raw.brief.trim()) f.brief = raw.brief.slice(0, 4000); if (raw.view === "draw") f.view = "draw"; if (raw.start === "initial") f.start = "initial";
+ if (typeof raw.brief === "string" && raw.brief.trim()) f.brief = raw.brief.slice(0, 4000); if (raw.view === "draw") f.view = "draw"; const ink = cleanInk(raw.ink); if (ink.length) f.ink = ink; if (raw.start === "initial") f.start = "initial";
  f.trend = (raw.trend || []).filter(id => ids.has(id)); if ((opts.scnIds || []).includes(raw.scn)) f.scn = raw.scn; return { f, drop }
 }

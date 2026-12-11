@@ -7,6 +7,7 @@ import { wants, openPorts, portLabel } from "../flowsheet/wiring.js";
 import { unitSvg, esc } from "./symbols.js";
 import { ui, $, fmt, pd, building, mobile, settings } from "./state.js";
 import { board, editable, linkWhy, boardLevel, boardText, command } from "./access.js";
+import { inkSvg } from "./ink.js";
 
 /* ---------- rendering ---------- */
 export function preview(f){let h="";
@@ -51,7 +52,8 @@ export function renderAll(){if(!ui.fs)return;let h=`<rect x="-8000" y="-8000" wi
   if(badge[u.id])h+=`<g class="badge" transform="translate(${bx} ${by})"><rect x="-7" y="-7" width="14" height="14" rx="2" class="${badge[u.id]==="err"?"f-crit":"bg-panel"}" style="stroke:var(--${badge[u.id]==="err"?"crit":"warn"});stroke-width:1.5"/><text y="4" text-anchor="middle" font-size="10" font-weight="800" style="fill:var(--${badge[u.id]==="err"?"bg-panel":"warn"})">!</text></g>`;
   if(am[u.id])h+=almBadge(am[u.id],bx,by);
   h+=`</g>`}
- if(editable()&&!ui.pick)h+=portsSvg();
+ h+=inkSvg();   // the sketch lies over the drawing and takes no clicks
+ if(editable()&&!ui.pick&&!ui.ink)h+=portsSvg();
  $("world").innerHTML=h;applyCam();ui.dirty=false;updateDyn()}
 export function applyCam(){const t=`translate(${ui.cam.x} ${ui.cam.y}) scale(${ui.cam.k})`;$("world").setAttribute("transform",t);$("ghost").setAttribute("transform",t)}
 export const setT=(id,t,c)=>{const e=document.getElementById(id);if(e){if(e.textContent!==t)e.textContent=t;if(c)e.style.fill=c}};
