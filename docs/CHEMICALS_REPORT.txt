@@ -1,0 +1,271 @@
+LoopLab 2.0.0-beta.11: Chemicals Report
+What chemicals LoopLab knows, which values it uses, where they come from, and what they do not cover.
+11 December 2026
+(c) 2026 Nour Mustafa. All rights reserved.
+
+
+SUMMARY
+- LoopLab has two kinds of chemical data.
+- The fluid library has 37 ready fluids, for example water, acids and gases.
+  - Each fluid sets three values for a stream: pH, heat capacity and supply temperature.
+  - These values are representative. They are not measured values of a product.
+- The substance list has 17 dissolved substances.
+  - Their concentrations (mol/L) travel through pipes, mixers, tanks and the reactor.
+  - Every value of a substance names its source.
+- Three reactions run in the stirred reactor. Each uses published kinetics, with the conditions the data hold for.
+- Nothing is fetched from the internet while LoopLab runs. All data are inside the app.
+
+
+1. WHAT THE SIMULATION USES
+
+  Value                 Used for                                    Where it comes from
+  pH                    pH model, pH transmitters and controllers   fluid library (representative)
+  Heat capacity cp      heat balances in every unit                 fluid library (typical near supply temperature)
+  Temperature           heat balances                               fluid library, or set by the user
+  Concentration mol/L   dilution, mixing, reactions, analysers      substance list, or entered by the user
+  Molar mass            mol/L to g/L and mass % in the editor       calculated from the formula (IUPAC atomic weights)
+  k0, Ea, order, dH     reaction rate and reaction heat             published papers (section 4)
+
+Not used anywhere:
+- density: every fluid counts as 1 kg/L;
+- viscosity;
+- boiling point of a solution;
+- solubility;
+- heat of dilution;
+- heat of neutralisation;
+- buffering;
+- gas formation.
+
+The editor shows density, viscosity and boiling point as "Not used by the simulation".
+
+
+2. FLUID LIBRARY (37 fluids, src/core/chemicals.js)
+
+The values below are representative values, chosen for training:
+- A pH is a value for LoopLab's simplified pH model (0 to 14).
+- A cp is a typical value near the supply temperature for the solution named.
+- The "%" is a label only. It sets no concentration, except in the "Solutions with concentration" group.
+- No source is stored for each of these values. Do not use them for design.
+
+  Group / fluid                    Formula        pH     cp kJ/kg K   T °C   Typical of        Hazard note
+  Water and utilities
+    Water                          H2O            7      4.18         20
+    Demineralised water            H2O            7      4.18         20
+    Hot water                      H2O            7      4.19         80                       Hot surface / scald risk
+    Cooling water                  H2O            7      4.18         25
+    Brine                          NaCl           7      3.30         20     20 % solution
+  Hydrocarbons
+    Crude oil                      -              7      1.95         40                       Flammable
+    Light hydrocarbon oil          -              7      2.00         40                       Flammable
+  Gases
+    Air                            -              7      1.01         20
+    Nitrogen                       N2             7      1.04         20                       Asphyxiant
+    Carbon dioxide                 CO2            7      0.84         20                       Asphyxiant
+    Natural gas                    mainly CH4     7      2.20         20                       Flammable
+  Acids
+    Hydrochloric acid              HCl            1.0    3.47         20     10 % solution     Corrosive
+    Sulfuric acid                  H2SO4          0.8    3.89         20     10 % solution     Corrosive
+    Nitric acid                    HNO3           0.9    3.85         20     10 % solution     Corrosive, oxidiser
+    Phosphoric acid                H3PO4          1.6    3.90         20     10 % solution     Corrosive
+    Acetic acid                    CH3COOH        2.4    4.05         20     5 % solution      Irritant
+    Acidic wastewater              -              3.5    4.15         25                       Irritant
+  Bases
+    Sodium hydroxide               NaOH           13     3.65         20     10 % solution     Corrosive
+    Potassium hydroxide            KOH            13     3.70         20     10 % solution     Corrosive
+    Ammonia solution               NH4OH          11.6   4.30         20     10 % solution     Corrosive, toxic vapour
+    Lime slurry                    Ca(OH)2        12.4   3.90         20                       Irritant, abrasive slurry
+    Soda ash                       Na2CO3         11.6   3.80         20     10 % solution     Irritant
+    Alkaline wastewater            -              10.5   4.15         25                       Irritant
+  Salts and chemical solutions
+    Sodium hypochlorite            NaOCl          12     3.80         20     12 % solution     Corrosive, oxidiser
+    Calcium chloride               CaCl2          8      2.90         -10    25 % brine        Irritant
+    Ferric chloride                FeCl3          1.5    2.90         20     40 % solution     Corrosive (coagulant)
+    Aluminium sulfate              Al2(SO4)3      3      3.80         20     8 % solution      Irritant (coagulant)
+  Solvents and organics
+    Ethylene glycol                C2H6O2         7      3.28         20     50 % solution     Harmful if swallowed
+    Ethanol                        C2H5OH         7      2.44         20                       Flammable
+    Methanol                       CH3OH          7      2.53         20                       Flammable, toxic
+    Carbonated water               H2CO3          4.5    4.17         15
+  Solutions with concentration (these carry real concentrations)
+    Salt solution                  NaCl           7      4.18         20     NaCl 1 mol/L
+    Ethyl acetate solution         CH3COOC2H5     7      4.18         25     ester 0.1 mol/L   Flammable vapour
+    Dilute caustic solution        NaOH           13     4.18         25     NaOH 0.1 mol/L    Corrosive
+    Thiosulfate solution           Na2S2O3        7      4.18         20     1 mol/L
+    Hydrogen peroxide solution     H2O2           7      4.18         20     2 mol/L           Oxidiser, irritant
+    Cyclopentadiene feed           C5H6           7      2.812        105    5.1 mol/L         Flammable
+
+Notes
+- Gases use the same liquid stream model, with 1 kg per litre. Their heat duties are not realistic, and LoopLab warns
+  when a gas goes to a tank or pump.
+- The diluted solutions take the cp of water (4.18), which is a fair value for these dilute solutions.
+- Cyclopentadiene feed has cp 2.812 kJ/(L K). It is the benchmark liquid: 0.9342 kg/L x 3.01 kJ/(kg K). The value is
+  given per litre because the model counts every litre as 1 kg.
+- Hazard notes are reference text only. They are not a safety data sheet.
+
+
+3. DISSOLVED SUBSTANCES (17, src/core/substances.js)
+
+- Identity (name, formula, PubChem CID) comes from PubChem, read on 10 December 2026.
+- Molar masses are calculated from the formula with the IUPAC standard atomic weights. They are not typed in.
+- A test checks the molar masses against the weights PubChem lists.
+
+  Substance             Formula        M g/mol   PubChem CID   Role in LoopLab
+  Ethyl acetate         CH3COOC2H5      88.106   8857          reactant, reaction 1
+  Sodium hydroxide      NaOH            39.997   14798         reactant, reaction 1; raises pH
+  Sodium acetate        CH3COONa        82.034   31372         product, reaction 1
+  Ethanol               C2H5OH          46.069   702           product, reaction 1
+  Sodium thiosulfate    Na2S2O3        158.097   24477         reactant, reaction 2
+  Hydrogen peroxide     H2O2            34.014   784           reactant, reaction 2
+  Sodium trithionate    Na2S3O6        238.154   none found    product, reaction 2
+  Sodium sulfate        Na2SO4         142.036   24436         product, reaction 2
+  Cyclopentadiene       C5H6            66.103   7612          reactant, reaction 3
+  Cyclopentenol         C5H7OH          84.118   220164        wanted product, reaction 3
+  Cyclopentanediol      C5H8(OH)2      102.133   95497         side product, reaction 3
+  Dicyclopentadiene     C10H12         132.206   6492          side product, reaction 3
+  Sodium chloride       NaCl            58.440   5234          tracer: dilution, lesson 15, assignment 21
+  Glycerol              C3H8O3          92.094   753           tracer only
+  Ethylene glycol       C2H6O2          62.068   174           tracer only
+  Sucrose               C12H22O11      342.297   5988          tracer only
+  Urea                  CO(NH2)2        60.056   1176          tracer only
+
+"Tracer only" means:
+- the substance is mixed and diluted by volume;
+- it can be measured by an analyser;
+- it takes part in no reaction;
+- it has no effect on pH or heat.
+
+Rules in the code:
+- At most 8 substances in one stream.
+- At most 10 mol/L of each. This is a limit of the input field, not a solubility.
+- Water is the solvent and is not tracked.
+- Unknown substances cannot be entered.
+- When a file is opened, an unknown substance is dropped and counted.
+
+
+4. REACTIONS (src/core/reactions.js)
+
+All three reactions:
+- Rate law: r = k0 exp(-Ea/RT) x product of c^order, in mol/(L s).
+- Every step balances atom by atom. A test checks this.
+
+4.1 Ethyl acetate + sodium hydroxide (saponification)
+  Equation      CH3COOC2H5 + NaOH -> CH3COONa + C2H5OH
+  Orders        1 in ester, 1 in NaOH
+  k0            1.001e7 L/(mol s)
+  Ea            45.38 kJ/mol
+  Data for      17 to 32 °C, both solutions 0.1 mol/L
+  Heat          NOT INCLUDED: no measured reaction heat was found, so this reaction makes no heat in LoopLab
+  Source        Borovinskaya et al., Applied Sciences 2019, 9, 532 (CC BY 4.0)
+  Agreement     two other studies quoted there give Ea 41.4 and 48.0 kJ/mol. One student-style study gives 29.8 kJ/mol;
+                it is an outlier and was not used.
+  Check         the constants give 0.068, 0.093 and 0.171 L/(mol s) at 17, 22 and 32 °C; the paper measured
+                0.066, 0.098 and 0.169. The constants were fitted to these same data, so this only shows they were read
+                correctly.
+
+4.2 Sodium thiosulfate + hydrogen peroxide
+  Equation      2 Na2S2O3 + 4 H2O2 -> Na2S3O6 + Na2SO4 + 4 H2O
+  Orders        1 in thiosulfate, 1 in peroxide (rate per mol thiosulfate)
+  k0            2.13e10 L/(mol s)
+  Ea            68.5 kJ/mol
+  Heat          -586.2 kJ per mol thiosulfate (exothermic)
+  Data for      20 to 60 °C, feeds up to 2.2 mol/L, dilute solution in water, constant pH
+  Source        Lo and Cholette, as listed in table 1 of Frede, Greive, Kockmann, Reactions 2022, 3, 525 (CC BY 4.0).
+                The original paper was not read.
+  Agreement     three of four older data sets give nearly the same rate at 25 °C (0.020 to 0.025 L/(mol s)).
+                The fourth (Grau) is about 6 times slower; it was rejected (see the check below).
+  Check         an independent experiment: Salmi et al., Chemical Engineering Science 2022, 248, 117164 (CC BY 4.0).
+                Their small insulated stirred reactor settled near 52 °C.
+                Results with the constants of other authors, nothing fitted:
+                  Lo and Cholette   51.5 °C
+                  Lin and Wu        50.7 °C
+                  Cohen and Spencer 53.1 °C
+                  Grau              26 °C (the reaction does not start)
+                The LoopLab reactor gives 51 to 53 °C.
+                Two limits of this check:
+                - the paper is not clear whether its concentrations are before or after mixing;
+                - the measured rise starts about 2 minutes later than calculated, so the start-up is not confirmed.
+  Limit         above 60 °C hydrogen peroxide also decomposes and forms oxygen gas. This is not modelled. Runaway
+                temperatures above 60 °C in lesson 18 and assignment 24 are therefore an extrapolation.
+
+4.3 Cyclopentadiene to cyclopentenol (with two side reactions)
+  Steps         C5H6 + H2O -> C5H7OH               k0 1.287e12 1/h, Ea/R 9758.3 K, dH +4.2 (± 2.36) kJ/mol
+                C5H7OH + H2O -> C5H8(OH)2          k0 1.287e12 1/h, Ea/R 9758.3 K, dH -11.0 (± 1.92) kJ/mol
+                2 C5H6 -> C10H12                   k0 9.043e9 L/(mol h), Ea/R 8560 K, dH -41.85 (± 1.41) kJ/mol
+  Orders        1, 1, and 2 in cyclopentadiene
+  Liquid        density 0.9342 kg/L, cp 3.01 kJ/(kg K)
+  Data for      100 to 140 °C (benchmark operated near 110 to 135 °C), feed up to 5.7 mol/L; closed reactor under pressure
+  Source        Klatt and Engell control benchmark, as printed in Hajaya and Shaqarin, JJECI 2019, 2(3); also in the
+                do-mpc documentation
+  Limit         a published control benchmark, not raw measurements. The acid catalyst is part of the constants.
+                The water that reacts is not counted, because it is in excess.
+  Check         a published operating point (134.14 °C, 1.235 mol/L A, 0.90 mol/L B, feed 5.1 mol/L) satisfies both
+                material balances at the same feed rate.
+
+Reactions that were not chosen:
+- Acetic anhydride + water: published rates disagree (Ea 37 to 61 kJ/mol).
+- Propylene oxide + water: it boils near 34 °C, and two different reaction heats are published. It is a candidate
+  for later.
+
+
+5. DATABASES CONSIDERED
+
+  PubChem               used for identity only (names, formulas, CID). Licence differs per contributed value.
+                        No heat capacities were found for the 7 substances checked, and it has no kinetics.
+  NIST WebBook          reliable, but NIST reference data may not be copied or stored without permission. Used only to
+                        check by hand; nothing copied.
+  NIST ThermoML         measured densities and heat capacities. No clear licence text was found, so nothing was copied.
+  "chemicals" (Python)  MIT licence for the software, but that does not show where each number came from. Not used.
+  Wikidata              CC0 licence. Not needed in the end.
+  Kinetics databases    the NIST solution and gas kinetics databases do not cover these liquid reactions. Reaction data
+                        come from single papers.
+
+This is a reading of the published terms, not legal advice.
+
+
+6. WHERE THE CHEMICALS APPEAR IN THE APP
+- Material stream > fluid list: the 37 fluids.
+- Material stream > Advanced: composition...
+  - search by name, formula or PubChem number;
+  - concentrations in mol/L, g/L or mass %;
+  - "Data" shows formula, molar mass, CID and the reactions the substance takes part in;
+  - a warning when the pH does not fit the composition;
+  - "Save mixture", and the list "My mixtures".
+- Reactor Properties: reaction choice, the reaction data with conditions and sources, and "Why?".
+- Help > Mixtures and reactions: the reactions with their data ranges and limits.
+- Help > Material streams and pH: the full fluid table.
+- Lessons and assignments name no sources, as agreed. The sources are in this report and in the editor.
+
+
+7. HONEST LIMITS
+- LoopLab is for learning process control. It is not for judging the safety of a real reaction or for design.
+- The fluid library values (section 2) are representative. They have no stored source for each value.
+- Reaction 1 makes no heat, because no measured value was found.
+- Reaction 2 was checked against one independent experiment. Its start-up was not confirmed.
+- Reaction 3 rests on a benchmark, not on measurements.
+- The reactor model is not validated against plant measurements.
+- The model has no gas formation, no boiling mixtures, no solids, no catalysts as substances, and no heat of
+  dilution or neutralisation. Density is 1 kg/L for every fluid. Volumes add up when liquids mix.
+
+
+8. SOURCES
+  IUPAC atomic weights                   https://iupac.qmul.ac.uk/AtWt/
+  PubChem                                https://pubchem.ncbi.nlm.nih.gov/
+  PubChem downloads and access           https://pubchem.ncbi.nlm.nih.gov/docs/downloads
+                                         https://pubchem.ncbi.nlm.nih.gov/docs/programmatic-access
+  NCBI policies                          https://www.ncbi.nlm.nih.gov/home/about/policies/
+  NIST reference data law                https://www.nist.gov/srd/public-law
+  NIST WebBook FAQ                       https://webbook.nist.gov/chemistry/faq/
+  NIST ThermoML archive                  https://trc.nist.gov/ThermoML/
+  Wikidata licensing                     https://www.wikidata.org/wiki/Wikidata:Licensing
+  chemicals library licence              https://github.com/CalebBell/chemicals/blob/master/LICENSE.txt
+  Reaction 1, Borovinskaya et al.        https://www.mdpi.com/2076-3417/9/3/532
+  Reaction 1, outlier study              https://dergipark.org.tr/tr/download/article-file/651595
+  Reaction 2, Frede et al. (constants)   https://www.mdpi.com/2624-781X/3/4/35
+  Reaction 2, Salmi et al. (experiment)  https://doi.org/10.1016/j.ces.2021.117164
+  Reaction 3, Hajaya and Shaqarin        http://jjeci.net/wp-content/uploads/2020/06/MalekVol2No3.pdf
+  Reaction 3, do-mpc documentation       https://www.do-mpc.com/en/latest/example_gallery/CSTR.html
+  Reaction 3, operating point            https://github.com/Harry3156/cstr-control-benchmark
+  Propylene oxide (not chosen)           https://www.aidic.it/cet/19/77/135.pdf
+                                         https://pmc.ncbi.nlm.nih.gov/articles/PMC8907222/
+
+Some publishers refused automated reading, so this is not a complete literature review.
