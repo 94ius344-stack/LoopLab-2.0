@@ -10,6 +10,7 @@ import { ACTIONS, jobsFor, checkable, CHECK_TIME, WORK_TIME } from "../scenarios
 import { runOf, recordUI, sendCrew as examCrew, isV2 } from "../exams/runner.js";
 import { ITEMS } from "./library.js";
 import { ui, building, fmt } from "./state.js";
+import { fq, fv, un, fvU, unU } from "./units.js";
 import { esc } from "./symbols.js";
 
 /** The open scenario's run, or null (sandbox, lesson, or nothing open). */
@@ -61,7 +62,7 @@ export const command = u => { const c = sig(ui.cmp, u, ["valve", "pump", "comp",
 export function boardText(u) {
  const z = u.s;
  switch (u.type) {
-  case "feed": return u.p.mode === "F" ? `${fmt(u.p.F, 2)} L/s · ${fmt(u.p.T, 0)}°C` : `${fmt(u.p.P, 1)} barg · ${fmt(u.p.T, 0)}°C`;
+  case "feed": return u.p.mode === "F" ? `${fq("F",u.p.F,2)} · ${fq("T",u.p.T,0)}` : `${fq("P",u.p.P,1)} · ${fq("T",u.p.T,0)}`;
   case "tank": { const L = boardLevel(u); return L === null ? "" : `${fmt(L, 0)}%` }
   case "cstr": { const L = boardLevel(u), w = z.trip ? "TRIP" : !u.p.on ? "STIRRER STOP" : ""; return [L === null ? "" : `${fmt(L, 0)}%`, w].filter(Boolean).join(" · ") }
   case "drum": return z.rup ? "RUPTURED" : "";
@@ -75,10 +76,10 @@ export function boardText(u) {
 }
 /** Properties read-out in a scenario: [[label, value, unit]] or undefined for the normal one. */
 export function boardHero(u) {
- const z = u.s, on = ui.fs.units.filter(t => t.type === "tx" && t.p.tg === u.id), R = on.map(t => [t.tag, t.s.bad || t.s.v === undefined ? "BAD" : fmt(t.s.v, VARS[t.p.v].d), VARS[t.p.v].u]);
+ const z = u.s, on = ui.fs.units.filter(t => t.type === "tx" && t.p.tg === u.id), R = on.map(t => [t.tag, t.s.bad || t.s.v === undefined ? "BAD" : fvU(VARS[t.p.v].u, t.s.v, VARS[t.p.v].d), unU(VARS[t.p.v].u)]);
  if (!TYPES[u.type]) return R;                                                         // a pipe
  switch (u.type) {
-  case "feed": return [u.p.mode === "F" ? ["FLOW SET", fmt(u.p.F, 2), "L/s"] : ["SUPPLY", fmt(u.p.P, 1), "barg"], ["TEMP", fmt(u.p.T, 0), "°C"]];
+  case "feed": return [u.p.mode === "F" ? ["FLOW SET", fv("F",u.p.F,2),un("F")] : ["SUPPLY", fv("P",u.p.P,1),un("P")], ["TEMP", fv("T",u.p.T,0),un("T")]];
   case "valve": return u.p.st === "check" || u.p.st === "orifice" ? [] : [["SIGNAL", z.trip ? "TRIP" : fmt(command(u), 0), "%"]];
   case "pump": case "comp": return [["STATE", z.trip ? "TRIP" : !u.p.on ? "STOP" : z.run === false ? "STANDBY" : "START", ""], ["SPEED SET", fmt(command(u), 0), "%"]];
   case "heater": case "furnace": case "cooler": return [["DEMAND", z.trip ? "TRIP" : fmt(command(u), 0), "%"]];

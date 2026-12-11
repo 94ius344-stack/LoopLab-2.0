@@ -9,6 +9,7 @@ import { opOf } from "../scenarios/policy.js";
 import { limit } from "../storage/import-export.js";
 import { esc } from "./symbols.js";
 import { ui, $, fmt, settings, building } from "./state.js";
+import { fvU, unU, cvU, backU } from "./units.js";
 import { select, ensureVisible, snap, changed } from "./edit.js";
 import { mine, setWhy } from "./access.js";
 import { mark } from "./inspector.js";
@@ -83,9 +84,9 @@ async function saveLog() { const r = await saveTextAs(`${fileSafe(ui.fs.name)}-a
 const LIMS = ["ll", "l", "h", "hh"], bad = u => { const L = LIMS.map(k => u.p[k]).filter(v => typeof v === "number"); return L.some((v, i) => i && v <= L[i - 1]) };
 const whyNot = (u, k) => building() ? "" : !mine(u) && !opOf(u.type, k) ? "Switch to Build mode to change the design" : setWhy(u, k);
 function cells(u) {
- const V = VARS[u.p.v], off = k => { const w = whyNot(u, k); return w ? ` disabled title="${esc(w)}"` : "" }, N = (k, l, v) => `<td><input class="num" inputmode="decimal" data-almk="${k}" aria-label="${esc(u.tag)} ${l}" value="${v === null || v === undefined ? "" : v}" placeholder="${LIMS.includes(k) ? "off" : ""}"${off(k)}></td>`;
+ const V = VARS[u.p.v], lim = v => v === null || v === undefined ? v : +(+cvU(V.u, v)).toFixed(4), off = k => { const w = whyNot(u, k); return w ? ` disabled title="${esc(w)}"` : "" }, N = (k, l, v) => `<td><input class="num" inputmode="decimal" data-almk="${k}" aria-label="${esc(u.tag)} ${l}" value="${v === null || v === undefined ? "" : v}" placeholder="${LIMS.includes(k) ? "off" : ""}"${off(k)}></td>`;
  const S = (k, l) => `<td><select data-almk="${k}" aria-label="${esc(u.tag)} ${l}"${off(k)}>${[1, 2, 3].map(p => `<option value="${p}"${alarmSet(u, k) === p ? " selected" : ""}>${PRI[p]}</option>`).join("")}</select></td>`, M = ui.fs.units.filter(m => m.type === "pump" || m.type === "comp");
- return `<tbody data-au="${esc(u.id)}"><tr><th rowspan="2">${esc(u.tag)}<small>${esc(V.n)}, ${esc(V.u || "–")}</small>${bad(u) ? `<small class="e">Limits must rise from LL to HH</small>` : ""}</th>${N("ll", "LL", u.p.ll)}${N("l", "L", u.p.l)}${N("h", "H", u.p.h)}${N("hh", "HH", u.p.hh)}${S("prh", "priority of L and H")}${S("prhh", "priority of LL and HH")}${N("adl", "on delay", alarmSet(u, "adl"))}${N("aof", "off delay", alarmSet(u, "aof"))}${N("adb", "deadband", alarmSet(u, "adb"))}</tr>
+ return `<tbody data-au="${esc(u.id)}"><tr><th rowspan="2">${esc(u.tag)}<small>${esc(V.n)}, ${esc(unU(V.u) || "–")}</small>${bad(u) ? `<small class="e">Limits must rise from LL to HH</small>` : ""}</th>${N("ll", "LL", lim(u.p.ll))}${N("l", "L", lim(u.p.l))}${N("h", "H", lim(u.p.h))}${N("hh", "HH", lim(u.p.hh))}${S("prh", "priority of L and H")}${S("prhh", "priority of LL and HH")}${N("adl", "on delay", alarmSet(u, "adl"))}${N("aof", "off delay", alarmSet(u, "aof"))}${N("adb", "deadband", alarmSet(u, "adb"))}</tr>
 <tr><td colspan="9"><div class="al-2"><label>What to do <input data-almk="act" maxlength="200" value="${esc(u.p.act || "")}" placeholder="Shown with the alarm"${off("act")}></label>${M.length ? `<label>No low alarms while stopped <select data-almk="sup"${off("sup")}><option value="">–</option>${M.map(m => `<option value="${esc(m.id)}"${u.p.sup === m.id ? " selected" : ""}>${esc(m.tag)}</option>`).join("")}</select></label>` : ""}<label class="c"><input type="checkbox" data-almk="aos"${u.p.aos ? " checked" : ""}${off("aos")}> Out of service</label></div></td></tr></tbody>`
 }
 /** Table of every transmitter's alarms; id: the one to start with. */
@@ -98,8 +99,8 @@ $("mbx").addEventListener("change", e => {
  const el = e.target, k = el.dataset.almk, b = el.closest("[data-au]"); if (!k || !b || !ui.fs) return; const u = unitBy(ui.fs, b.dataset.au); if (!u) return;
  const redo = () => { const nx = document.createElement("table"), f = document.activeElement && document.activeElement.closest("[data-au]") === b ? document.activeElement.dataset.almk : null; nx.innerHTML = cells(u); const n = nx.firstElementChild; b.replaceWith(n); if (f) { const i = n.querySelector(`[data-almk="${f}"]`); if (i) i.focus() } };
  const w = whyNot(u, k); if (w) { toast(w, "w"); redo(); return }
- let v; if (k === "act") v = el.value.trim().slice(0, 200); else if (k === "sup") v = el.value; else if (k === "aos") v = el.checked; else if (LIMS.includes(k) && el.value.trim() === "") v = null; else { v = parseFloat(String(el.value).replace(",", ".")); if (!isFinite(v)) { toast("Enter a number", "w"); redo(); return } v = limit(u, k, v) }
- if (building()) snap(); u.p[k] = v; if (!building()) mark(`${u.tag} alarm setting: ${{ act: "what to do", sup: "suppression", aos: v ? "out of service" : "in service", adb: `deadband ${v} %`, adl: `on delay ${v} s`, aof: `off delay ${v} s`, prh: `L, H ${PRI[v]}`, prhh: `LL, HH ${PRI[v]}` }[k] || `${k.toUpperCase()} ${v === null ? "off" : v}`}`);
+ let v; if (k === "act") v = el.value.trim().slice(0, 200); else if (k === "sup") v = el.value; else if (k === "aos") v = el.checked; else if (LIMS.includes(k) && el.value.trim() === "") v = null; else { v = parseFloat(String(el.value).replace(",", ".")); if (!isFinite(v)) { toast("Enter a number", "w"); redo(); return } if (LIMS.includes(k)) v = backU(VARS[u.p.v].u, v); v = limit(u, k, v) }
+ if (building()) snap(); u.p[k] = v; if (!building()) mark(`${u.tag} alarm setting: ${{ act: "what to do", sup: "suppression", aos: v ? "out of service" : "in service", adb: `deadband ${v} %`, adl: `on delay ${v} s`, aof: `off delay ${v} s`, prh: `L, H ${PRI[v]}`, prhh: `LL, HH ${PRI[v]}` }[k] || `${k.toUpperCase()} ${v === null ? "off" : `${fvU(VARS[u.p.v].u, v, VARS[u.p.v].d)} ${unU(VARS[u.p.v].u)}`}`}`);
  changed(true); redo()
 });
 

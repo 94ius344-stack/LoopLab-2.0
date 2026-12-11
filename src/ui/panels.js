@@ -7,6 +7,7 @@ import { TYPES, VARS, unitBy, compile, srcOf, info, fromPct, FAULTS } from "../e
 import { takeSnapshot, restoreSnapshot } from "../core/snapshot.js";
 import { esc } from "./symbols.js";
 import { ui, $, fmt, building, settings } from "./state.js";
+import { fvU, unU, cvU, backU } from "./units.js";
 import { ico } from "./icons.js";
 import { select, ensureVisible, selectedUnits } from "./edit.js";
 import { renderAll } from "./canvas.js";
@@ -74,8 +75,8 @@ export function pinRef() { const M = metricsNow(); if (!M.length) return false; 
 export async function exportCSV() {
  if (!ui.fs || !ui.hist.length) return false; const cols = [], c = ui.cmp || compile(ui.fs);
  for (const u of ui.fs.units) {
-  if (u.type === "pid") { const inf = info(c, srcOf(c, u, "pv")); const conv = p => fromPct(inf, p); cols.push({ key: u.id + ":pv", label: `${u.tag} PV ${inf.u}`, conv }, { key: u.id + ":sp", label: `${u.tag} SP ${inf.u}`, conv }, { key: u.id + ":op", label: `${u.tag} OP %`, conv: p => p }) }
-  else if (u.type === "tx") { const V = VARS[u.p.v]; cols.push({ key: u.id + ":tx", label: `${u.tag} ${V ? V.u : ""}`.trim(), conv: p => u.p.lo + p / 100 * (u.p.hi - u.p.lo) }) }
+  if (u.type === "pid") { const inf = info(c, srcOf(c, u, "pv")); const conv = p => cvU(inf.u, fromPct(inf, p)); cols.push({ key: u.id + ":pv", label: `${u.tag} PV ${unU(inf.u)}`, conv }, { key: u.id + ":sp", label: `${u.tag} SP ${unU(inf.u)}`, conv }, { key: u.id + ":op", label: `${u.tag} OP %`, conv: p => p }) }
+  else if (u.type === "tx") { const V = VARS[u.p.v]; cols.push({ key: u.id + ":tx", label: `${u.tag} ${V ? unU(V.u) : ""}`.trim(), conv: p => V ? cvU(V.u, u.p.lo + p / 100 * (u.p.hi - u.p.lo)) : u.p.lo + p / 100 * (u.p.hi - u.p.lo) }) }
  }
  const r = await saveTextAs(`${fileSafe(ui.fs.name)}-trend.csv`, toCSV(ui.hist, cols), [{ description: "CSV", accept: { "text/csv": [".csv"] } }], "looplab-csv");
  if (r.ok) toast(r.download ? `Download started: ${r.name}` : `Trend data saved: ${r.name}`); else if (!r.cancelled) toast(`Could not save: ${r.error}`, "w"); return r.ok

@@ -5,6 +5,7 @@ import { moveAlarms } from "../safety/alarm-system.js";
 import { PATM, unitBy, initState, initAll, route, nearestOnPoly, compile, run, validate } from "../engine.js";
 import { serT } from "../storage/import-export.js";
 import { ui, $, mobile, building, cv } from "./state.js";
+import { fq } from "./units.js";
 import { applyCam } from "./canvas.js";
 import { sizeValve, pill } from "./build.js";
 import { renderInsp, liveInsp } from "./inspector.js";
@@ -34,7 +35,7 @@ export function undo(){if(!(building()||editable())||!ui.undoS.length)return;ui.
 export function redo(){if(!(building()||editable())||!ui.redoS.length)return;ui.undoS.push(serT(ui.fs));restore(ui.redoS.pop());updUndo()}
 export function feedRule(){let msg=null;for(const g of ui.cmp.segs){const a=g.a.u;if(a.type!=="feed"||a.p.mode!=="F"||isSpecified(a))continue;
   const els=g.items.filter(i=>i.el).map(i=>i.el),v=els.find(e=>e.type==="valve"&&e.p.st!=="check"&&e.p.st!=="orifice"),pm=els.find(e=>e.type==="pump"||e.type==="comp");
-  if(!v&&!pm&&!els.some(e=>e.type==="psv"))continue;const F=a.p.F;a.p.mode="P";a.p.P=pm&&!v?0.5:3;ui.cmp=compile(ui.fs);if(v)sizeValve(v,F);msg=`${a.tag} → ${a.p.P} barg`}
+  if(!v&&!pm&&!els.some(e=>e.type==="psv"))continue;const F=a.p.F;a.p.mode="P";a.p.P=pm&&!v?0.5:3;ui.cmp=compile(ui.fs);if(v)sizeValve(v,F);msg=`${a.tag} → ${fq("P",a.p.P,1)}`}
  if(msg){ui.cmp=compile(ui.fs);toast(msg)}}
 export const drawing=()=>!!ui.fs&&ui.fs.view==="draw";
 /** Design checks; a plain drawing has none. */

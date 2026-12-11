@@ -43,7 +43,12 @@ export const SCHEMA = {
  pauseOnTrip: { def: false, ok: [true, false], cat: "simulation" },                     // pause when a trip or ESD activates
  alarmSound:  { def: false, ok: [true, false], cat: "simulation" },                     // horn for new alarms
  /* Engineering */
- units:       { def: "si", ok: ["si"], cat: "engineering" },                            // only SI for now (bar, °C, L/s)
+ units:       { def: "si", ok: ["si", "plant", "refinery", "kpa", "oilfield", "custom"], cat: "engineering" },   // set of display units (ui/units.js PRESETS); "si" = bar, L/s, °C
+ uFlow:       { def: "L/s", ok: ["L/s", "L/min", "m3/h", "m3/d", "bbl/d", "gpm"], cat: "engineering" },          // display units: the model keeps L/s, bar, °C, kW, L
+ uPres:       { def: "bar", ok: ["bar", "kPa", "MPa", "kgcm2", "psi", "atm"], cat: "engineering" },
+ uTemp:       { def: "C", ok: ["C", "F", "K"], cat: "engineering" },
+ uPower:      { def: "kW", ok: ["kW", "MW", "kcalh", "BTUh"], cat: "engineering" },
+ uVol:        { def: "L", ok: ["L", "m3", "bbl", "gal"], cat: "engineering" },
  precision:   { def: 0, ok: [-1, 0, 1], cat: "engineering" },                           // decimals: fewer / standard / more
  /* Files and storage */
  autosave:    { def: 60, ok: [0, 30, 60, 300], cat: "files" },                          // seconds between recovery saves; 0 = off

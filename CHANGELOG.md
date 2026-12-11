@@ -2,6 +2,16 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.13 (2026-12-11)
+
+### Display units
+
+- Settings › Engineering › Units: choose the units the app shows and takes. Sets: Iraq / metric (bar, L/s, °C, the default), Metric plant (bar, m³/h, °C), Refinery (kg/cm², m³/h, °C, MW), SI with kPa, Oil field (psi, bbl/d, °F, BTU/h, bbl). Each quantity can also be set on its own: pressure (bar, kPa, MPa, kg/cm², psi, atm), flow (L/s, L/min, m³/h, m³/d, bbl/d, US gpm), temperature (°C, °F, K), heat duty (kW, MW, kcal/h, BTU/h), volume (L, m³, bbl, US gal).
+- Converted: sheet labels, Properties (values and number fields, set points, ranges, alarm and trip limits, steppers), the tag list, the stream dialog, Alarm settings, trends and their axis, the CSV export, Disturbance.
+- Display only (ui/units.js): the model still works in bar, L/s, °C, kW and L, and saved projects store those units, so a project opens the same with any setting. Every result is identical.
+- Not converted, as Settings says: the event builder, the field crew's reports, lessons, assignment texts and the accuracy study stay in bar, L/s and °C.
+- tests/units.test.js.
+
 ### Liquid colour and surface in vessels
 
 - The liquid in a tank or reactor has the real colour of the fluid: crude near black, light oil amber, 40 % ferric chloride red-brown, lime slurry milky white, 12 % hypochlorite pale yellow-green, wastewater turbid. Colourless liquids (water, the 10 % acids and bases, salt solutions, solvents) look like water. Before, every liquid was the same blue.

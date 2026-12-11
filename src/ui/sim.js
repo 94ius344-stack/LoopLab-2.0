@@ -7,6 +7,7 @@ import { startBalance, tickBalance } from "../analysis/balance.js";
 import { check, drawing, changed } from "./edit.js";
 import { esc } from "./symbols.js";
 import { settings, ui, $, cssv, fmt, BEST, building } from "./state.js";
+import { fvU, unU, cvU, backU } from "./units.js";
 import { renderAll, updateDyn } from "./canvas.js";
 import { pill } from "./build.js";
 import { renderInsp, liveInsp, mark } from "./inspector.js";
@@ -66,7 +67,7 @@ export function drawTrend(){const c=$("tr"),W=c.clientWidth,Hh=c.clientHeight;if
  ui.COL=["--pen-1","--pen-4","--ovr","--warn","--acc","--tx-2"].map(cssv);const cG=cssv("--line"),cT=cssv("--tx-3"),cE=cssv("--tx-2");const x=c.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,Hh);const S=series(),L=34,R=4,T=4,B=13,pw=W-L-R,ph=Hh-T-B;
  const f0=S[0],inf=f0?(f0.u.type==="pid"?info(ui.cmp,srcOf(ui.cmp,f0.u,"pv")):{lo:f0.u.p.lo,hi:f0.u.p.hi,u:VARS[f0.u.p.v].u,d:VARS[f0.u.p.v].d}):{lo:0,hi:100,u:"%",d:0};
  x.font="10px "+cssv("--font-num");x.lineWidth=1;
- for(let i=0;i<=4;i++){const y=T+ph*i/4;x.strokeStyle=cG;x.beginPath();x.moveTo(L,y);x.lineTo(W-R,y);x.stroke();x.fillStyle=cT;const v=inf.lo+(inf.hi-inf.lo)*(1-i/4);x.fillText(Math.abs(v)>=100?v.toFixed(0):v.toFixed(Math.min(1,inf.d)),1,y+3)}
+ for(let i=0;i<=4;i++){const y=T+ph*i/4;x.strokeStyle=cG;x.beginPath();x.moveTo(L,y);x.lineTo(W-R,y);x.stroke();x.fillStyle=cT;const v=inf.lo+(inf.hi-inf.lo)*(1-i/4);const w=cvU(inf.u,v);x.fillText(Math.abs(w)>=100?w.toFixed(0):w.toFixed(Math.min(1,inf.d)),1,y+3)}
  const span=settings.get("trendWindow"),tick={120:30,300:60,600:120,1800:300}[span]||60,t1=Math.max(ui.fs.t,span),t0=t1-span;const X=t=>L+(t-t0)/span*pw,Y=v=>T+ph*(1-clamp(v,-4,104)/100);
  {let lastL=Infinity;for(let m=0;m*tick<=span;m++){const s=m*tick,tt=t1-s,px=X(tt);x.strokeStyle=cG;x.beginPath();x.moveTo(px,T);x.lineTo(px,T+ph);x.stroke();
   // labels right to left; one that would touch the previous label is skipped (narrow panels)
@@ -78,8 +79,8 @@ export function drawTrend(){const c=$("tr"),W=c.clientWidth,Hh=c.clientHeight;if
   for(const p of ui.hist){if(p.t<t0)continue;const v=p.v[s.k];if(v===undefined||v===null||isNaN(v)){on=false;continue}const px=X(p.t),py=Y(v);on?x.lineTo(px,py):x.moveTo(px,py);on=true}x.stroke()}
  x.globalAlpha=1;x.setLineDash([]);
  $("lg").innerHTML=S.filter(s=>!s.k.endsWith(":sp")&&!s.k.endsWith(":op")).map(s=>{const u=s.u;
-  if(u.type==="pid"){const i2=info(ui.cmp,srcOf(ui.cmp,u,"pv"));return`<span><i style="background:${s.c}"></i>${esc(u.tag)} <b>${fmt(u.s.pv===undefined?undefined:fromPct(i2,u.s.pv),i2.d)}</b> / ${fmt(u.p.nosp?undefined:u.p.sp,i2.d)} ${esc(i2.u)} · OP ${fmt(u.p.op,0)}%</span>`}
-  const V=VARS[u.p.v];return`<span><i style="background:${s.c}"></i>${esc(u.tag)} <b>${fmt(u.s.v,V.d)}</b> ${V.u}</span>`}).join("")+(S.some(s=>s.u.type==="pid")?`<span>━ PV  ┅ SP  ━ OP</span>`:"")+(ui.ref&&ui.ref.hist?`<span>┈ reference run</span>`:"")}
+  if(u.type==="pid"){const i2=info(ui.cmp,srcOf(ui.cmp,u,"pv"));return`<span><i style="background:${s.c}"></i>${esc(u.tag)} <b>${fvU(i2.u,u.s.pv===undefined?undefined:fromPct(i2,u.s.pv),i2.d)}</b> / ${fvU(i2.u,u.p.nosp?undefined:u.p.sp,i2.d)} ${esc(unU(i2.u))} · OP ${fmt(u.p.op,0)}%</span>`}
+  const V=VARS[u.p.v];return`<span><i style="background:${s.c}"></i>${esc(u.tag)} <b>${fvU(V.u,u.s.v,V.d)}</b> ${unU(V.u)}</span>`}).join("")+(S.some(s=>s.u.type==="pid")?`<span>━ PV  ┅ SP  ━ OP</span>`:"")+(ui.ref&&ui.ref.hist?`<span>┈ reference run</span>`:"")}
 
 /* ---------- loop ---------- */
 export let last=performance.now(),acc=0,lastTr=0,lastPane=0,lastIss=0,lastAdv=performance.now();

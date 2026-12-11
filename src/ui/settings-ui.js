@@ -12,6 +12,7 @@ import { C, poke } from "./registry.js";
 import { toast, confirmM, modal, loadMine, saveMine, openSheet } from "./sheets.js";
 import { saveTextAs, openText, recents, recovery, guardUnsaved } from "./files.js";
 import { aboutHTML } from "./help.js";
+import { UNITS, PRESETS, usePreset, matchPreset, un } from "./units.js";
 
 const CATS = [["general", "General", "settings"], ["appearance", "Appearance", "theme"], ["workspace", "Workspace", "layout"], ["simulation", "Simulation", "run"], ["engineering", "Engineering", "control"], ["files", "Files and storage", "save"], ["learning", "Learning", "lesson"], ["exams", "Exams", "exam"], ["keys", "Keyboard shortcuts", "keys"], ["about", "About", "info"]];
 let cat = "general", filter = "", recording = null, kmsg = "";
@@ -47,9 +48,17 @@ function body() {
    row("Trend window", "How much history the trend and the Performance panel cover.", SEG("trendWindow", [[120, "2 min"], [300, "5 min"], [600, "10 min"], [1800, "30 min"]])) +
    row("Pause when a trip or ESD activates", "In Run mode, the clock stops so you can look at what happened.", SWT("pauseOnTrip")) +
    row("Alarm horn", "Sound while there are new alarms. Acknowledge or Silence stops it.", SWT("alarmSound"));
-  case "engineering": return row("Units", "SI only: bar(g), °C, L/s, kW, %. Other unit systems are not available yet.", `<span class="sval">SI</span>`) +
-   row("Displayed precision", `Decimals shown on the flowsheet, Properties, tags and trends. Example: ${["12.3", "12.35", "12.346"][settings.get("precision") + 1]} °C. Values typed in are kept exactly.`, SEG("precision", [[-1, "Fewer"], [0, "Standard"], [1, "More"]])) +
-   row("Tag convention", "ISA-5.1 style, assigned automatically: measured variable + function + loop number (LT-101, LIC-101, LV-101). Rename any tag with F2.", `<span class="sval">ISA-5.1</span>`);
+  case "engineering": { const U = (k, t, d) => row(t, d, SEG(k, Object.entries(UNITS[k]).map(([v, [l]]) => [v, l])));
+   return `<h3 class="ssub">Units</h3>` + row("Set of units", `What LoopLab shows and what you type in. The model always calculates in L/s, bar, °C and kW, so projects, lessons and exams are the same in any unit. Default: bar, L/s, °C.${settings.get("units") === "custom" ? " Now: your own choice below." : ""}`, SEG("units", Object.entries(PRESETS).map(([k, p]) => [k, p.l]))) +
+   U("uPres", "Pressure", "Gauge pressure shows g (barg, psig, kg/cm²g); differences and pump head show the plain unit.") +
+   U("uFlow", "Flow", "Volume flow. Every fluid is taken as 1 kg per litre.") +
+   U("uTemp", "Temperature", "") +
+   U("uPower", "Heat duty", "") +
+   U("uVol", "Volume", "Contents of vessels and pipes.") +
+   row("Not converted", "Level, valve opening, controller output and composition stay in %, pH in pH, concentrations in mol/L, time in s, sizes of tanks in m and m². The event builder, the field crew's reports, lessons, assignment texts and the accuracy study stay in bar, L/s and °C.", `<span class="sval">—</span>`) +
+   `<h3 class="ssub">Display</h3>` +
+   row("Displayed precision", `Decimals shown on the flowsheet, Properties, tags and trends. Example: ${["12.3", "12.35", "12.346"][settings.get("precision") + 1]} ${un("T")}. Values typed in are kept exactly.`, SEG("precision", [[-1, "Fewer"], [0, "Standard"], [1, "More"]])) +
+   row("Tag convention", "ISA-5.1 style, assigned automatically: measured variable + function + loop number (LT-101, LIC-101, LV-101). Rename any tag with F2.", `<span class="sval">ISA-5.1</span>`) }
   case "files": { const lib = loadMine().length, rc = recovery.load();
    return row("Autosave for recovery", "Unsaved work is copied to this computer at this interval, so it can be recovered after a crash. It is not a substitute for Save.", SEG("autosave", [[0, "Off"], [30, "30 s"], [60, "1 min"], [300, "5 min"]])) +
     row("Recent projects listed", "", SEG("recentMax", [[5, "5"], [10, "10"], [20, "20"]])) +
@@ -81,7 +90,7 @@ $("page").addEventListener("click", e => {
  if ($("page").dataset.kind !== "settings") return;
  if (e.target.closest("[data-pclose]")) return closePage();
  const c = e.target.closest("[data-cat]"); if (c) { cat = c.dataset.cat; recording = null; kmsg = ""; render(); $("page").querySelector(".pc").scrollTop = 0; return }
- const seg = e.target.closest("[data-set] button"); if (seg) { const k = seg.parentElement.dataset.set, raw = seg.dataset.v; settings.set(k, typeof SCHEMA[k].def === "number" ? +raw : raw); render(); return }
+ const seg = e.target.closest("[data-set] button"); if (seg) { const k = seg.parentElement.dataset.set, raw = seg.dataset.v; if (k === "units") usePreset(raw); else { settings.set(k, typeof SCHEMA[k].def === "number" ? +raw : raw); if (UNITS[k]) settings.set("units", matchPreset()) } render(); return }
  const sw = e.target.closest("[data-sw-set]"); if (sw) { const k = sw.dataset.swSet; settings.set(k, !settings.get(k)); render(); return }
  const a = e.target.closest("[data-sact]"); if (a) sact(a.dataset.sact);
  const k = e.target.closest("[data-kact]"); if (k) kact(k.dataset.kact, k.dataset.id);

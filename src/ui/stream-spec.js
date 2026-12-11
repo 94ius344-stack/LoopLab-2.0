@@ -11,12 +11,15 @@ import { pHOfE } from "../core/models.js";
 import { compHTML, foundHTML } from "./chem-ui.js"; import { setConc, mixtures, saveMixture, dropMixture } from "../storage/mixtures.js";
 import { limit } from "../storage/import-export.js";
 import { ui, $, fmt, building } from "./state.js";
+import { fq, fv, un, cv, back, qOfUnit } from "./units.js";
 import { esc } from "./symbols.js";
 import { modal, toast } from "./sheets.js";
 import { snap, changed, select } from "./edit.js";
 import { scn, mine, editWhy } from "./access.js";
 
-let D = null;                                                  // open draft
+let D = null;                                                  // open draft; F, P and T in display units (ui/units.js)
+const dv = (k, v) => num(cv(k, +v));                           // internal → shown
+
 const canEdit = u => building() || (!!scn() && mine(u) && !editWhy(u));
 const num = v => v === null || v === undefined || !Number.isFinite(+v) ? "" : +(+v).toFixed(4);
 const open = () => D && $("modal").classList.contains("on") && !!$("mbx").querySelector(".ms");
@@ -25,17 +28,17 @@ const open = () => D && $("modal").classList.contains("on") && !!$("mbx").queryS
 export function openSpec(u, fresh = false) {
  if (!u || (u.type !== "feed" && u.type !== "product")) return;
  const m = materialOf(u), p = u.p;
- D = { id: u.id, type: u.type, fresh, ro: !canEdit(u), tag: u.tag, err: "", q: "", P: num(designOf(u, "P")) };
+ D = { id: u.id, type: u.type, fresh, ro: !canEdit(u), tag: u.tag, err: "", q: "", P: dv("P", designOf(u, "P")) };
  if (u.type === "product") D.dest = destOf(u);
- else Object.assign(D, { key: m.key || (m.s ? "custom" : fresh ? "" : "custom"), mat: m.key ? "" : m.s, mode: p.mode, F: num(designOf(u, "F")), T: num(designOf(u, "T")), pH: num(p.pH), cp: num(p.cp ?? 4.18), x: num(p.x ?? 0), cat: m.lib ? m.lib.g : m.s || !fresh ? "c" : 0, comp: { ...parseComp(p.comp) }, adv: false, cu: "mol", sq: "", si: "", mxn: m.key ? "" : m.s, ct: null });
+ else Object.assign(D, { key: m.key || (m.s ? "custom" : fresh ? "" : "custom"), mat: m.key ? "" : m.s, mode: p.mode, F: dv("F", designOf(u, "F")), T: dv("T", designOf(u, "T")), pH: num(p.pH), cp: num(p.cp ?? 4.18), x: num(p.x ?? 0), cat: m.lib ? m.lib.g : m.s || !fresh ? "c" : 0, comp: { ...parseComp(p.comp) }, adv: false, cu: "mol", sq: "", si: "", mxn: m.key ? "" : m.s, ct: null });
  if (fresh && u.type === "feed") { if (!D.key) pick("water"); const g = ui.cmp.segs.find(s => s.a.u.id === u.id); if (g && g.items.some(i => i.el && ["valve", "pump", "comp", "psv"].includes(i.el.type))) D.mode = "P" }
  modal(""); $("mbx").className = "bx wide"; draw(); const f = $("mbx").querySelector(fresh ? "#msQ" : "[data-m=tag]"); if (f && !D.ro) setTimeout(() => f.focus(), 30)
 }
 function pick(key) {
  const c = CHEMICALS[key]; D.key = key; if (!c) { D.cat = "c"; return }
- D.cat = c.g; D.pH = c.pH; D.cp = c.cp; D.T = c.T; D.comp = { ...parseComp(c.comp) }; D.ct = null; D.mxn = ""
+ D.cat = c.g; D.pH = c.pH; D.cp = c.cp; D.T = dv("T", c.T); D.comp = { ...parseComp(c.comp) }; D.ct = null; D.mxn = ""
 }
-function pickMix(m) { Object.assign(D, { key: "custom", cat: "m", mat: m.n, mxn: m.n, pH: m.pH, cp: m.cp, T: m.T, comp: { ...parseComp(m.comp) }, ct: null }) }
+function pickMix(m) { Object.assign(D, { key: "custom", cat: "m", mat: m.n, mxn: m.n, pH: m.pH, cp: m.cp, T: dv("T", m.T), comp: { ...parseComp(m.comp) }, ct: null }) }
 
 /* ---------- views ---------- */
 const dis = () => D.ro ? " disabled" : "";
@@ -60,10 +63,10 @@ function live(u) {                                             // solved values 
  const s = !scn() && ui.fs.streams.find(x => x.a[0] === u.id); return s ? { F: s.s.F, P: s.s.P - PATM } : null
 }
 function conditions(u) {
- const z = live(u), same = D.mode === u.p.mode && z, v = k => same ? fmt(z[k], 2) : "—";
+ const z = live(u), same = D.mode === u.p.mode && z, v = k => same ? fv(k, z[k], 2) : "—";
  return `<div class="segw" role="group" aria-label="Source type">${[["F", "Fixed flow"], ["P", "Supply pressure"]].map(([k, l]) => `<button type="button" data-md="${k}" class="${D.mode === k ? "on" : ""}"${dis()}>${l}</button>`).join("")}</div>
 <p class="msg">${D.mode === "F" ? "You set the flow. An idealised source, not a pump: it delivers this flow at whatever pressure the line needs, unless the line cannot pass it." : "You set the pressure. The flow follows from the valves, pumps and pipes downstream."}</p>
-<div class="mg">${D.mode === "F" ? field("F", "Flow", "L/s") + calc("Pressure", v("P"), "barg") : field("P", "Supply pressure", "barg") + calc("Flow", v("F"), "L/s")}${field("T", "Temperature", "°C")}</div>`
+<div class="mg">${D.mode === "F" ? field("F", "Flow", un("F")) + calc("Pressure", v("P"), un("P")) : field("P", "Supply pressure", un("P")) + calc("Flow", v("F"), un("F"))}${field("T", "Temperature", un("T"))}</div>`
 }
 function props(u) {
  if (scn() && !mine(u)) return "";                              // a hidden disturbance may have changed them
@@ -76,8 +79,8 @@ function draw() {
  const u = unitBy(ui.fs, D.id), b = $("mbx"); if (!u) return;
  if (D.type === "product") {
   const z = !scn() && ui.fs.streams.find(s => s.b[0] === u.id), from = mixText(ui.fs, u.id); b.className = "bx";
-  b.innerHTML = `<div class="ms"><h3>Product stream</h3>${tagField()}<label class="mf"><span>Destination</span><select data-m="dest"${dis()}>${Object.entries(DESTS).map(([k, l]) => `<option value="${k}"${D.dest === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>${field("P", "Back pressure", "barg")}
-<p class="msg">The destination holds this pressure whatever flows into it. Its name is a label and does not change the simulation.</p>${from ? `<p class="msg">Connected sources: <b>${esc(from)}</b></p>` : ""}${z ? `<p class="msg">Now: ${fmt(z.s.F, 2)} L/s at ${fmt(z.s.T, 1)} °C</p>` : ""}${foot()}</div>`; return
+  b.innerHTML = `<div class="ms"><h3>Product stream</h3>${tagField()}<label class="mf"><span>Destination</span><select data-m="dest"${dis()}>${Object.entries(DESTS).map(([k, l]) => `<option value="${k}"${D.dest === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>${field("P", "Back pressure", un("P"))}
+<p class="msg">The destination holds this pressure whatever flows into it. Its name is a label and does not change the simulation.</p>${from ? `<p class="msg">Connected sources: <b>${esc(from)}</b></p>` : ""}${z ? `<p class="msg">Now: ${fq("F",z.s.F,2)} at ${fq("T",z.s.T,1)}</p>` : ""}${foot()}</div>`; return
  }
  if (D.ro) { b.className = "bx"; b.innerHTML = `<div class="ms"><h3>Material stream</h3><div class="mr">${tagField()}${ident()}<h4>Source and conditions (design)</h4>${conditions(u)}${props(u)}</div>${foot()}</div>`; return }
  const a = document.activeElement, keep = a && a.id === "msQ" ? a.selectionStart : null, top = b.querySelector(".mr") ? b.querySelector(".mr").scrollTop : 0;
@@ -93,7 +96,7 @@ function apply() {
  const u = unitBy(ui.fs, D.id); if (!u || !canEdit(u)) return; const fail = (m, k) => { D.err = m; draw(); const e = $("mbx").querySelector(`[data-m=${k}]`); if (e) { e.classList.add("err"); e.focus() } };
  const tag = D.tag.trim(); if (!tag) return fail("Enter a tag", "tag"); if (ui.fs.units.some(x => x !== u && x.tag === tag)) return fail(`${tag} is already used`, "tag");
  const keys = D.type === "product" ? ["P"] : Object.keys(NUMS), val = {};
- for (const k of keys) { const v = String(D[k]).trim() === "" ? NaN : +D[k], used = !(k === "F" && D.mode === "P") && !(k === "P" && D.mode === "F" && D.type === "feed"); if (!Number.isFinite(v)) { if (!used) { val[k] = u.p[k]; continue } return fail(`${D.type === "product" ? "Back pressure" : NUMS[k]}: enter a number`, k) } const c = limit(u, k, v); if (c !== v) return fail(`${D.type === "product" ? "Back pressure" : NUMS[k]}: the nearest allowed value is ${c}`, k); val[k] = v }
+ for (const k of keys) { const v = String(D[k]).trim() === "" ? NaN : +D[k], used = !(k === "F" && D.mode === "P") && !(k === "P" && D.mode === "F" && D.type === "feed"); if (!Number.isFinite(v)) { if (!used) { val[k] = u.p[k]; continue } return fail(`${D.type === "product" ? "Back pressure" : NUMS[k]}: enter a number`, k) } const w = back(k, v), c = limit(u, k, w); if (Math.abs(c - w) > 1e-9 * Math.max(1, Math.abs(w))) return fail(`${D.type === "product" ? "Back pressure" : NUMS[k]}: the nearest allowed value is ${+cv(k, c).toFixed(4)} ${un(k)}`, k); val[k] = c }
  if (D.type === "feed" && !CHEMICALS[D.key] && !D.mat.trim()) return fail("Name the custom fluid", "mat");
  if (D.type === "feed" && !takeConc()) return;
  if (!D.fresh) snap();

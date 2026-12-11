@@ -11,12 +11,14 @@ import { OPERATING } from "../core/types.js";
 import { limit } from "../storage/import-export.js";
 import { esc } from "./symbols.js";
 import { ui, $ } from "./state.js";
+import { info, srcOf } from "../engine.js";
+import { un, cv, back, qOfUnit } from "./units.js";
 import { mark } from "./inspector.js";
 import { changed, snap } from "./edit.js";
 import { modal, toast } from "./sheets.js";
 import { poke } from "./registry.js";
 
-const FL = { F: "Flow (L/s)", P: "Pressure (barg)", T: "Temperature (°C)", q: "Duty / heat (%)", heater: "Heater on", open: "Opening (%)", on: "Running", spd: "Speed (%)", sp: "Set point", op: "Output (%)", mode: "Mode", byp: "Bypass", R: "Ratio", str: "Strength of the solution (%)" };
+const FL0 = { F: "Flow (L/s)", P: "Pressure (barg)", T: "Temperature (°C)", q: "Duty / heat (%)", heater: "Heater on", open: "Opening (%)", on: "Running", spd: "Speed (%)", sp: "Set point", op: "Output (%)", mode: "Mode", byp: "Bypass", R: "Ratio", str: "Strength of the solution (%)" };
 const valuesOf = u => [...OPERATING[u.type] || [], ...(u.type === "feed" && u.p.comp ? ["str"] : [])];
 const BOOL = ["on", "byp", "heater"];
 const NUMBER = k => !BOOL.includes(k) && k !== "mode";
@@ -41,19 +43,23 @@ export function disturbM(preTag) {
 <div class="row"><label>New value</label><span id="dsV"></span></div><p class="note mu" id="dsNow"></p>
 <div class="btns"><button data-mclose>Cancel</button><button class="on" data-dsgo>Apply</button></div>`); fillK()
 }
+/* Values in display units (ui/units.js): flow, pressure and temperature of a source, a controller set point. */
+const qK = (u, k) => k === "F" || k === "P" || k === "T" ? k : k === "sp" && u && u.type === "pid" && ui.cmp ? qOfUnit(info(ui.cmp, srcOf(ui.cmp, u, "pv")).u) : "";
+const FL = new Proxy(FL0, { get: (o, k) => k === "F" || k === "P" || k === "T" ? o[k].replace(/\(.*\)/, `(${un(k)})`) : o[k] });
+const show = (u, k, v) => { const q = qK(u, k); return q && typeof v === "number" ? +cv(q, v).toFixed(4) : v };
 function fillK() { const u = unitBy(ui.fs, $("dsU").value), K = valuesOf(u); $("dsK").innerHTML = K.map(k => `<option value="${k}">${esc(FL[k] || k)}</option>`).join(""); fillV() }
 function fillV() { const u = unitBy(ui.fs, $("dsU").value), k = $("dsK").value, v = k === "sp" && u.p.nosp ? null : k === "str" ? u.p.str ?? 100 : u.p[k];
- $("dsV").innerHTML = BOOL.includes(k) ? `<select id="dsX"><option value="true"${v ? " selected" : ""}>On</option><option value="false"${v ? "" : " selected"}>Off</option></select>` : k === "mode" ? `<select id="dsX">${["MAN", "AUTO", "CAS"].map(m => `<option${m === v ? " selected" : ""}>${m}</option>`).join("")}</select>` : `<input id="dsX" class="num" type="number" step="any" value="${v ?? ""}">`;
- $("dsNow").textContent = `Now: ${BOOL.includes(k) ? (v ? "on" : "off") : v ?? "—"}` }
+ $("dsV").innerHTML = BOOL.includes(k) ? `<select id="dsX"><option value="true"${v ? " selected" : ""}>On</option><option value="false"${v ? "" : " selected"}>Off</option></select>` : k === "mode" ? `<select id="dsX">${["MAN", "AUTO", "CAS"].map(m => `<option${m === v ? " selected" : ""}>${m}</option>`).join("")}</select>` : `<input id="dsX" class="num" type="number" step="any" value="${show(u, k, v) ?? ""}">`;
+ $("dsNow").textContent = `Now: ${BOOL.includes(k) ? (v ? "on" : "off") : show(u, k, v) ?? "—"}${qK(u, k) && v != null ? " " + un(qK(u, k)) : ""}` }
 $("mbx").addEventListener("change", e => { if (e.target.id === "dsU") fillK(); else if (e.target.id === "dsK") fillV() });
 $("mbx").addEventListener("click", e => {
  if (!e.target.closest("[data-dsgo]") || !sandbox()) return; const u = unitBy(ui.fs, $("dsU").value), k = $("dsK").value, raw = $("dsX").value; if (!u || !k) return;
  let v = BOOL.includes(k) ? raw === "true" : k === "mode" ? raw : parseFloat(raw);
- if (NUMBER(k)) { if (!isFinite(v)) { toast("Enter a number", "w"); return } v = limit(u, k, v) }
+ if (NUMBER(k)) { if (!isFinite(v)) { toast("Enter a number", "w"); return } if (qK(u, k)) v = back(qK(u, k), v); v = limit(u, k, v) }
  if (k === "mode" && v === "CAS" && !ui.fs.signals.some(g => g.b[0] === u.id && g.b[1] === "sp")) { toast(`${u.tag} has no cascade set point input`, "w"); return }
  if (k === "mode") { const w = modeWhy(u, v, v === "CAS"); if (w) { toast(w, "w"); return } }
- const keep = holdDesign(ui.fs); u.p[k] = v; keep(); if (k === "sp" && u.p.nosp) u.p.nosp = false; if (k === "mode") u.s.shed = false; mark(`Disturbance: ${u.tag} ${FL[k] ? FL[k].replace(/ \(.*\)/, "").toLowerCase() : k} → ${BOOL.includes(k) ? (v ? "on" : "off") : v}`); changed(true);
- $("modal").classList.remove("on"); poke(); toast(`${u.tag}: ${FL[k] || k} set to ${BOOL.includes(k) ? (v ? "on" : "off") : v}`)
+ const keep = holdDesign(ui.fs); u.p[k] = v; keep(); if (k === "sp" && u.p.nosp) u.p.nosp = false; if (k === "mode") u.s.shed = false; mark(`Disturbance: ${u.tag} ${FL[k] ? FL[k].replace(/ \(.*\)/, "").toLowerCase() : k} → ${BOOL.includes(k) ? (v ? "on" : "off") : show(u, k, v)}${qK(u, k) ? " " + un(qK(u, k)) : ""}`); changed(true);
+ $("modal").classList.remove("on"); poke(); toast(`${u.tag}: ${FL[k] || k} set to ${BOOL.includes(k) ? (v ? "on" : "off") : show(u, k, v)}`)
 });
 
 /* ---------- faults ---------- */

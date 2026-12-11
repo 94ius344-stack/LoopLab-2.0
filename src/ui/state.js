@@ -5,6 +5,7 @@ import { ALL_SCN as SCN } from "../scenarios/catalog.js";
 import { sanitize as sanitizeSheet } from "../storage/import-export.js";
 import { createRecorder } from "../assessment/recorder.js";
 import { createSettings } from "../storage/settings.js";
+import { useSettings } from "./units.js";
 
 export const $=id=>document.getElementById(id);
 export const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -25,6 +26,7 @@ export const scnOf=()=>ui.fs&&SCN.find(s=>s.id===ui.fs.scn);
 export const rec=createRecorder();
 /** User settings (see storage/settings.js). */
 export const settings=createSettings();
+useSettings(settings);
 export const mobile=()=>matchMedia("(pointer:coarse) and (max-width:820px)").matches;
 export const building=()=>ui.mode==="build";
 

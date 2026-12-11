@@ -13,7 +13,7 @@ import { ico } from "./icons.js";
 import { brand } from "./logo.js";
 import { C, poke } from "./registry.js";
 
-export const APP_VERSION = "2.0.0-beta.12";
+export const APP_VERSION = "2.0.0-beta.13";
 const GH = "https://github.com/94ius344-stack", LI = "https://www.linkedin.com/in/nour-m-41aa40363/";
 const k = id => { const s = C.keyOf(id); return s ? `<kbd>${esc(s)}</kbd>` : "" };
 const cmd = (id, t) => `<button class="lnk" data-cmd="${id}">${esc(t || C.get(id).label)}</button>`;
