@@ -7,7 +7,9 @@ import { unitBy, PATM } from "../engine.js";
 import { CHEMICALS, CHEM_GROUPS } from "../core/chemicals.js";
 import { PROPS, NOT_MODELLED, GAS_NOTE, DESTS, materialOf, destOf, designOf, setDesign, mixText } from "../core/materials.js";
 import { parseComp, compStr, compOf, baseOf } from "../core/substances.js";
-import { pHOfE } from "../core/models.js";
+import { pHOfE, modelOf } from "../core/models.js";
+import { ionsOf } from "../core/acidbase.js";
+import { feedPH } from "../core/substances.js";
 import { compHTML, foundHTML } from "./chem-ui.js"; import { setConc, mixtures, saveMixture, dropMixture } from "../storage/mixtures.js";
 import { limit } from "../storage/import-export.js";
 import { ui, $, fmt, building } from "./state.js";
@@ -70,7 +72,7 @@ function conditions(u) {
 }
 function props(u) {
  if (scn() && !mine(u)) return "";                              // a hidden disturbance may have changed them
- const c = CHEMICALS[D.key], L = PROPS.filter(a => !(a.k === "pH" && c && c.noPH)), e = baseOf(D.comp), byC = a => a.k === "pH" && e !== undefined;
+ const c = CHEMICALS[D.key], L = PROPS.filter(a => !(a.k === "pH" && c && c.noPH)), e = baseOf(D.comp), eqm = modelOf(ui.fs).pH === "eq", byC = a => a.k === "pH" && (eqm ? ionsOf(D.comp).rel : e !== undefined);
  return `<h4>Fluid properties</h4><table class="mp">${L.map(a => { const d = c && c[a.k] !== undefined ? c[a.k] : null, ed = d !== null && +D[a.k] !== d; if (byC(a)) return `<tr><th title="${esc(a.d)}">${a.l}</th><td class="mi"><input class="num" aria-label="${a.l}" value="${pHOfE(e).toFixed(2)}" disabled><em>${a.u}</em></td><td class="src">From the composition</td></tr>`; return `<tr><th title="${esc(a.d)}">${a.l}</th><td class="mi"><input class="num" inputmode="decimal" data-m="${a.k}" aria-label="${a.l}" value="${esc(D[a.k])}"${dis()}><em>${a.u}</em></td><td class="src">${d === null ? "Set by you" : ed ? `Changed · library ${d}${D.ro ? "" : ` <button type="button" data-lr="${a.k}">Reset</button>`}` : "From library"}</td></tr>` }).join("")}</table>
 ${c && c.noPH ? `<p class="msg">pH does not apply to this fluid. It is carried as neutral.</p>` : ""}<p class="msg">${NOT_MODELLED}</p>`
 }
@@ -106,7 +108,7 @@ function apply() {
  else {
   const c = CHEMICALS[D.key]; u.p.mode = D.mode; for (const k of ["F", "P", "T"]) put(k); for (const a of PROPS) u.p[a.k] = val[a.k];
   if (c) { u.p.chem = D.key; u.p.ico = c.ico; u.p.mat = ""; if (c.noPH) u.p.pH = c.pH } else { u.p.chem = ""; u.p.ico = ""; u.p.mat = D.mat.trim() }
-  { const t = compStr(D.comp); if (t !== (u.p.comp || "")) delete u.p.str; if (t) u.p.comp = t; else delete u.p.comp; const e = baseOf(compOf(u)); if (e !== undefined) u.p.pH = +pHOfE(e).toFixed(2) }   // the pH that the engine uses
+  { const t = compStr(D.comp); if (t !== (u.p.comp || "")) delete u.p.str; if (t) u.p.comp = t; else delete u.p.comp; const pm = modelOf(ui.fs).pH, e = baseOf(compOf(u)); if (pm === "eq") { if (ionsOf(compOf(u)).rel) u.p.pH = +feedPH(u, pm).toFixed(2) } else if (e !== undefined) u.p.pH = +pHOfE(e).toFixed(2) }   // the pH that the engine uses
  }
  D = null; $("modal").classList.remove("on"); changed(true); select({ u: u.id })
 }

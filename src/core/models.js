@@ -15,6 +15,12 @@
                  without buffering. Gives the real, very steep titration curve near pH 7. Weak acids and
                  bases (acetic acid, ammonia, carbonate) are treated as strong ones with the same pH, which
                  under-estimates how much reagent they need (no buffering).
+        "eq"   : acid/base equilibrium (core/acidbase.js, from 2.0.0-beta.15, default for new projects). Streams mix the net
+                 charge of the strong ions and the totals of the weak acids; the pH follows from the charge balance with every
+                 weak acid step (acetic, phosphoric, carbonic, citric, oxalic, boric acid, ammonium, hydrogen sulfate), so
+                 buffers and weak acids titrate as they do in reality. Kw and every pK follow the temperature. The heat of
+                 neutralisation follows from the same data. A stream or vessel without such substances behaves as "strong",
+                 except that Kw depends on the temperature (pure water is pH 6.6 at 50 °C).
    dyn  absent : valves, pumps, heaters, coolers and pipes reach their new state within one step (LoopLab 1.0).
         true   : dynamic equipment. Valves travel at their stroke time; pumps and compressors run up and coast down;
                  heaters and furnaces hold liquid, so they heat up when the flow stops; coolers have a lag; pipes hold
@@ -28,11 +34,12 @@
    sig  absent : transmitters read the process value at once and without noise.
         true   : transmitters without values of their own get the noise and dead time in SIG. */
 import { cOf, pHOf } from "./constants.js";
+import { eOfPHq, pHOfEq } from "./acidbase.js";
 
 export const MODEL_V1 = Object.freeze({ hyd: "lin", pH: "smooth" });
 /** Defaults for a new blank project. */
-export const MODEL_NEW = Object.freeze({ hyd: "sqrt", pH: "strong", dyn: true, boil: true });
-export function modelOf(fs) { const m = (fs && fs.model) || {}; return { hyd: m.hyd === "sqrt" ? "sqrt" : "lin", pH: m.pH === "strong" ? "strong" : "smooth", ...(m.dyn === true ? { dyn: true } : {}), ...(m.sig === true ? { sig: true } : {}), ...(m.boil === true ? { boil: true } : {}) } }
+export const MODEL_NEW = Object.freeze({ hyd: "sqrt", pH: "eq", dyn: true, boil: true });
+export function modelOf(fs) { const m = (fs && fs.model) || {}; return { hyd: m.hyd === "sqrt" ? "sqrt" : "lin", pH: m.pH === "strong" ? "strong" : m.pH === "eq" ? "eq" : "smooth", ...(m.dyn === true ? { dyn: true } : {}), ...(m.sig === true ? { sig: true } : {}), ...(m.boil === true ? { boil: true } : {}) } }
 /** Equipment times (s) and volumes (L) of the dynamic model, when the unit has no value of its own. */
 export const DYN = Object.freeze({ stroke: 5, ramp: 5, pipe: 10, heater: 40, furnace: 200, cooler: 15 });
 /** Real measurements: noise (1 σ in % of range, a new value every step) and the dead time of an analyser (s). */
@@ -50,5 +57,5 @@ export function pHOfE(E) {
 }
 /** Stored c is always in the smooth units (so every reader of c keeps working); mixing happens in the
     model's own variable. toMix/fromMix convert between them. */
-export const toMix = (pm, c) => pm === "strong" ? eOfPH(pHOf(c)) : c;
-export const fromMix = (pm, v) => pm === "strong" ? cOf(pHOfE(v)) : v;
+export const toMix = (pm, c, cq, T) => pm === "strong" ? eOfPH(pHOf(c)) : pm === "eq" ? eOfPHq(pHOf(c), T, cq) : c;
+export const fromMix = (pm, v, cq, T) => pm === "strong" ? cOf(pHOfE(v)) : pm === "eq" ? cOf(pHOfEq(v, T, cq)) : v;

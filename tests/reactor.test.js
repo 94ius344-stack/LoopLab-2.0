@@ -32,7 +32,8 @@ const L1000 = { area: 1, height: 2, L0: 50 };
 test("every reaction step balances atom by atom, and every value names its source", () => {
  for (const [id, R] of Object.entries(REACTIONS)) {
   for (const q of R.steps) { for (const [e, v] of Object.entries(atomError(q))) near(v, 0, 1e-12, `${id} ${q.n} ${e}`); assert.ok(SOURCES[q.src], id); assert.ok(q.k0 > 0 && q.Ea > 0); assert.ok(q.dH === null || isFinite(q.dH)); for (const k in q.ord) assert.ok(q.nu[k] < 0, `${id}: ${k} drives the rate, so it is used up`) }
-  assert.ok(R.T[0] < R.T[1] && R.cm > 0); for (const k of speciesOf(R)) assert.ok(SUBSTANCES[k], k); assert.ok(R.eqv[R.want] > 0);
+  // T and cm are either a range and a strength, or null where the source does not state them (from 2.0.0-beta.15)
+  assert.ok(R.T === null || R.T[0] < R.T[1]); assert.ok(R.cm === null || R.cm > 0); assert.ok(R.T !== null || R.notes.some(t => /not given|not stated/.test(t)), `${id} says that its range is unknown`); for (const k of speciesOf(R)) assert.ok(SUBSTANCES[k], k); assert.ok(R.eqv[R.want] > 0);
   for (const [l, v, , s] of R.facts) assert.ok(l && v && (s === "" || SOURCES[s]), `${id} ${l}`);
  }
  assert.equal(REACTIONS.sapon.steps[0].dH, null, "no heat was found for this reaction, so none is used")

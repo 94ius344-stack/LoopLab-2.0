@@ -2,7 +2,7 @@
    LoopLab — Process Control Training & Simulation. */
 /* Carries flow, temperature, composition and pressure along each segment and mixes them at junctions.
    Three passes so exchanger sides and junctions see each other's latest values (pass 2 commits lags). */
-import { GPIPE, cOf } from "../core/constants.js";
+import { GPIPE, cOf, pHOf } from "../core/constants.js";
 import { PA, PB } from "./flow-solver.js";
 import { valveDrop, strainerDrop } from "./valves.js";
 import { pumpRise, pumpRunning } from "./pumps.js";
@@ -11,11 +11,12 @@ import { teq, flash } from "./water.js";
 import { toMix, fromMix, DYN } from "../core/models.js";
 import { compOf, feedPH } from "../core/substances.js";
 import { neutralise } from "../core/reactions.js";
+import { hcOf, settle } from "../core/acidbase.js";
 import { equip } from "../equipment/registry.js";
 
 /* Heat capacity travels with the liquid: feeds set it, vessels and junctions mix it (volume-weighted, 1 kg/L). */
 /* A feed whose composition holds a strong acid or base takes its pH from that composition, so pH and concentrations agree. */
-const propsOf = u => u.type === "cstr" ? { T: u.s.o.T, c: u.s.o.c, x: u.s.o.x, cp: u.s.o.cp } : u.type === "feed" ? { T: u.p.T, c: cOf(feedPH(u)), x: u.p.x, cp: u.p.cp || 4.18 } : u.s.vf > 0 ? { T: u.s.T, c: u.s.c, x: u.s.x, cp: u.s.cp || 4.18, vf: u.s.vf, te: u.s.te } : { T: u.s.T, c: u.s.c, x: u.s.x, cp: u.s.cp || 4.18 };
+const propsOf = (u, pm) => u.type === "cstr" ? { T: u.s.o.T, c: u.s.o.c, x: u.s.o.x, cp: u.s.o.cp } : u.type === "feed" ? { T: u.p.T, c: cOf(feedPH(u, pm)), x: u.p.x, cp: u.p.cp || 4.18 } : u.s.vf > 0 ? { T: u.s.T, c: u.s.c, x: u.s.x, cp: u.s.cp || 4.18, vf: u.s.vf, te: u.s.te } : { T: u.s.T, c: u.s.c, x: u.s.x, cp: u.s.cp || 4.18 };
 /* Boiling model (model.boil): a stream with steam carries vf and te (physics/water.js). Pipes, junctions, coolers and
    exchangers then work on te and flash it again at their pressure, so steam condenses where the pressure rises or heat is
    taken away. Without steam in a stream nothing below differs from the model without boiling. */
@@ -34,16 +35,24 @@ function pipeHold(st, F, pr, pm, pass, dt, bP) {
  if (bP !== undefined && (z.vf > 0 || pr.vf > 0)) {     // steam in the pipe: mix heat content, then flash at the pipe pressure
   if (pass === 2 && F > 0) { const a = Math.min(1, F * dt / Math.max(0.5, st.vol ?? DYN.pipe)), cp = z.cp + a * (pr.cp - z.cp), h = (z.cp * teq(z) + a * (pr.cp * teq(pr) - z.cp * teq(z))) / cp; z.cp = cp; z.x += a * (pr.x - z.x); setSteam(z, flash(h, bP, cp));
    if (Q) { const q = {}; for (const k in z.cq) q[k] = z.cq[k] * (1 - a); for (const k in Q) q[k] = (q[k] || 0) + a * Q[k]; z.cq = q }
-   if (pr.c !== z.c) { const m = toMix(pm, z.c); z.c = fromMix(pm, m + a * (toMix(pm, pr.c) - m)) } }
+   mixC(z, pr, a, pm, o) }
   delete pr.vf; delete pr.te; Object.assign(pr, o); return
  }
  if (pass === 2 && F > 0) {
   const a = Math.min(1, F * dt / Math.max(0.5, st.vol ?? DYN.pipe)), cp = z.cp + a * (pr.cp - z.cp);
   z.T = pr.cp === z.cp ? z.T + a * (pr.T - z.T) : (z.cp * z.T + a * (pr.cp * pr.T - z.cp * z.T)) / cp; z.cp = cp; z.x += a * (pr.x - z.x);
   if (Q) { const q = {}; for (const k in z.cq) q[k] = z.cq[k] * (1 - a); for (const k in Q) q[k] = (q[k] || 0) + a * Q[k]; z.cq = q }
-  if (pr.c !== z.c) { const m = toMix(pm, z.c); z.c = fromMix(pm, m + a * (toMix(pm, pr.c) - m)) }
+  mixC(z, pr, a, pm, o)
  }
  Object.assign(pr, o)
+}
+/* pH variable of a pipe's contents z after a share a of the new liquid pr came in. o: the contents before (z.cq and z.T are
+   already the new ones).
+   Model "eq": the strong-ion charge mixes, and the pH follows from it and the mixed composition. Pipes are not a place where
+   acid and base react in this model (as before), so no heat is added here. */
+function mixC(z, pr, a, pm, o) {
+ if (pm === "eq") { const m = toMix(pm, o.c, o.cq, o.T); z.c = fromMix(pm, m + a * (toMix(pm, pr.c, pr.cq, pr.T) - m), z.cq, z.T); return }
+ if (pr.c !== z.c) { const m = toMix(pm, z.c); z.c = fromMix(pm, m + a * (toMix(pm, pr.c) - m)) }
 }
 /** Pressure needed at the entry of item k+1 so the segment ends exactly at PB (display pass, capped segments). */
 function pressureAfter(g, k) {
@@ -64,7 +73,7 @@ export function propagate(segs, juncs, io, dt, model, sp = []) {
  const chem = sp.length > 0, pm = model && model.pH, dyn = !!(model && model.dyn), boil = !!(model && model.boil);
  for (let pass = 0; pass < 3; pass++) {
   for (const g of segs) {
-   const pr = { ...propsOf(g.a.u) }; if (chem) pr.cq = concOf(g.a.u);
+   const pr = { ...propsOf(g.a.u, pm) }; if (chem) pr.cq = concOf(g.a.u);
    // Capped segments (fixed-flow feed or PD pump): the cap, not the source pressure, sets the flow, so
    // pressures downstream of the slack element are computed back from the outlet. (v1 showed the nominal
    // 40 bar source / ignored the PD pump rise.) Uncapped segments are computed exactly as in v1.
@@ -87,11 +96,11 @@ export function propagate(segs, juncs, io, dt, model, sp = []) {
    g.out = pr
   }
   for (const j of juncs) {
-   let F = 0, T = 0, H = 0, c = 0, x = 0, cp = 0, same = true, st = false; const cp0 = j.s.cp || 4.18;
-   for (const g of io[j.id].ins) { const ci = g.out.cp || 4.18, Ti = teq(g.out); if (g.out.vf > 0 && g.F > 1e-6) st = true; F += g.F; T += g.F * Ti; H += g.F * ci * Ti; c += g.F * toMix(pm, g.out.c); x += g.F * g.out.x; cp += g.F * ci; if (ci !== cp0) same = false }
+   let F = 0, T = 0, H = 0, c = 0, x = 0, cp = 0, same = true, st = false, hc = 0; const cp0 = j.s.cp || 4.18, eq = pm === "eq" && chem;
+   for (const g of io[j.id].ins) { const ci = g.out.cp || 4.18, Ti = teq(g.out); if (g.out.vf > 0 && g.F > 1e-6) st = true; F += g.F; T += g.F * Ti; H += g.F * ci * Ti; const e = toMix(pm, g.out.c, g.out.cq, g.out.T); c += g.F * e; if (eq) hc += g.F * hcOf(pHOf(g.out.c), g.out.T, e, g.out.cq); x += g.F * g.out.x; cp += g.F * ci; if (ci !== cp0) same = false }
    // liquids of different heat capacity mix by heat, not by volume (energy balance); with one heat capacity both are the same
-   if (F > 1e-6) { j.s.T = same ? T / F : H / cp; j.s.c = fromMix(pm, c / F); j.s.x = x / F; if (!same) j.s.cp = cp / F;
-    if (chem) { const q = {}; for (const k of sp) { let a = 0; for (const g of io[j.id].ins) a += g.F * (g.out.cq[k] || 0); q[k] = a / F } const h = neutralise(q); if (h) j.s.T += h / (j.s.cp || 4.18); j.s.Qn = h * F; j.s.cq = q }
+   if (F > 1e-6) { j.s.T = same ? T / F : H / cp; j.s.c = fromMix(pm, c / F, undefined, j.s.T); j.s.x = x / F; if (!same) j.s.cp = cp / F;
+    if (chem) { const q = {}; for (const k of sp) { let a = 0; for (const g of io[j.id].ins) a += g.F * (g.out.cq[k] || 0); q[k] = a / F } const h = neutralise(q, pm); if (eq) { const r = settle(c / F, j.s.T, q, hc / F, j.s.cp || 4.18); j.s.T = r.T; j.s.c = cOf(r.pH); j.s.Qn = r.Q * F } else { if (h) j.s.T += h / (j.s.cp || 4.18); j.s.Qn = h * F } j.s.cq = q }
     if (boil) { if (st) setSteam(j.s, flash(j.s.T, j.s.P, j.s.cp || 4.18)); else { delete j.s.vf; delete j.s.te } } }
   }
  }

@@ -25,7 +25,7 @@ function mixer(a, b, dyn) {
 }
 
 test("the instant reactions balance atom by atom and name their source", () => {
- for (const [id, R] of Object.entries(INSTANT)) { for (const [e, v] of Object.entries(atomError(R))) near(v, 0, 1e-12, `${id} ${e}`); assert.ok(SOURCES[R.src], id); near(R.dH / -R.nu.naoh, -NEU, 1e-9, `${id} heat per mol of water`) }
+ for (const [id, R] of Object.entries(INSTANT)) { for (const [e, v] of Object.entries(atomError(R))) near(v, 0, 1e-12, `${id} ${e}`); assert.ok(SOURCES[R.src], id); if (R.src === "codata") near(R.dH / R.nu.h2o, -NEU, 1e-9, `${id} heat per mol of water`) }   // strong acid + strong base; the weak ones: equilibrium.test.js
  near(-285.830 - -230.015, -NEU, 1e-9, "CODATA: ΔfH(H2O,l) − ΔfH(OH−,aq)");
  assert.equal(SUBSTANCES.hcl.ab, -1); assert.equal(SUBSTANCES.h2so4.ab, -2); assert.equal(SUBSTANCES.naoh.ab, 1);
  assert.deepEqual(atomsOf(SUBSTANCES.h2so4.f), { H: 2, S: 1, O: 4 })

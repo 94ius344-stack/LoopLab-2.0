@@ -55,6 +55,6 @@ export function whyReactor(cmp, u) {
   if (on && made > 0) L.push(`For every 100 mol ${N(R.want)} made, ${Math.round(100 * on.r / made)} mol react on.`);
   if (L.length) add(75, "side", "Side reactions take a share", `${L.join(" ")} Selectivity is ${Math.round(q.sel)} %.`)
  }
- if (s.T > R.T[1] + 0.5 || s.T < R.T[0] - 0.5) add(s.T > R.T[1] + 10 ? 80 : 30, "range", "Outside the data", `The data of this reaction cover ${R.T[0]} to ${R.T[1]} °C. At ${r3(s.T)} °C the numbers are an extrapolation.`);
+ if (R.T && (s.T > R.T[1] + 0.5 || s.T < R.T[0] - 0.5)) add(s.T > R.T[1] + 10 ? 80 : 30, "range", "Outside the data", `The data of this reaction cover ${R.T[0]} to ${R.T[1]} °C. At ${r3(s.T)} °C the numbers are an extrapolation.`);
  return out.sort((x, y) => y.p - x.p).map(({ k, t, m }) => ({ k, t, m }))
 }

@@ -1,7 +1,9 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Flowsheet data model: sheets, units, streams, signals, runtime state, tags. */
-import { PATM } from "./constants.js";
+import { PATM, cOf } from "./constants.js";
+import { modelOf } from "./models.js";
+import { pHOfComp } from "./acidbase.js";
 import { TYPES, INSTR, vmax } from "./types.js";
 import { equip } from "../equipment/registry.js";
 import { resetRules } from "./rules.js";
@@ -36,8 +38,10 @@ export function initState(u, force) {
  if (!s.out) s.out = {};
 }
 /** Start of a run: events are undone, every unit and pipe starts afresh. */
-export function initAll(fs) { resetRules(fs); fs.units.forEach(u => initState(u, true)); fs.streams.forEach(s => s.s = { F: 0, T: 20, c: 0, x: 0, P: PATM }); fs.t = 0 }
+export function initAll(fs) { resetRules(fs); fs.units.forEach(u => initState(u, true)); if (modelOf(fs).pH === "eq") eqStart(fs); fs.streams.forEach(s => s.s = { F: 0, T: 20, c: 0, x: 0, P: PATM }); fs.t = 0 }
 
+/* pH model "eq": a vessel that starts with a composition takes its pH from it, at its own temperature (acidbase.js) */
+function eqStart(fs) { for (const u of fs.units) { const s = u.s; if (s && s.cq && s.T !== undefined) { const p = pHOfComp(s.cq, s.T); if (p !== undefined) s.c = cOf(p) } } }
 /* ---------- tags (ISA-5.1 style) ---------- */
 export function loopNo(fs) { let m = 100; for (const u of fs.units) { if (!INSTR.has(u.type) || /^HV-/.test(u.tag || "")) continue; const r = /-(\d+)/.exec(u.tag || ""); if (r) m = Math.max(m, +r[1]) } return m + 1 }
 export function eqPre(u) { if (u.type === "tank") return u.p.style === "reactor" ? "R" : "TK"; return TYPES[u.type].pre }

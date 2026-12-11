@@ -21,8 +21,10 @@
 import { PATM, clamp } from "../core/constants.js";
 import { vmax } from "../core/model.js";
 import { toMix, fromMix } from "../core/models.js";
+import { pHOf } from "../core/constants.js";
+import { hcOf, pHOfEq, DHW, SYSTEMS as SYS } from "../core/acidbase.js";
 import { REACTIONS, reactionOf, kOf, RGAS, neutralise } from "../core/reactions.js";
-import { SOLVENT, baseOf } from "../core/substances.js";
+import { SOLVENT, SUBSTANCES, baseOf } from "../core/substances.js";
 import { failed } from "../core/faults.js";
 
 /** Mixing time without stirrer, s; share of the film in the heat resistance at full speed; lowest film coefficient (fraction). */
@@ -45,27 +47,29 @@ export function initReactor(u) {
  s.o = { T: s.T, c: 0, x: 0, cp, cq: {} }; delete s.spd
 }
 /* zone amounts of a fresh reactor, or of one that was made before the substances on the sheet changed */
-function load(s, sp, pm) {
- const n = B + sp.length, y = new Float64Array(Z * n + 1), old = s.z;
- if (old) for (let z = 0; z < Z; z++) { const a = old.a[z]; for (let i = 0; i < B; i++) y[z * n + i] = a[i]; sp.forEach((k, i) => { const j = old.sp.indexOf(k); if (j >= 0) y[z * n + B + i] = a[B + j] }); if (old.pm !== pm) y[z * n + 3] = a[0] * toMix(pm, s.c) }
- else { y[0] = s.V; y[1] = s.V * s.cp; y[2] = y[1] * s.T; y[3] = s.V * toMix(pm, s.c); y[4] = s.V * s.x; sp.forEach((k, i) => { y[B + i] = s.V * (s.cq[k] || 0) }) }
+function load(s, sp, pm, n) {
+ const y = new Float64Array(Z * n + 1), old = s.z;
+ if (old) for (let z = 0; z < Z; z++) { const a = old.a[z]; for (let i = 0; i < B; i++) y[z * n + i] = a[i]; sp.forEach((k, i) => { const j = old.sp.indexOf(k); if (j >= 0) y[z * n + B + i] = a[B + j] }); if (old.pm !== pm) y[z * n + 3] = a[0] * toMix(pm, s.c, s.cq, s.T) }
+ else { y[0] = s.V; y[1] = s.V * s.cp; y[2] = y[1] * s.T; y[3] = s.V * toMix(pm, s.c, s.cq, s.T); y[4] = s.V * s.x; sp.forEach((k, i) => { y[B + i] = s.V * (s.cq[k] || 0) }) }
  y[Z * n] = s.Tj; return y
 }
 
 /** One engine step of a reactor. io: its segments, sp: substances on the sheet, pm: pH model. */
 export function stepReactor(u, io, sp, dt, pm) {
- const s = u.s, P = u.p, R = reactionOf(u), m = sp.length, n = B + m, N = Z * n, y = load(s, sp, pm), src = new Float64Array(N + 1), Vm = vmax(u);
+ const s = u.s, P = u.p, R = reactionOf(u), m = sp.length, eq = pm === "eq" && m > 0, n = B + m + (eq ? 1 : 0), N = Z * n, y = load(s, sp, pm, n), src = new Float64Array(N + 1), Vm = vmax(u);
+ if (eq) for (let z = 0; z < Z; z++) { const o = z * n, V = y[o]; if (!(V > 1e-9)) continue; const c = {}; for (let i = 0; i < m; i++) c[sp[i]] = y[o + B + i] / V; const T = y[o + 2] / y[o + 1], E = y[o + 3] / V; y[o + B + m] = V * gOf(pHOfEq(E, T, c), T, E, c) }
  /* flows in and out, constant during the step */
  let Fin = 0, Fout = 0; const T0 = s.T;
  for (const g of io.ins) {
   const z = 1 + Math.max(0, POOLS.indexOf(g.b.port)), o = z * n, F = g.F, cp = g.out.cp || 4.18; Fin += F;
-  src[o] += F; src[o + 1] += F * cp; src[o + 2] += F * cp * teq(g.out); src[o + 3] += F * toMix(pm, g.out.c); src[o + 4] += F * g.out.x; const q = g.out.cq; if (q) for (let i = 0; i < m; i++) src[o + B + i] += F * (q[sp[i]] || 0)
+  src[o] += F; src[o + 1] += F * cp; src[o + 2] += F * cp * teq(g.out); const e = toMix(pm, g.out.c, g.out.cq, g.out.T); src[o + 3] += F * e; src[o + 4] += F * g.out.x; const q = g.out.cq; if (q) for (let i = 0; i < m; i++) src[o + B + i] += F * (q[sp[i]] || 0); if (eq) src[o + B + m] += F * gOf(pHOf(g.out.c), g.out.T, e, q || {})
  }
  for (const g of io.outs) Fout += g.F;
  let V0 = 0; for (let z = 0; z < Z; z++) V0 += y[z * n]; const f = V0 > 1e-9 ? Math.min(Fout, V0 / dt) / V0 : 0; for (let i = 0; i < N; i++) src[i] -= f * y[i];
  /* stirrer, jacket, kinetics */
  const spd = (s.spd ?? 0) / 100, kx = mixRate(P.tmix, spd), clean = u.fault && failed(u, "jfoul") ? s.fua ?? 1 : 1, kua = uaNow(P.UA, spd, 1 / Vm, clean), jF = s.jF || 0, Kj = Math.max(1, P.Vj, 2 * jF * dt) * (s.jcp || 4.18); src[N] = jF * (s.jcp || 4.18) * (s.jT - s.Tj);   // the water leaves as it was at the start of the step, like the line shows it
- const ST = R ? R.steps.map(q => ({ lk: Math.log(q.k0), e: q.Ea / RGAS, ord: Object.entries(q.ord).map(([k, o]) => [sp.indexOf(k), o]), nu: Object.entries(q.nu).filter(([k]) => k !== SOLVENT.key).map(([k, v]) => [sp.indexOf(k), v]), h: -(q.dH || 0), oh: pm === "strong" ? baseOf(q.nu) || 0 : 0 })) : [];
+ const ST = R ? R.steps.map(q => ({ lk: Math.log(q.k0), e: q.Ea / RGAS, ord: Object.entries(q.ord).map(([k, o]) => [sp.indexOf(k), o]), nu: Object.entries(q.nu).filter(([k]) => k !== SOLVENT.key).map(([k, v]) => [sp.indexOf(k), v]), h: -(q.dH || 0), oh: pm === "strong" ? baseOf(q.nu) || 0 : eq ? zsOf(q.nu) : 0 })) : [];
+ const MW = sp.map(k => SUBSTANCES[k].M);
  const obs = { Qr: 0, Qj: 0, r: ST.map(() => 0) };
  function rhs(y, d, see) {
   d.set(src); const Vb = y[0], Tb = y[1] > 1e-9 ? y[2] / y[1] : s.T, Tj = y[N];
@@ -74,7 +78,7 @@ export function stepReactor(u, io, sp, dt, pm) {
   for (let z = 0; z < Z; z++) {
    const o = z * n, V = y[o]; if (!(V > 1e-9)) continue; const iT = 1 / Math.max(150, y[o + 2] / y[o + 1] + 273.15);
    for (let j = 0; j < ST.length; j++) {
-    const q = ST[j]; let r = Math.exp(q.lk - q.e * iT) * V; for (const [i, e] of q.ord) { const c = y[o + B + i] / V; r = c > 0 ? r * (e === 1 ? c : Math.pow(c, e)) : 0; if (!r) break }
+    const q = ST[j]; let r = Math.exp(q.lk - q.e * iT) * V; for (const [i, e] of q.ord) { const c = i < 0 ? water(y, o, V, m, MW) : y[o + B + i] / V; r = c > 0 ? r * (e === 1 ? c : Math.pow(c, e)) : 0; if (!r) break }
     if (!r) continue; for (const [i, v] of q.nu) d[o + B + i] += v * r; d[o + 2] += q.h * r; if (q.oh) d[o + 3] += q.oh * r; if (see) { obs.Qr += q.h * r; obs.r[j] += r }
    }
   }
@@ -94,26 +98,36 @@ export function stepReactor(u, io, sp, dt, pm) {
   if (err <= 1 || h < 1e-5) { t += h; y.set(v); k1.set(k4) }
   h *= clamp(0.9 * Math.pow(Math.max(err, 1e-6), -1 / 3), 0.2, 4)
  }
- for (let i = 0; i < N; i++) if (i % n !== 2 && i % n !== 3 && y[i] < 0) y[i] = 0;              // rounding only: amounts cannot be negative
+ for (let i = 0; i < N; i++) if (i % n !== 2 && i % n !== 3 && i % n !== B + m && y[i] < 0) y[i] = 0;              // rounding only: amounts cannot be negative
  for (let z = 1; z < Z; z++) { const o = z * n; if (y[o] < 1e-6 && y[o] !== 0) for (let i = 0; i < n; i++) { y[i] += y[o + i]; y[o + i] = 0 } }
  /* strong acid and base: complete at once in each zone (reactions.js INSTANT); the heat goes to that zone and counts as reaction heat */
- let Qn = 0; if (m) for (let z = 0; z < Z; z++) { const o = z * n, V = y[o]; if (!(V > 1e-9)) continue; const c = {}; for (let i = 0; i < m; i++) c[sp[i]] = y[o + B + i] / V; const h = neutralise(c); if (!h) continue; for (let i = 0; i < m; i++) y[o + B + i] = c[sp[i]] * V; y[o + 2] += h * V; Qn += h * V / dt }
+ let Qn = 0; if (m) for (let z = 0; z < Z; z++) { const o = z * n, V = y[o]; if (!(V > 1e-9)) continue; const c = {}; for (let i = 0; i < m; i++) c[sp[i]] = y[o + B + i] / V; const h = neutralise(c, pm); if (eq) { for (let i = 0; i < m; i++) y[o + B + i] = c[sp[i]] * V; const T = y[o + 2] / y[o + 1], E = y[o + 3] / V, Q = y[o + B + m] / V - gOf(pHOfEq(E, T, c), T, E, c); y[o + 2] += Q * V; Qn += Q * V / dt; continue } if (!h) continue; for (let i = 0; i < m; i++) y[o + B + i] = c[sp[i]] * V; y[o + 2] += h * V; Qn += h * V / dt }
  /* boiling at the set pressure */
  const Tb = boilAt(PATM + P.Pg); s.boil = false;
  if (y[1] > 1e-6 && y[2] / y[1] > Tb) { const l = Math.min(y[0] * 0.5, (y[2] - Tb * y[1]) / 2257); y[0] -= l; y[1] = Math.max(1e-9, y[1] - 4.18 * l); y[2] = y[1] * Tb; s.evap += l; s.boil = true }
  /* full vessel: what does not fit leaves through the overflow */
  let V = 0; for (let z = 0; z < Z; z++) V += y[z * n]; s.over = V >= Vm; if (V > Vm) { s.spill += V - Vm; for (let i = 0; i < N; i++) y[i] *= Vm / V; V = Vm }
- store(s, y, sp, pm, V);
+ store(s, y, sp, pm, V, n);
  /* heat that the feed takes from the bulk as it is mixed in; feed that leaves unmixed, or is not mixed in yet, takes none */
  let Qm = 0; for (let z = 1; z < Z; z++) Qm += kx * (y[z * n + 1] * s.T - y[z * n + 2]);
  s.Fin = Fin; s.Fout = Fout; s.Qr = obs.Qr + Qn; s.Qj = obs.Qj; s.Qf = Qm; s.dT = 60 * (s.T - T0) / dt; s.r = obs.r; s.ua = kua * y[0]; s.empty = V <= 0.5
 }
 /* amounts → what instruments and outlets see */
-function store(s, y, sp, pm, V) {
- const m = sp.length, n = B + m, N = Z * n, a = []; for (let z = 0; z < Z; z++) a.push(Array.from(y.subarray(z * n, z * n + n))); s.z = { sp: sp.slice(), pm, a }; s.V = V; s.Tj = y[N]; s.pool = a.slice(1).map(p => p[0]);
- const look = (b, o) => { if (!(b[0] > 1e-6)) return; o.T = b[2] / b[1]; o.cp = b[1] / b[0]; o.c = fromMix(pm, b[3] / b[0]); o.x = b[4] / b[0]; const q = {}; for (let i = 0; i < m; i++) q[sp[i]] = b[B + i] / b[0]; o.cq = q };
+function store(s, y, sp, pm, V, n = B + sp.length) {
+ const m = sp.length, N = Z * n, a = []; for (let z = 0; z < Z; z++) a.push(Array.from(y.subarray(z * n, z * n + n))); s.z = { sp: sp.slice(), pm, a }; s.V = V; s.Tj = y[N]; s.pool = a.slice(1).map(p => p[0]);
+ const look = (b, o) => { if (!(b[0] > 1e-6)) return; o.T = b[2] / b[1]; o.cp = b[1] / b[0]; o.x = b[4] / b[0]; const q = {}; for (let i = 0; i < m; i++) q[sp[i]] = b[B + i] / b[0]; o.cq = q; o.c = fromMix(pm, b[3] / b[0], q, o.T) };
  look(a[0], s); const sum = new Array(n).fill(0); for (const b of a) b.forEach((v, i) => { sum[i] += v }); if (!s.o) s.o = { T: s.T, c: s.c, x: s.x, cp: s.cp, cq: {} }; look(sum, s.o)
 }
+/* Model "eq": G = Hc − Σ c·h0, the acid/base enthalpy (acidbase.js) less what each substance brings as written, kJ/L. It mixes as an
+   amount (one more slot per zone, after the substances); a step of a rate reaction leaves it alone, because its own ΔH holds the
+   heat of the reaction as written. At the end of the engine step each zone settles: G(before) − G(after) is set free. So the
+   heats of neutralisation and of buffers come from the acid/base data, and no heat is counted twice. h0 of a substance:
+   its weak-acid steps as written plus (OH⁻ it brings − strong-ion charge)·ΔHw; only the strong bases bring OH⁻ (ab > 0). */
+const h0Of = k => { const S = SUBSTANCES[k]; let h = (Math.max(0, S.ab || 0) - (S.zs || 0)) * DHW; if (S.wk) for (const sy in S.wk) { const [cnt, d] = S.wk[sy], st = SYS[sy].st; for (let i = 0; i < d; i++) h += cnt * st[i][1] } return h };
+function gOf(pH, T, E, c) { let g = hcOf(pH, T, E, c); for (const k in c) if (c[k] > 0 && SUBSTANCES[k]) g -= c[k] * h0Of(k); return g }
+const zsOf = nu => { let e = 0; for (const k in nu) if (SUBSTANCES[k]) e += nu[k] * (SUBSTANCES[k].zs || 0); return e };
+/* water, mol/L, of a zone: what is not a dissolved substance, at 1 kg/L */
+const water = (y, o, V, m, MW) => { let g = 0; for (let i = 0; i < m; i++) g += y[o + B + i] * MW[i]; return Math.max(0, (1000 * V - g) / V / 18.015) };
 /** Total amounts of substances in the reactor, mol, unmixed feed included. */
 export function heldMol(u) { const o = {}, z = u.s.z; if (z) z.sp.forEach((k, i) => { o[k] = z.a.reduce((a, b) => a + b[B + i], 0) }); return o }
 /** Unmixed feed, % of the contents. */

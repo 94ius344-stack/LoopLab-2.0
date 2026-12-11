@@ -122,3 +122,51 @@ The assumptions that were not measured are:
 - Old projects contain no compositions and no reactor, so they take none of the new code paths.
 - The 70 runs of the built-in examples and their experiments give results identical to the version before the chemistry work. This was compared step by step against a saved copy of the old engine.
 - Project files gain optional fields (`comp`, `comp0`, the reactor parameters). Files without them open as before. Unknown substances in a file are dropped on import and counted.
+
+## 7. Additions in 2.0.0-beta.15: acid/base equilibrium and new reactions
+
+### pH model "Equilibrium" (`core/acidbase.js`)
+
+A third pH model next to "Teaching curve" and "Strong acid / strong base". It is the default for new projects. Projects made before keep their model and their results.
+
+- What mixes: the net charge of the strong ions, E (Na⁺ and K⁺ count +1, Cl⁻ and NO₃⁻ count −1, mol/L), and the total of each weak acid system. Both mix exactly by volume.
+- The pH follows from the charge balance: [H⁺] + E + Σ C·(z0 − D) − [OH⁻] = 0. D is the mean number of protons a system has given away. The equation has one root; Newton's method inside a bracket finds it.
+- Weak systems and their data (Goldberg, Kishore and Lennen, J. Phys. Chem. Ref. Data 31 (2002) 231–370, 25 °C, zero ionic strength):
+
+| System | pK | ΔrH, kJ/mol |
+|---|---|---|
+| Hydrogen sulfate | 1.987 | −22.4 |
+| Phosphoric acid | 2.148, 7.198, 12.35 | −8.0, 3.6, 16.0 |
+| Oxalic acid | 1.27, 4.266 | −3.9, 7.00 |
+| Citric acid | 3.128, 4.761, 6.396 | 4.07, 2.23, −3.38 |
+| Acetic acid | 4.756 | −0.41 |
+| Carbonic acid | 6.351, 10.329 | 9.15, 14.70 |
+| Boric acid | 9.237 | 13.8 |
+| Ammonium | 9.245 | 51.95 |
+
+- Temperature: pK(T) = pK25 + ΔrH/(R ln 10)·(1/T − 1/298.15) (van 't Hoff, ΔCp left out). Kw from IAPWS R11-24 (2024), table 3, along the saturation line, interpolated linearly: pKw 14.95 at 0 °C, 13.99 at 25 °C, 13.26 at 50 °C, 12.25 at 100 °C.
+- Heat: the acid/base enthalpy Hc = Σ C·Σ D_i·ΔrH_i + ([OH⁻] − E)·55.815 kJ/L mixes as an amount. When a mixture settles, Hc(before) − Hc(after) is set free. This gives 55.8 kJ/mol for strong acid and base, 56.2 for acetic acid and NaOH, 51.95 for ammonia and HCl, and the smaller heats of buffers. In the reactor the same is done per zone with G = Hc − Σ c·h0, so the measured heat of a rate reaction is not counted twice.
+- Where: mixers and junctions, tanks, gas drums and the reactor settle and take the heat. Pipes mix the pH variable correctly but, as before, are not a place where heat of neutralisation is added.
+- Not modelled: activity coefficients (the pH can be off by about 0.1 above an ionic strength of about 0.1 mol/L), CO₂ leaving the liquid as gas, ΔCp of the steps, heats of dilution, hydrogen peroxide as an acid (pKa about 11.6, no source read).
+
+### New substances (28)
+
+Nitric acid, potassium hydroxide, potassium chloride, sodium and potassium nitrate, potassium sulfate, sodium bisulfate, acetic acid, ammonia, ammonium chloride, ammonium sulfate, dissolved carbon dioxide, sodium bicarbonate and carbonate, phosphoric acid and its three sodium salts, boric acid, citric acid, trisodium citrate, oxalic acid, sodium oxalate, ethylene oxide, diethylene glycol, triethylene glycol, acetic anhydride, propylene oxide, propylene glycol. Identity (CID and formula) from PubChem. New atomic weights: B 10.81, P 30.974, K 39.098 (IUPAC abridged).
+
+### Instant reactions (2 → 21)
+
+Strong acids with strong bases, and strong bases and acids with the weak systems, in the order a base meets acids (strongest first). The list is run again while something still reacts, at most 4 times. Heats: Σ ΔrH of the steps − 55.815 kJ per mol H⁺ + OH⁻. Sulfuric acid keeps the convention of 2.0.0-beta.12 (second step left out) in the older models. In the equilibrium model these reactions only rename what is dissolved; the pH and the heat come from the equilibrium, which also covers steps that are not complete. "Sodium acetate + hydrochloric acid" runs only in the equilibrium model, so older projects keep their results.
+
+### New rate reactions (3 → 6)
+
+| Reaction | Rate law and constants | Source | Heat |
+|---|---|---|---|
+| Ethylene oxide hydration, 3 steps to MEG, DEG, TEG | k1·c(water)·c(EO), k2·c(MEG)·c(EO), k3·c(DEG)·c(EO); k = exp(13.62 − 8220/T), exp(15.57 − 8700/T), exp(16.06 − 8900/T) L/(mol min) | Altiokka and Akyalçın 2009 (abstract) | −78.47, −72.8, −80.0 kJ/mol from NIST ΔfH of the liquids |
+| Acetic anhydride hydrolysis | first order, ln k0 = 12.74 (1/s), Ea = 11.2 kcal/mol | Shatynski 1991 (abstract) | −14.4 kcal/mol, measured |
+| Propylene oxide hydration, HCl catalysed | first order, A = 36.89 1/s, Ea = 23.731 kJ/mol, 10 to 25 °C | Li et al., Processes 2026, 14, 1491 (CC BY) | −92.6 kJ/mol from NIST ΔfH |
+
+Water can now appear in a rate law. Its concentration is the water in the liquid, (1000 − Σ c·M)/18.015 mol/L at 1 kg/L. Where a source does not state the temperatures or the feed strengths of its measurements, the reaction says so (T or cm is null) and the "outside the data" warning is not given.
+
+### Checks
+
+`tests/equilibrium.test.js` compares with hand formulas: the pH of acetic acid, acetate, ammonia, phosphate and carbonate buffers and pure water at 25 and 50 °C; the round trip pH → E → pH; the neutralisation heats; every substance being neutral as written; every instant reaction conserving atoms, strong-ion charge and weak systems; a mixer, a tank and the reactor in the equilibrium model; and first-order conversion of the new reactions in a stirred tank.

@@ -8,7 +8,9 @@
      steps       [{ n, nu, ord, k0, Ea, dH, src }] elementary steps of the form r = k0·exp(−Ea/RT)·Π c^ord, mol/(L s)
                  nu  mol made (+) or used (−) per mol of this step; h2o is written so that the atoms balance, but not tracked
                  ord reaction orders; k0 in L and mol and s; Ea kJ/mol; dH kJ per mol of this step, null = no reliable value found
-     T           range of temperatures the data were made for or used in, °C      cm  highest feed concentration covered, mol/L
+     T           range of temperatures the data were made for or used in, °C, or null when the source does not state it
+     cm          highest feed concentration covered, mol/L, or null when the source does not state it
+                 ord may name h2o: its concentration is then the water in the liquid, (1000 − Σ c·M)/18.015 mol/L at 1 kg/L
      facts       [what, value, conditions, source key] shown to the user; notes: limits in plain words
    A new reaction of this kind needs no new code. A test checks the atoms, the units in use and the sources. */
 import { SUBSTANCES, SOLVENT, CMAX, atomsOf } from "./substances.js";
@@ -43,6 +45,34 @@ export const REACTIONS = {
   T: [100, 140], cm: 5.7,
   facts: [["Rate constants 1 and 2", "1.287·10¹² 1/h", "benchmark operated near 110 to 135 °C", "klatt"], ["Ea/R of 1 and 2", "9758.3 K", "same", "klatt"], ["Rate constant 3", "9.043·10⁹ L/(mol h)", "same", "klatt"], ["Ea/R of 3", "8560 K", "same", "klatt"], ["Reaction heats", "+4.2, −11.0, −41.85 kJ/mol", "± 2.36, 1.92, 1.41", "klatt"], ["Heat capacity of the liquid", "2.812 kJ/(L K)", "0.9342 kg/L × 3.01 kJ/(kg K)", "klatt"]],
   notes: ["Published data of a control benchmark, not measurements.", "The acid catalyst is part of the constants and is not shown."]
+ },
+ // added in 2.0.0-beta.15 (docs/REPORT_01_RESEARCH.txt)
+ eoh: {
+  n: "Ethylene oxide hydration", s: "Glycol synthesis", eq: "C₂H₄O + H₂O → C₂H₆O₂ (and on to DEG and TEG)",
+  key: "eo", with: "", need: 0, want: "meg", eqv: { meg: 1, deg: 2, teg: 3 },
+  steps: [
+   { n: "Ethylene glycol forms", nu: { eo: -1, h2o: -1, meg: 1 }, ord: { eo: 1, h2o: 1 }, k0: Math.exp(13.62) / 60, Ea: 8220 * RGAS, dH: -78.47, src: "altiokka" },
+   { n: "Glycol takes a second oxide: diethylene glycol", nu: { meg: -1, eo: -1, deg: 1 }, ord: { meg: 1, eo: 1 }, k0: Math.exp(15.57) / 60, Ea: 8700 * RGAS, dH: -72.8, src: "altiokka" },
+   { n: "Diethylene glycol takes a third: triethylene glycol", nu: { deg: -1, eo: -1, teg: 1 }, ord: { deg: 1, eo: 1 }, k0: Math.exp(16.06) / 60, Ea: 8900 * RGAS, dH: -80.0, src: "altiokka" }],
+  T: null, cm: null,
+  facts: [["Rate law", "−r(EO) = k₁·c(water)·c(EO) + k₂·c(MEG)·c(EO) + k₃·c(DEG)·c(EO)", "without catalyst", "altiokka"], ["k₁", "exp(13.62 − 8220/T) L/(mol min)", "T in K", "altiokka"], ["k₂", "exp(15.57 − 8700/T) L/(mol min)", "T in K", "altiokka"], ["k₃", "exp(16.06 − 8900/T) L/(mol min)", "T in K", "altiokka"], ["Reaction heats", "−78.47, −72.8, −80.0 kJ/mol", "calculated from the formation enthalpies of the liquids; heat of mixing not included", "nist"]],
+  notes: ["The temperatures and strengths the constants were measured at are not given in the abstract that was read.", "Ethylene oxide boils at about 11 °C. Real plants keep it in solution under pressure; LoopLab does not model it leaving as gas.", "More water gives more ethylene glycol and less DEG and TEG: the water competes for the oxide."]
+ },
+ ac2o: {
+  n: "Acetic anhydride hydrolysis", s: "Anhydride hydrolysis", eq: "(CH₃CO)₂O + H₂O → 2 CH₃COOH",
+  key: "ac2o", with: "", need: 0, want: "hac", eqv: { hac: 0.5 },
+  steps: [{ n: "Hydrolysis", nu: { ac2o: -1, h2o: -1, hac: 2 }, ord: { ac2o: 1 }, k0: Math.exp(12.74), Ea: 11.2 * 4.184, dH: -14.4 * 4.184, src: "shatyn" }],
+  T: null, cm: null,
+  facts: [["Rate constant k₀", "exp(12.74 ± 0.94) = 3.4·10⁵ 1/s", "first order, excess water", "shatyn"], ["Activation energy", "11.2 ± 0.5 kcal/mol = 46.9 kJ/mol", "same work", "shatyn"], ["Reaction heat", "−14.4 ± 0.2 kcal/mol = −60.3 kJ/mol", "measured in the same work", "shatyn"], ["Check", "−56.2 kJ/mol from formation enthalpies", "2·(−483.52) − (−625.0) − (−285.83)", "nist"]],
+  notes: ["The acetic acid it makes is a weak acid: with the pH model Equilibrium the pH falls as the reaction goes on.", "First order holds in excess water only. The temperatures of the measurements are not given in the abstract that was read."]
+ },
+ poh: {
+  n: "Propylene oxide hydration (acid catalysed)", s: "Propylene glycol synthesis", eq: "C₃H₆O + H₂O → C₃H₈O₂",
+  key: "po", with: "", need: 0, want: "pg", eqv: { pg: 1 },
+  steps: [{ n: "Propylene glycol forms", nu: { po: -1, h2o: -1, pg: 1 }, ord: { po: 1 }, k0: 36.89, Ea: 23.731, dH: -92.57, src: "pgmicro" }],
+  T: [10, 25], cm: null,
+  facts: [["Rate constant A", "36.89 1/s", "apparent, first order in propylene oxide, HCl catalyst included", "pgmicro"], ["Activation energy", "2.3731·10⁴ J/mol", "283.15 to 298.15 K, PO : water = 1 : 3.73 mol", "pgmicro"], ["Reaction heat", "−92.6 kJ/mol", "calculated from the formation enthalpies of the liquids", "nist"]],
+  notes: ["Apparent constants of one microchannel reactor with hydrochloric acid as catalyst. The acid is part of the constants and is not shown.", "Without the catalyst the authors saw no substantial reaction.", "Propylene oxide boils at about 34 °C; LoopLab does not model it leaving as gas."]
  }
 };
 /* Reactions that are complete at once wherever the substances meet: in pipes, mixers, tanks and reactors. Proton transfer between a
@@ -52,15 +82,44 @@ export const REACTIONS = {
    heat of dilution, which LoopLab does not model. For sulfuric acid the heat of its second step and of dilution are left out too. */
 export const INSTANT = {
  neuhcl: { n: "Hydrochloric acid + sodium hydroxide", s: "Neutralisation", eq: "HCl + NaOH → NaCl + H₂O", nu: { hcl: -1, naoh: -1, nacl: 1, h2o: 1 }, dH: -55.815, src: "codata" },
- neuh2so4: { n: "Sulfuric acid + sodium hydroxide", s: "Neutralisation", eq: "H₂SO₄ + 2 NaOH → Na₂SO₄ + 2 H₂O", nu: { h2so4: -1, naoh: -2, so4: 1, h2o: 2 }, dH: -111.63, src: "codata" }
+ neuh2so4: { n: "Sulfuric acid + sodium hydroxide", s: "Neutralisation", eq: "H₂SO₄ + 2 NaOH → Na₂SO₄ + 2 H₂O", nu: { h2so4: -1, naoh: -2, so4: 1, h2o: 2 }, dH: -111.63, src: "codata", hso4: true },
+ /* Added in 2.0.0-beta.15. In the order a base meets acids: strong acids first, then the weak acids from the strongest (lowest pK).
+    dH = Σ ΔrH of the acid steps (goldberg) − 55.815 kJ per mol of H⁺ + OH⁻ (codata). For the pH model "eq" these reactions only
+    rename what is dissolved; the pH and the heat there come from acidbase.js, which also covers steps that are not complete. */
+ neuhno3: { n: "Nitric acid + sodium hydroxide", s: "Neutralisation", eq: "HNO₃ + NaOH → NaNO₃ + H₂O", nu: { hno3: -1, naoh: -1, nano3: 1, h2o: 1 }, dH: -55.815, src: "codata" },
+ neukcl: { n: "Hydrochloric acid + potassium hydroxide", s: "Neutralisation", eq: "HCl + KOH → KCl + H₂O", nu: { hcl: -1, koh: -1, kcl: 1, h2o: 1 }, dH: -55.815, src: "codata" },
+ neukno3: { n: "Nitric acid + potassium hydroxide", s: "Neutralisation", eq: "HNO₃ + KOH → KNO₃ + H₂O", nu: { hno3: -1, koh: -1, kno3: 1, h2o: 1 }, dH: -55.815, src: "codata" },
+ neuk2so4: { n: "Sulfuric acid + potassium hydroxide", s: "Neutralisation", eq: "H₂SO₄ + 2 KOH → K₂SO₄ + 2 H₂O", nu: { h2so4: -1, koh: -2, k2so4: 1, h2o: 2 }, dH: -111.63, src: "codata", hso4: true },
+ neuhso4: { n: "Sodium bisulfate + sodium hydroxide", s: "Neutralisation", eq: "NaHSO₄ + NaOH → Na₂SO₄ + H₂O", nu: { nahso4: -1, naoh: -1, so4: 1, h2o: 1 }, dH: -78.215, src: "goldberg" },
+ neuh3po4: { n: "Phosphoric acid + sodium hydroxide", s: "Neutralisation, step 1", eq: "H₃PO₄ + NaOH → NaH₂PO₄ + H₂O", nu: { h3po4: -1, naoh: -1, nah2p: 1, h2o: 1 }, dH: -63.815, src: "goldberg" },
+ neuox: { n: "Oxalic acid + sodium hydroxide", s: "Neutralisation", eq: "H₂C₂O₄ + 2 NaOH → Na₂C₂O₄ + 2 H₂O", nu: { oxac: -1, naoh: -2, na2ox: 1, h2o: 2 }, dH: -108.53, src: "goldberg" },
+ neucit: { n: "Citric acid + sodium hydroxide", s: "Neutralisation", eq: "C₆H₈O₇ + 3 NaOH → Na₃C₆H₅O₇ + 3 H₂O", nu: { citac: -1, naoh: -3, na3cit: 1, h2o: 3 }, dH: -164.525, src: "goldberg" },
+ neuhac: { n: "Acetic acid + sodium hydroxide", s: "Neutralisation", eq: "CH₃COOH + NaOH → CH₃COONa + H₂O", nu: { hac: -1, naoh: -1, naoac: 1, h2o: 1 }, dH: -56.225, src: "goldberg" },
+ neunah2p: { n: "Sodium dihydrogen phosphate + sodium hydroxide", s: "Neutralisation, step 2", eq: "NaH₂PO₄ + NaOH → Na₂HPO₄ + H₂O", nu: { nah2p: -1, naoh: -1, na2hp: 1, h2o: 1 }, dH: -52.215, src: "goldberg" },
+ neuco2: { n: "Carbon dioxide + sodium hydroxide", s: "Absorption", eq: "CO₂ + NaOH → NaHCO₃", nu: { co2: -1, naoh: -1, nahco3: 1 }, dH: -46.665, src: "goldberg" },
+ neunh4: { n: "Ammonium chloride + sodium hydroxide", s: "Ammonia set free", eq: "NH₄Cl + NaOH → NH₃ + NaCl + H₂O", nu: { nh4cl: -1, naoh: -1, nh3: 1, nacl: 1, h2o: 1 }, dH: -3.865, src: "goldberg" },
+ neuhco3: { n: "Sodium bicarbonate + sodium hydroxide", s: "Neutralisation", eq: "NaHCO₃ + NaOH → Na₂CO₃ + H₂O", nu: { nahco3: -1, naoh: -1, na2co3: 1, h2o: 1 }, dH: -41.115, src: "goldberg" },
+ neuna2hp: { n: "Disodium hydrogen phosphate + sodium hydroxide", s: "Neutralisation, step 3", eq: "Na₂HPO₄ + NaOH → Na₃PO₄ + H₂O", nu: { na2hp: -1, naoh: -1, na3po4: 1, h2o: 1 }, dH: -39.815, src: "goldberg" },
+ acdco3: { n: "Sodium carbonate + hydrochloric acid", s: "Carbonate to bicarbonate", eq: "Na₂CO₃ + HCl → NaHCO₃ + NaCl", nu: { na2co3: -1, hcl: -1, nahco3: 1, nacl: 1 }, dH: -14.70, src: "goldberg" },
+ acdnh3: { n: "Ammonia + hydrochloric acid", s: "Neutralisation", eq: "NH₃ + HCl → NH₄Cl", nu: { nh3: -1, hcl: -1, nh4cl: 1 }, dH: -51.95, src: "goldberg" },
+ acdnh3s: { n: "Ammonia + sulfuric acid", s: "Ammonium sulfate", eq: "2 NH₃ + H₂SO₄ → (NH₄)₂SO₄", nu: { nh3: -2, h2so4: -1, nh4so4: 1 }, dH: -126.3, src: "goldberg" },
+ acdhco3: { n: "Sodium bicarbonate + hydrochloric acid", s: "Carbon dioxide set free", eq: "NaHCO₃ + HCl → CO₂ + NaCl + H₂O", nu: { nahco3: -1, hcl: -1, co2: 1, nacl: 1, h2o: 1 }, dH: -9.15, src: "goldberg" },
+ acdac: { n: "Sodium acetate + hydrochloric acid", s: "Acetic acid set free", eq: "CH₃COONa + HCl → CH₃COOH + NaCl", nu: { naoac: -1, hcl: -1, hac: 1, nacl: 1 }, dH: 0.41, src: "goldberg", eqOnly: true }
 };
 const INST = Object.values(INSTANT);
-/** Runs the instant reactions to completion in c {key: mol/L} (changed in place). Returns the heat set free, kJ per litre. */
-export function neutralise(c) {
+/** Runs the instant reactions to completion in c {key: mol/L} (changed in place). Returns the heat set free, kJ per litre.
+    The list is run again while something still reacts (a product of a later reaction can meet an earlier one), at most 4 times.
+    pm: pH model; reactions marked eqOnly run only with "eq", so projects made before 2.0.0-beta.15 keep their results. */
+export function neutralise(c, pm) {
  let q = 0;
- for (const R of INST) {
-  let x = Infinity; for (const k in R.nu) if (R.nu[k] < 0) x = Math.min(x, Math.max(0, c[k] || 0) / -R.nu[k]); if (!(x > 1e-15)) continue;
-  for (const k in R.nu) if (k !== SOLVENT.key) c[k] = R.nu[k] < 0 ? Math.max(0, (c[k] || 0) + R.nu[k] * x) : (c[k] || 0) + R.nu[k] * x; q -= R.dH * x
+ for (let pass = 0; pass < 4; pass++) {
+  let any = false;
+  for (const R of INST) {
+   if (R.eqOnly && pm !== "eq") continue;
+   let x = Infinity; for (const k in R.nu) if (R.nu[k] < 0) x = Math.min(x, Math.max(0, c[k] || 0) / -R.nu[k]); if (!(x > 1e-15)) continue;
+   for (const k in R.nu) if (k !== SOLVENT.key) c[k] = R.nu[k] < 0 ? Math.max(0, (c[k] || 0) + R.nu[k] * x) : (c[k] || 0) + R.nu[k] * x; q -= R.dH * x; any = true
+  }
+  if (!any) break
  }
  return q
 }
@@ -115,6 +174,9 @@ export function speciesOf(R) { const s = new Set([R.key]); if (R.with) s.add(R.w
 /** Reactions a substance takes part in. */
 export const reactionsWith = k => [...Object.entries(REACTIONS).filter(([, R]) => speciesOf(R).includes(k)), ...Object.entries(INSTANT).filter(([, R]) => k in R.nu)].map(([id, R]) => ({ id, R }));
 export const reactantsOf = R => R.with ? [R.key, R.with] : [R.key];
+/** Range of the data in words: "17 to 32 °C", or that the source does not state it. Same for the feed strength. */
+export const rangeText = R => R.T ? `${R.T[0]} to ${R.T[1]} °C` : "temperatures not stated by the source";
+export const cmText = R => R.cm == null ? "feed strength not stated by the source" : `feeds up to ${R.cm} mol/L`;
 /** Rate constant of a step at T °C. */
 export const kOf = (q, T) => q.k0 * Math.exp(-q.Ea / (RGAS * (T + 273.15)));
 /** Atoms gained or lost by a step. All zero when its equation balances. */

@@ -18,6 +18,7 @@ import { toast } from "./sheets.js";
 import { materialOf, destOf, DESTS, setDesign, designOf, offDesign, toDesign, holdDesign, isStream, mixText, isEdited, PROPS } from "../core/materials.js";
 import { openSpec } from "./stream-spec.js";
 import { modelOf, signalOf, DYN, eOfPH } from "../core/models.js";
+import { speciesAt } from "../core/acidbase.js";
 import { sourcesOf } from "../core/materials.js";
 import { hasNozzles, concKey, valueOf } from "../engine.js";
 import { SUBSTANCES, compText, compOf, compStr, feedPH, oversat } from "../core/substances.js";
@@ -58,7 +59,7 @@ const whyHTML=u=>{const L=whyReactor(ui.cmp,u);return L.length?L.slice(0,4).map(
 export function contents(u){const z=u.s,R=[],ad=(l,v)=>R.push(`<tr><td>${l}</td><td class="n">${v}</td></tr>`),mix=mixText(ui.fs,u.id),pn=pHOf(z.c),net=(z.Fin||0)-(z.Fout||0),dur=s=>s<90?`${fmt(s,0)} s`:s<5400?`${fmt(s/60,0)} min`:`${fmt(s/3600,1)} h`;
  if(mix)ad("Fed by",esc(mix));
  if(u.type==="tank"){const Vm=vmax(u);ad("Volume",`${fv("V",z.V,0)} of ${fq("V",Vm,0)}`);
-  if(hasPH(u.id)&&z.V>0.5){ad("pH",fmt(pn,2));if(modelOf(ui.fs).pH==="strong"){const[a,b]=acid(pn);ad(b?`Excess ${b}`:"Acid and base",b?`${a}, ${+(Math.abs(eOfPH(pn))*z.V).toPrecision(3)} mol`:"neutral")}}
+  if(hasPH(u.id)&&z.V>0.5){ad("pH",fmt(pn,2));if(modelOf(ui.fs).pH==="strong"){const[a,b]=acid(pn);ad(b?`Excess ${b}`:"Acid and base",b?`${a}, ${+(Math.abs(eOfPH(pn))*z.V).toPrecision(3)} mol`:"neutral")}else if(modelOf(ui.fs).pH==="eq"&&z.cq)for(const w of speciesAt(z.cq,pn,z.T))ad(w.n,`${w.f.map(v=>`${Math.round(v*100)} %`).join(" / ")} (most acidic form first)`)}
   for(const k in z.cq||{})if(z.cq[k]>1e-5)ad(esc(SUBSTANCES[k].s),`${fmt(z.cq[k],3)} mol/L`);
   if(z.x>1e-4)ad("Composition tracer",`${fmt(z.x*100,1)} %, ${fq("V",z.x*z.V,0)}`);
   if(!building()&&Math.abs(net)>0.005){const s=net>0?(Vm-z.V)/net:z.V/-net;if(s<14400)ad(net>0?"Full in":"Empty in",dur(s))}
@@ -78,7 +79,7 @@ export function heroHTML(){if(!ui.sel||!ui.fs)return"";
  if(ui.sel.g)return"";const u=unitBy(ui.fs,ui.sel.u);if(!u)return"";if(board()){const b=boardHero(u);if(b)return boardH(b)+(u.type==="tank"&&boardLevel(u)!==null?bar(boardLevel(u),"pv"):"")}const z=u.s,io=ui.cmp.io[u.id]||{},o=outS(u);let h="";
  if(TYPES[u.type].node==="junc"&&!building()){const F=sumF(io.ins);return`<div class="hero">${H("FLOW",fv("F",F,2),un("F"))+H("TEMP",fv("T",z.T,1),un("T"))+(hasPH(u.id)?H("pH",fmt(pHOf(z.c),2)):"")}</div>`+(z.Qn>0.005&&F>1e-6?`<p class="note mu">Acid and base neutralise here. ${fq("Q",z.Qn,1)} warm the liquid by ${fmt(z.Qn/(F*(z.cp||4.18)),2)} K.</p>`:"")+concTable(z.cq,"CONCENTRATIONS")}
  switch(u.type){
- case"feed":h=H("FLOW",fv("F",sumF(io.outs),2),un("F"))+H("TEMP",fv("T",u.p.T,0),un("T"))+(o?H("PRESS",fv("P",o.s.P-PATM,2),un("P")):"")+(materialOf(u).noPH?"":H("pH",fmt(feedPH(u),1),""));break;
+ case"feed":h=H("FLOW",fv("F",sumF(io.outs),2),un("F"))+H("TEMP",fv("T",u.p.T,0),un("T"))+(o?H("PRESS",fv("P",o.s.P-PATM,2),un("P")):"")+(materialOf(u).noPH?"":H("pH",fmt(feedPH(u,modelOf(ui.fs).pH),1),""));break;
  case"product":{const s=ui.fs.streams.find(x=>x.b[0]===u.id);return`<div class="hero">${H("FLOW",fv("F",sumF(io.ins),2),un("F"))+(s?H("TEMP",fv("T",s.s.T,1),un("T")):"")}</div>`+concTable(s&&s.s.cq,"CONCENTRATIONS")}
  case"tank":{const L=z.V/vmax(u)*100;return`<div class="hero">${H("LEVEL",fmt(L,1),"%")+H("TEMP",fv("T",z.T,1),un("T"))+(u.p.heater?SPH(u):"")+H("IN",fv("F",z.Fin,2),un("F"))+H("OUT",fv("F",z.Fout,2),un("F"))}</div>${bar(L,"pv")}${contents(u)}`}
  case"cstr":return cstrHTML(u);

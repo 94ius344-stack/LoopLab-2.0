@@ -1,0 +1,100 @@
+LOOPLAB 2.0: REPORT 2 OF THE NIGHT WORK - PHASE 1, CHEMISTRY
+© 2026 Nour Mustafa. All rights reserved.
+Date: 11 December 2026. Version in progress: 2.0.0-beta.15.
+
+
+1. WHAT WAS DONE
+
+A. A new pH model, "Equilibrium", default for new projects
+   Weak acids and bases now behave as they do in reality. LoopLab solves the charge balance with every
+   acid step, so a buffer holds its pH, acetic acid is a weak acid, ammonia is a weak base, and a
+   titration curve has the shape of the real one.
+   Eight acid systems with sourced pK and reaction heat (Goldberg et al., NIST 2002):
+   hydrogen sulfate, phosphoric acid (3 steps), oxalic acid (2), citric acid (3), acetic acid,
+   carbonic acid (2), boric acid, ammonium.
+   Temperature: every pK follows van 't Hoff; Kw follows the IAPWS 2024 table. Pure water is pH 7.0
+   at 25 °C and 6.6 at 50 °C, as in reality.
+   Heat: the heat of every neutralisation follows from the same data. Strong acid + strong base
+   55.8 kJ/mol, acetic acid + NaOH 56.2, ammonia + HCl 52.0, and the partial heats inside buffers.
+   No heat is counted twice in the reactor: a reaction with its own measured heat keeps it.
+
+B. 28 new substances (19 -> 47)
+   Nitric acid, potassium hydroxide, their salts, potassium sulfate, sodium bisulfate, acetic acid,
+   ammonia, ammonium chloride, ammonium sulfate, dissolved CO2, sodium bicarbonate and carbonate,
+   phosphoric acid and its three sodium phosphates, boric acid, citric acid, sodium citrate, oxalic
+   acid, sodium oxalate, ethylene oxide, DEG, TEG, acetic anhydride, propylene oxide, propylene glycol.
+   Identity (PubChem CID, formula) was read from PubChem for every one of them.
+
+C. Instant reactions: 2 -> 21
+   Every strong acid with every strong base, and the strong acids and bases with the weak systems
+   (phosphate steps, carbonate steps, acetate, citrate, oxalate, ammonium, bisulfate), in the order in
+   which a base meets acids. Heat of each = acid step heats - 55.815 kJ per mol of water (CODATA).
+
+D. Rate reactions: 3 -> 6 (5 -> 10 steps)
+   - Ethylene oxide hydration to ethylene glycol, DEG and TEG (3 steps, water in the rate law).
+   - Acetic anhydride hydrolysis (makes acetic acid, so the pH falls as it runs).
+   - Propylene oxide hydration to propylene glycol (acid catalysed, 10 to 25 °C).
+   Water can now take part in a rate law. Its concentration is the water left in the liquid.
+
+E. The interface
+   - Model options: a third pH choice, "Equilibrium (weak acids and buffers)".
+   - Properties of a vessel: for each acid system, how much is in each form (for example
+     "Acetic acid / acetate: 36 % / 64 %").
+   - The composition editor and the source show the pH that follows from the composition.
+   - Reactions without a stated temperature range say so instead of showing a false range.
+   - Help texts updated.
+
+
+2. WHAT STAYS THE SAME
+
+- Projects, lessons, examples and exams keep their pH model, so their results do not change.
+  The v1 regression fingerprint is IDENTICAL.
+- One new instant reaction (sodium acetate + HCl) would change older projects; it runs only in the
+  Equilibrium model.
+
+
+3. HOW IT WAS CHECKED
+
+New file tests/equilibrium.test.js, 16 tests, all pass. They compare with hand formulas:
+- pH of 0.1 mol/L acetic acid 2.88, sodium acetate 8.87, ammonia 11.12, phosphate buffer 7.20,
+  carbonate buffer 10.33, pure water 7.00 at 25 °C and 6.63 at 50 °C;
+- pH -> charge -> pH round trip at 10, 25 and 70 °C;
+- the three neutralisation heats above;
+- every substance neutral as written; every instant reaction keeps atoms, charge and acid systems;
+- a mixer: acetic acid + caustic makes acetate, warms by 1.34 K, has the pH of acetate;
+- half neutralised acetic acid has pH = pKa (the buffer point);
+- a tank starting with a phosphate buffer shows pH 7.20;
+- ethylene oxide and acetic anhydride in a stirred tank convert as the first-order formula says.
+Two older tests were updated, not removed: the reaction data test now allows "range not stated", and
+the neutralisation heat test checks 55.815 kJ/mol only for strong acid + strong base pairs.
+
+Full suite result: see section 6.
+
+These are unit and engine tests. I did not try the new options by hand in the app yet; that is part
+of the final check.
+
+
+4. LIMITS (also written in the app and in docs/CHEMISTRY_MODEL.md)
+
+- Ideal solution: no activity coefficients. Above an ionic strength of about 0.1 mol/L the pH can be
+  off by about 0.1.
+- CO2 does not leave the liquid as gas. Ethylene oxide and propylene oxide do not evaporate.
+- The temperature ranges of the ethylene oxide and acetic anhydride data are not in the abstracts
+  that were read, and the app says so.
+- Propylene oxide constants are apparent constants of one reactor, with the acid catalyst inside them.
+
+
+5. FILES
+
+New:      src/core/acidbase.js, tests/equilibrium.test.js, docs/REPORT_01_RESEARCH.txt, this report
+Changed:  src/core/substances.js, reactions.js, models.js, model.js, src/physics/streams.js,
+          holdup.js, reactor.js, src/flowsheet/reactor-why.js, chem-check.js, src/ui/cmds.js,
+          inspector.js, chem-ui.js, stream-spec.js, help.js, docs/CHEMISTRY_MODEL.md,
+          tests/reactor.test.js, tests/acid-base.test.js
+
+
+6. TEST RESULT
+Full suite: 602 tests, 602 pass, 0 fail (586 before + 16 new). No test was removed.
+v1 regression fingerprint: IDENTICAL.
+In the running app: the Model options dialog shows the third pH choice, and a new project has it
+selected. No errors in the browser console. The rest of the interface is checked in the final phase.
