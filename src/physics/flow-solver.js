@@ -55,7 +55,7 @@ export function conductances(segs, dt, dyn) {
    else inv += 1 / GPIPE
   }
   const a = g.a.u; if (!dyn && (a.type === "tank" || a.type === "cstr") && a.s.V <= 0.5) zero = true;
-  if (g.b && g.b.port === "fuel" && g.b.u.s.trip) zero = true;       // a tripped furnace closes its burner valve
+  if (g.b && g.b.port === "fuel" && (g.b.u.s.trip || !g.b.u.p.fuel)) zero = true;       // a tripped furnace closes its burner valve; with Fuel off the inlet is closed
   g.zero = zero; g.G = zero ? 0 : 1 / inv; g.lin = inv; g.qa = qa; g.qg = qg; g.gas = gas; g.H = H;
   g.cap = Math.min(g.cap ?? Infinity, a.type === "feed" && a.p.mode === "F" ? Math.max(0, a.p.F) : Infinity);
   g.live = !zero && g.cap > 0     // could pass flow if the pressures allowed it (balanceFlows lowers cap later, not this)

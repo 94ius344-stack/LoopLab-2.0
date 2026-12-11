@@ -85,7 +85,7 @@ export function heroHTML(){if(!ui.sel||!ui.fs)return"";
  case"psv":h=H("STATE",z.burst?"BURST":z.open>0.5?"OPEN":"SHUT")+H("FLOW",fmt(z.F,2),"L/s")+H("SET",fmt(u.p.set,1),"barg");break;
  case"pump":case"comp":h=H("STATE",z.trip?"TRIP":!u.p.on?"STOP":z.run===false?"STANDBY":"RUN")+H("FLOW",fmt(z.F,2),"L/s")+H("SPEED",fmt(z.spd??100,0),"%");break;
  case"hx":h=H("DUTY",fmt(Math.abs(z.Q||0),0),"kW")+H("TUBE OUT",fmt(z.tO,1),"°C")+H("SHELL OUT",fmt(z.sO,1),"°C");break;
- case"heater":case"furnace":h=H("DUTY",fmt(z.Q,0),"kW")+(o?H("OUT",fmt(o.s.T,1),"°C"):"")+(u.type==="furnace"&&fuelIn(u)?H("FUEL",fmt(z.fuel||0,2),"L/s"):"");break;
+ case"heater":case"furnace":h=H("DUTY",fmt(z.Q,0),"kW")+(o?H("OUT",fmt(o.s.T,1),"°C"):"")+(u.type==="furnace"&&u.p.fuel?H("FUEL",fmt(z.fuel||0,2),"L/s"):"");break;
  case"cooler":h=o?H("OUT",fmt(o.s.T,1),"°C"):"";break;
  case"filter":h=H("ΔP",fmt(z.dP,2),"bar")+H("CLEAN",fmt((z.k??1)*100,0),"%");break;
  case"tx":{const V=VARS[u.p.v],pc=z.out&&z.out.out;return`<div class="hero">${H(V.n.toUpperCase(),z.bad?"BAD":fmt(z.v,V.d),V.u,"pv")+H("ALARM",z.alm||"—")}</div>${bar(pc,"pv")}`}
@@ -101,8 +101,6 @@ export function heroHTML(){if(!ui.sel||!ui.fs)return"";
  case"diff":{const inf=info(ui.cmp,u);h=H("Δ",fmt((z.out&&z.out.out||0)/100*(inf.hi-inf.lo),2),esc(inf.u));break}}
  return h?`<div class="hero">${h}</div>`:""}
 export const has=(u,n)=>ui.fs.signals.some(g=>g.b[0]===u.id&&g.b[1]===n);
-/** A fuel line ends at this furnace: the fuel that arrives sets the firing. */
-const fuelIn=u=>ui.fs.streams.some(s=>s.b[0]===u.id&&s.b[1]==="fuel");
 /* a control the scenario does not allow is disabled and says why */
 const lk=(u,k)=>{const w=setWhy(u,k);return w?` disabled title="${esc(w)}"`:""};
 export const NUM=(l,k,u,st,dis0)=>{const t=lk(u,k),dis=dis0||!!t;return`<div class="row"${t?t.replace(" disabled",""):""}><label>${l}</label><div class="stp"><button data-st="${k}" data-d="${-st}"${dis?" disabled":""}>−</button><input class="num" inputmode="decimal" data-k="${k}" value="${u.p[k]===null||u.p[k]===undefined?"":+(+u.p[k]).toFixed(4)}"${dis?" disabled":""}><button data-st="${k}" data-d="${st}"${dis?" disabled":""}>+</button></div></div>`};
@@ -128,7 +126,7 @@ export function opHTML(u){/* operating controls: both modes */
  case"valve":if(u.p.st==="check"||u.p.st==="orifice")return"";if(u.p.st==="xv"&&!has(u,"op"))return`<div class="segw">${BT("xvc","CLOSE",u.p.open<50?"on":"")}${BT("xvo","OPEN",u.p.open>=50?"on":"")}</div>`;return has(u,"op")?"":SL("Open %","open",u);
  case"psv":return u.s.burst&&!scn()?`<div class="btns">${BT("rdnew","Replace disk")}</div>`:"";
  case"pump":case"comp":return SW("Run","on",u)+(u.p.st!=="pd"&&!has(u,"op")?SL("Speed %","spd",u):"");
- case"heater":case"furnace":return has(u,"q")||(u.type==="furnace"&&fuelIn(u))?"":SL("Duty %","q",u);
+ case"heater":case"furnace":return(u.type==="furnace"?SW("Fuel","fuel",u):"")+(has(u,"q")||(u.type==="furnace"&&u.p.fuel)?"":SL("Duty %","q",u));
  case"cooler":return has(u,"q")?"":SL("Cooling %","q",u);
  case"filter":return scn()?"":`<div class="btns">${BT("clean","Clean")}</div>`;
  case"tx":return`<div class="btns">${BT("trend",(ui.fs.trend||[]).includes(u.id)?"Un-trend":"Trend")}</div>`;
@@ -151,7 +149,7 @@ export function designHTML(u){/* build-only settings */
  case"pump":return MORE(u.p.st==="pd"?NUM("Rate L/s","Fpd",u,0.5):NUM("Head bar","head",u,0.5)+NUM("Max flow L/s","Fr",u,1)).replace("</details>",DNUM("Run-up time s","ramp",u,1)+"</details>");
  case"comp":return MORE(NUM("Head bar","head",u,0.5)+NUM("Max flow L/s","Fr",u,5)+DNUM("Run-up time s","ramp",u,1));
  case"hx":return MORE(NUM("UA kW/K","UA",u,1));
- case"heater":case"furnace":return MORE(NUM("Max kW","Qmax",u,100)+(u.type==="furnace"&&fuelIn(u)?NUM("Fuel at full firing L/s","Ffull",u,0.1)+NUM("Burner pressure barg","Pburn",u,0.1):"")+DNUM("Liquid held L","vol",u,10));
+ case"heater":case"furnace":return MORE(NUM("Max kW","Qmax",u,100)+(u.type==="furnace"&&u.p.fuel?NUM("Fuel at full firing L/s","Ffull",u,0.1)+NUM("Burner pressure barg","Pburn",u,0.1):"")+DNUM("Liquid held L","vol",u,10));
  case"cooler":return MORE(NUM("Coolant °C","Tcw",u,5)+NUM("Effectiveness","eff",u,0.05));
  case"filter":return MORE(NUM("Size L/s·bar","G",u,5)+NUM("Fouling","foul",u,0.5));
  case"tx":{const V=VARS[u.p.v];return`<div class="row"><label>On</label><b class="tune">${esc(targetName(u))}</b></div><div class="btns">${BT("reatt","Re-attach")}</div>`+

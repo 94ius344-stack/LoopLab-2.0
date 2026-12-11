@@ -31,13 +31,14 @@ export const ITEMS={
  note:{t:"note",l:"Text"},area:{t:"area",l:"Area"},arrow:{t:"arrow",l:"Arrow"},gen:{t:"gen",l:"Other equipment"}};
 /* sources by fluid (src/core/chemicals.js), dosing pump, mix tank, pH controller */
 for(const[k,c]of Object.entries(CHEMICALS))ITEMS["chem:"+k]={t:"feed",p:{mode:"P",P:3,pH:c.pH,cp:c.cp,T:c.T,chem:k,pre:c.pre,ico:c.ico,...(c.comp?{comp:c.comp}:{})},l:c.s};
+Object.assign(ITEMS,{fuelgas:{t:"feed",p:{mode:"P",P:3,T:20,chem:"natgas",cp:CHEMICALS.natgas.cp,pH:7,pre:"FG",ico:"FG"},l:"Fuel gas"},fueloil:{t:"feed",p:{mode:"P",P:5,T:40,chem:"oil",cp:CHEMICALS.oil.cp,pH:7,pre:"FO",ico:"FO"},l:"Fuel oil"}});
 Object.assign(ITEMS,{dose:{t:"pump",p:{st:"pd",Fpd:2,pre:"P"},l:"Dosing pump"},mixtank:{t:"tank",p:{style:"reactor",heater:false,pre:"TK"},l:"Mix tank"},phc:{t:"pid",p:{pre:"AIC"},l:"pH ctrl"}});
 export const SECTIONS=[["STREAMS",["feed","product","flare","drain"]],["VESSELS",["tank","reactor","mixtank","cstr","drum","bullet","sphere"]],
  ["VALVES",["valve","bfly","xv","globe","gate","ball","plug","diaph","needle","check","orifice","filter"]],["MOVERS",["pump","pdpump","dose","comp","blower"]],
  ["HEAT",["hx","plate","heater","steamh","cooler","aircool","furnace"]],["SAFETY",["psv","rd","bpr","prv","trip","esd"]],
- ["SENSORS",["tx:FT","tx:LT","tx:PT","tx:TT","tx:pH","tx:c","tx:x","lsw","psw","tsw","fsw","pg","tg","lg"]],["CONTROL",["pid","phc","hic","ratio","sum","gain","split","hs","ls","ll","diff","ilk","and","or","not","latch","delay"]],["DRAWING",["note","area","arrow","gen"]],["PIPING",["splitter","mixer"]]];
+ ["SENSORS",["tx:FT","tx:LT","tx:PT","tx:TT","tx:pH","tx:c","tx:x","lsw","psw","tsw","fsw","pg","tg","lg"]],["CONTROL",["pid","phc","hic","ratio","sum","gain","split","hs","ls","ll","diff","ilk","and","or","not","latch","delay"]],["DRAWING",["note","area","arrow","gen"]],["PIPING",["splitter","mixer"]],["FUEL",["fuelgas","fueloil"]]];
 /* Order in which the groups are shown. Commands and shortcuts use the index, so a new group goes at the end of SECTIONS. */
-export const SHOWN=[0,1,9,2,3,4,5,6,7,8];
+export const SHOWN=[0,10,1,9,2,3,4,5,6,7,8];
 /* add-next buttons, by unit type: [label, action] */
 const DOWN=[["Product","it:product"],["Tank","it:tank"],["Valve","it:valve"],["Pump","it:pump"],["Flow","it:tx:FT"],["Temp.","it:tx:TT"]];
 export const NEXT={

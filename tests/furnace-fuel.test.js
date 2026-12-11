@@ -10,7 +10,7 @@ import { validate } from "../src/flowsheet/validate.js";
 function plant(withFuel = true) {
  const f = E.newSheet("fuel"); f.model = { hyd: "lin", pH: "smooth", dyn: true };
  const oil = E.addUnit(f, "feed", 60, 200, { mode: "F", F: 5, T: 40, cp: 1.95 }, "Oil");
- const h = E.addUnit(f, "furnace", 300, 200, { Qmax: 5000, Ffull: 2, q: 40 }, "H-1"), out = E.addUnit(f, "product", 500, 200, {}, "Out");
+ const h = E.addUnit(f, "furnace", 300, 200, { Qmax: 5000, fuel: withFuel, Ffull: 2, q: 40 }, "H-1"), out = E.addUnit(f, "product", 500, 200, {}, "Out");
  E.addStream(f, oil, "out", h, "in"); const so = E.addStream(f, h, "out", out, "in");
  const r = { f, h, so };
  if (withFuel) {
@@ -21,7 +21,8 @@ function plant(withFuel = true) {
  E.initAll(f); r.c = E.compile(f); return r;
 }
 
-test("without a fuel line a furnace fires from its duty setting, as before", () => {
+test("Fuel off (the default): the furnace fires from its duty setting, as before", () => {
+ assert.equal(E.TYPES.furnace.p.fuel, false);
  const p = plant(false); E.run(p.f, p.c, 600);
  assert.equal(p.h.s.q, 40); assert.equal(p.h.s.Q, 2000); assert.equal(p.h.s.out.fl, 100); assert.equal(p.h.s.fuel, undefined);
 });
@@ -53,4 +54,17 @@ test("a trip on the furnace closes its burner valve: no fuel flows", () => {
 test("the fuel does not count as part of the process stream, and the furnace is not reported open", () => {
  const p = plant(); assert.deepEqual(sourcesOf(p.f, p.so.id).map(u => u.tag), ["Oil"]);
  assert.ok(!validate(p.f, p.c).some(i => i.id === p.h.id && i.l === "err"));
+});
+
+test("Fuel on without a fuel line: it cannot fire, and the check says so", () => {
+ const p = plant(false); p.h.p.fuel = true; p.c = E.compile(p.f); E.run(p.f, p.c, 300);
+ assert.equal(p.h.s.q, 0); assert.equal(p.h.s.Q, 0);
+ assert.ok(validate(p.f, p.c).some(i => i.id === p.h.id && /cannot fire/.test(i.m)));
+});
+
+test("Fuel off with a fuel line: the line is closed, the duty setting fires it, and the check says so", () => {
+ const p = plant(); p.h.p.fuel = false; p.c = E.compile(p.f); E.run(p.f, p.c, 300);
+ assert.equal(p.h.s.fuel, undefined); assert.equal(p.h.s.q, 40);
+ assert.equal(p.f.streams.find(s => s.b[0] === p.h.id && s.b[1] === "fuel").s.F, 0);
+ assert.ok(validate(p.f, p.c).some(i => i.id === p.h.id && /Fuel is off/.test(i.m)));
 });

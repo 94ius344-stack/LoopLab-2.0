@@ -43,7 +43,7 @@ export function valueOf(cmp, u, k) {
   case "tank": if (concKey(k)) return s.cq && s.cq[concKey(k)] || 0; return k === "L" ? num(s.V / vmax(u) * 100) : k === "V" ? num(s.V) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : k === "x" ? num(s.x * 100) : s.spill || 0;
   case "drum": case "mixer": case "splitter": return k === "P" ? num(s.P - PATM) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : num(s.x * 100);
   case "pump": case "comp": return k === "run" ? bit((s.out && s.out.rs) > 50) : num(k === "spd" ? s.spd : s.F || 0);
-  case "furnace": if (k === "fuel") return cmp.inS[u.id + ":fuel"] ? num(s.fuel || 0) : undefined; if (k === "flame") return bit((s.out && s.out.fl) > 50); if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(k === "Th" ? s.Th : s.Q);
+  case "furnace": if (k === "fuel") return u.p.fuel ? num(s.fuel || 0) : undefined; if (k === "flame") return bit((s.out && s.out.fl) > 50); if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(k === "Th" ? s.Th : s.Q);
   case "heater": case "cooler": if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(k === "Th" ? s.Th : s.Q);
   case "pid": { if (k === "auto") return bit(u.p.mode !== "MAN"); if (u.p.nosp && (k === "sp" || k === "err")) return undefined; if (k === "op" || k === "sp") return num(u.p[k]); if (s.pv === undefined) return undefined; return k === "err" ? Math.abs(s.pv - s.spP) : num(fromPct(info(cmp, srcOf(cmp, u, "pv")), s.pv)) }
   case "trip": return bit(s.tr && !u.p.byp);

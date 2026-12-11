@@ -38,7 +38,7 @@ function actuate(fs, cmp, dt) {
    if (dyn) { u.s.dyn = true; u.s.spd = toward(u.s.spd, u.p.on && !u.s.trip && u.s.run !== false ? cmd : 0, 100 / Math.max(0.1, u.p.ramp ?? DYN.ramp), dt) } else { delete u.s.dyn; u.s.spd = cmd }
    u.s.out = { rs: pumpRunning(u) ? 100 : 0 }
   }
-  else if (u.type === "furnace" && cmp.inS[u.id + ":fuel"]) {      // fuel line connected: the fuel that arrives sets the firing
+  else if (u.type === "furnace" && u.p.fuel) {      // Fuel on: the fuel that arrives sets the firing; without fuel it cannot fire
    const flame = !u.s.trip && !failed(u, "flame"), F = cmp.io[u.id].ins.filter(g => g.b.port === "fuel").reduce((a, g) => a + g.F, 0);
    u.s.fuel = F; u.s.q = flame ? clamp(F / Math.max(1e-6, u.p.Ffull ?? 1) * 100, 0, 100) : 0; u.s.raw = !flame && F > 0.01 * (u.p.Ffull ?? 1);
    u.s.out = { fl: flame ? 100 : 0 }

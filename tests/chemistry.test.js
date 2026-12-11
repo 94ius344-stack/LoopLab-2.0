@@ -23,7 +23,8 @@ test("chemical data is in range and labels are unique", () => {
 });
 
 test("the palette has one material stream for every fluid; the item ids of earlier versions still work", () => {
- const src = SECTIONS.flatMap(s => s[1]).filter(k => ITEMS[k].t === "feed"); assert.deepEqual(src, ["feed"]);
+ const src = SECTIONS.filter(s => s[0] !== "FUEL").flatMap(s => s[1]).filter(k => ITEMS[k].t === "feed"); assert.deepEqual(src, ["feed"]);
+ assert.deepEqual(SECTIONS.find(s => s[0] === "FUEL")[1].map(k => ITEMS[k].p.chem), ["natgas", "oil"], "the Fuel group: fuel sources only");
  for (const k of Object.keys(CHEMICALS)) { const it = ITEMS["chem:" + k]; assert.equal(it.t, "feed"); assert.equal(it.p.pH, CHEMICALS[k].pH) }
  for (const k of ["dose", "mixtank", "phc"]) assert.ok(ITEMS[k], k);
  for (const [, list] of SECTIONS) for (const k of list) assert.ok(ITEMS[k], `palette item ${k}`);

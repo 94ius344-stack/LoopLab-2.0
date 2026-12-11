@@ -22,7 +22,7 @@ export function crudeCharge() {
  const nb = addUnit(f, "valve", 640, 450, { st: "check", open: 100, Gmax: 60 }, "NRV-101B");
  const mx = addUnit(f, "mixer", 720, 380, {}, "MX-101");
  const fv = addUnit(f, "valve", 830, 380, { Gmax: 8, open: 55, fail: "FC" }, "FV-101");
- const h = addUnit(f, "furnace", 980, 362, { Qmax: 5000, Ffull: 2, Pburn: 0.3 }, "H-101");
+ const h = addUnit(f, "furnace", 980, 362, { Qmax: 5000, fuel: true, Ffull: 2, Pburn: 0.3 }, "H-101");
  const col = addUnit(f, "product", 1170, 350, {}, "To column T-101");
  addStream(f, crude, "out", tk, "in1"); addStream(f, tk, "out1", st, "in"); addStream(f, st, "out", te, "in");
  addStream(f, te, "out1", pa, "in"); addStream(f, te, "out2", pb, "in");
