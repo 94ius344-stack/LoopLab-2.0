@@ -1,0 +1,27 @@
+LoopLab 2.0.0-beta.12 — work report, 2026-12-11
+© 2026 Nour Mustafa. All rights reserved.
+
+1. DONE
+- CDU-101 example: rebuilt from the HAZOP no-flow simulator. Five failure buttons.
+- Pump changeover: P-101A runs down in 8 s and P-101B runs up in 10 s, so it can be watched. FSLL-101 limit is now 1 L/s.
+- Colours: running is green, standby amber, tripped red, firing orange; lines without flow are dimmed.
+- Figures reworked: pump, strainer, furnace, tank, exchanger, drum.
+- Examples: Save makes a "(my version)" copy in the library. The example itself never changes.
+- Lab: 12 experiments on the start screen, each with its lessons, assignments and status.
+- Furnace fuel inlet: the fuel flow sets the firing. Flame signal (fl) for logic.
+  New alarms: FUEL WITHOUT FLAME, FLAME OUT.
+- CDU-101 fuel line: FSLL-101 or a lost flame closes XV-102.
+
+2. CHECKED
+- Tests: 481 of 481 pass.
+- In the app: the colours, the changeover, the example copy, the Lab page, and the fuel trip on flame loss.
+
+3. LIMITS
+- Fuel: no combustion model. "Fuel at full firing" is a setting, not a heating value.
+- Flame-loss fuel trip is not latched. The FSLL trip is latched.
+- Lab experiment list is a draft. It needs your course order.
+
+4. STATE
+- GitHub: up to 847a286, with the zip in release/.
+- Not pushed: Lab (4c21998) and fuel (8ef300c).
+- dist\LoopLab and the zip are rebuilt and current.
