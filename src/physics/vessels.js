@@ -6,6 +6,7 @@
    Drum: dP/dt = (Fin − Fout)/C; ruptures above 1.5 × MAWP. Known limitation: not a gas law. */
 import { PATM, clamp } from "../core/constants.js";
 import { vmax } from "../core/model.js";
+import { TYPES } from "../core/types.js";
 import { initReactor } from "./reactor.js";
 import { toMix, fromMix } from "../core/models.js";
 import { failed } from "../core/faults.js";
@@ -37,7 +38,23 @@ export function integrateVessels(fs, io, dt, model, sp = []) {
   else { if (s.rup) { s.vent = (s.vent || 0) + (Fin - Fout) * dt + u.p.C * (s.P - PATM); s.P = PATM } else { s.P = clamp(s.P + (Fin - Fout) / u.p.C * dt, 0.05, 200); if (u.p.mawp > 0 && s.P - PATM > 1.5 * u.p.mawp) s.rup = true } }
  }
 }
-/** NaN/Infinity guards: keep a bad input from poisoning the whole run. */
+/* Values that the guards had to repair, per sheet, until the interface reads them with repairs(). */
+const REP = new WeakMap();
+/** What the guards repaired since the last call: [{ tag, what, t }]. The interface stops the run and says so. */
+export const repairs = fs => { const L = REP.get(fs) || []; REP.delete(fs); return L };
+/** NaN/Infinity guards: keep a bad value from poisoning the whole run, and record it, so that it is never passed over. */
 export function guards(fs) {
- for (const u of fs.units) { const s = u.s; if (u.type === "pid" && !isFinite(s.I)) s.I = u.p.op; if (u.type === "tank" && !isFinite(s.V)) s.V = 0; if (u.type === "cstr" && !(isFinite(s.V) && isFinite(s.T) && isFinite(s.Tj))) initReactor(u); if ((u.type === "tank" || u.type === "drum") && !isFinite(s.T)) s.T = 20; if (u.type === "drum" && !isFinite(s.P)) s.P = PATM }
+ const bad = (u, what) => { let L = REP.get(fs); if (!L) REP.set(fs, L = []); if (L.length < 20) L.push({ tag: u.tag, what, t: fs.t }) };
+ const conc = (u, q) => { if (q) for (const k in q) { const v = q[k]; if (!(v >= -1e-9) || !isFinite(v)) { bad(u, "concentration"); q[k] = 0 } else if (v < 0) q[k] = 0 } };
+ for (const u of fs.units) {
+  const s = u.s, T = u.type;
+  if (T === "pid" && !isFinite(s.I)) { s.I = u.p.op; bad(u, "controller output") }
+  if (T === "tank" && !isFinite(s.V)) { s.V = 0; bad(u, "level") }
+  if (T === "cstr" && !(isFinite(s.V) && isFinite(s.T) && isFinite(s.Tj))) { initReactor(u); bad(u, "reactor contents") }
+  if ((T === "tank" || T === "drum") && !isFinite(s.T)) { s.T = 20; bad(u, "temperature") }
+  if (T === "drum" && !isFinite(s.P)) { s.P = PATM; bad(u, "pressure") }
+  if ((T === "tank" || TYPES[T].node === "junc") && !(isFinite(s.c) && isFinite(s.x))) { s.c = 0; s.x = 0; bad(u, "pH or composition") }
+  if (TYPES[T].node === "junc" && !isFinite(s.T)) { s.T = 20; bad(u, "temperature") }
+  if (T === "tank" || T === "cstr" || TYPES[T].node === "junc") conc(u, s.cq)
+ }
 }
