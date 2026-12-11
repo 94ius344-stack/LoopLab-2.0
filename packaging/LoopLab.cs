@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2026 Nour Mustafa. All rights reserved.
+// Copyright (c) 2026 Nour Mustafa. All rights reserved.
 // LoopLab — Process Control Training & Simulation.
 //
 // Desktop launcher. The web app is inside this .exe as one encrypted archive, so there are no loose files to edit. It is
@@ -237,13 +237,11 @@ static partial class LoopLab                                    // the other par
     static void Fail(string msg) { MessageBox.Show(msg, "LoopLab", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
 }
 
-// The start-up window: the LoopLab wordmark (brand/looplab-logo-on-dark.svg, drawn from the same circles and lines) on the
-// dark icon tile colour; a dot runs round the first o, along the dashed signal line, round the second o and back, like a
-// signal going round a control loop. The copyright notice sits faintly at the bottom left.
+// The start-up window: the LoopLab wordmark (Brand.cs) on the dark icon tile colour; a dot runs round the first o, along the
+// dashed signal line, round the second o and back, like a signal going round a control loop. The copyright notice sits
+// faintly at the bottom left.
 sealed class Splash : Form
 {
-    static readonly Color Tile = Color.FromArgb(20, 25, 32), Ink = Color.FromArgb(228, 234, 241), Blue = Color.FromArgb(76, 158, 255);
-    const float LogoW = 454f, LogoY0 = 16f, LogoH = 112f;          // logo viewBox: 0 16 454 112
     const double Cycle = 2.4;                                       // seconds per round
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     readonly Stopwatch clock = Stopwatch.StartNew();
@@ -258,7 +256,7 @@ sealed class Splash : Form
         using (Graphics g = CreateGraphics()) k = g.DpiX / 96f;
         Text = "LoopLab"; FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.CenterScreen; ShowInTaskbar = true;
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
-        BackColor = Tile; ClientSize = new Size((int)(600 * k), (int)(320 * k)); TopMost = true; Opacity = 0;
+        BackColor = Brand.Tile; ClientSize = new Size((int)(600 * k), (int)(320 * k)); TopMost = true; Opacity = 0;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         timer.Interval = 15; timer.Tick += (s, e) => Step(); timer.Start();
     }
@@ -286,38 +284,10 @@ sealed class Splash : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        float w = ClientSize.Width, h = ClientSize.Height, s = 320 * k / LogoW, x0 = (w - LogoW * s) / 2, y0 = h * 0.43f - LogoH * s / 2 - LogoY0 * s;
-        Func<float, float> X = v => x0 + v * s; Func<float, float> Y = v => y0 + v * s;
-        using (var ink = new Pen(Ink, 10 * s)) using (var blue = new Pen(Blue, 10 * s)) using (var dash = new Pen(Blue, 5 * s)) {
-            dash.DashPattern = new[] { 6f / 5f, 4f / 5f };
-            Action<Pen, float, float> ring = (p, cx, cy) => g.DrawEllipse(p, X(cx - 23), Y(cy - 23), 46 * s, 46 * s);
-            g.DrawLines(ink, new[] { new PointF(X(5), Y(16)), new PointF(X(5), Y(95)), new PointF(X(45), Y(95)) });      // L
-            ring(ink, 85, 72); ring(blue, 165, 72); g.DrawLine(dash, X(117), Y(72), X(133), Y(72));                    // o, o, signal line
-            ring(ink, 233, 72); g.DrawLine(ink, X(210), Y(44), X(210), Y(128));                                         // p
-            g.DrawLines(ink, new[] { new PointF(X(278), Y(16)), new PointF(X(278), Y(95)), new PointF(X(318), Y(95)) });// L
-            ring(ink, 358, 72); g.DrawLine(ink, X(381), Y(44), X(381), Y(100));                                         // a
-            g.DrawLine(ink, X(403), Y(16), X(403), Y(100)); ring(ink, 426, 72);                                         // b
-        }
-        // the dot and a short fading trail behind it
-        double u = clock.Elapsed.TotalSeconds / Cycle;
-        for (int i = 12; i >= 0; i--) {
-            PointF p = OnLoop(u - i * 0.0055); float r = (i == 0 ? 6.5f : 5.5f - i * 0.3f) * s, a = i == 0 ? 1f : 0.55f * (1 - i / 13f);
-            Color c = p.X < 108.5f ? Blue : Color.White;                                    // blue on the white o, white on the blue o and the line
-            if (i == 0) using (var glow = new SolidBrush(Color.FromArgb(80, Blue))) g.FillEllipse(glow, X(p.X) - 2 * r, Y(p.Y) - 2 * r, 4 * r, 4 * r);
-            using (var b = new SolidBrush(Color.FromArgb((int)(255 * a), c))) g.FillEllipse(b, X(p.X) - r, Y(p.Y) - r, 2 * r, 2 * r);
-        }
-        using (var f = new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Point)) using (var b = new SolidBrush(Color.FromArgb(118, Ink)))
+        float w = ClientSize.Width, h = ClientSize.Height, s = 320 * k / Brand.W, x0 = (w - Brand.W * s) / 2, y0 = h * 0.43f - Brand.H * s / 2;
+        Brand.Wordmark(g, x0, y0, s);
+        Brand.Dot(g, x0, y0, s, clock.Elapsed.TotalSeconds, Cycle);
+        using (var f = new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Point)) using (var b = new SolidBrush(Color.FromArgb(118, Brand.Ink)))
             g.DrawString(notice, f, b, 18 * k, h - 18 * k - f.GetHeight(g));
-    }
-
-    // A point on the loop through the two o's, in logo units; u counts rounds (any real number).
-    static PointF OnLoop(double u)
-    {
-        const double R = 23, L = 34, C = 2 * Math.PI * R, T = 2 * C + 2 * L;
-        double d = (u - Math.Floor(u)) * T;
-        if (d < C) { double a = -d / R; return new PointF((float)(85 + R * Math.Cos(a)), (float)(72 + R * Math.Sin(a))); }          // round the first o, up first
-        d -= C; if (d < L) return new PointF((float)(108 + d), 72f);                                                                  // along the signal line
-        d -= L; if (d < C) { double a = Math.PI + d / R; return new PointF((float)(165 + R * Math.Cos(a)), (float)(72 + R * Math.Sin(a))); } // round the second o
-        d -= C; return new PointF((float)(142 - d), 72f);                                                                             // and back
     }
 }

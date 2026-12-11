@@ -1,0 +1,100 @@
+LOOPLAB 2.0: REPORT 7 OF THE NIGHT WORK - PHASE 6, THE INSTALLER
+© 2026 Nour Mustafa. All rights reserved.
+Date: 11 December 2026. Version in progress: 2.0.0-beta.15.
+
+
+1. WHAT IT IS
+
+The build now also produces dist\LoopLab-Setup-<version>.exe (about 6.3 MB). It is written in C# and compiled with
+the compiler that ships with Windows, like LoopLab.exe. Nothing was downloaded and no installer tool (Inno Setup,
+NSIS, WiX) is needed.
+
+It installs LoopLab for the current Windows user. Visual Studio Code's user installer works the same way:
+- no administrator rights and no UAC prompt;
+- program folder: %LOCALAPPDATA%\Programs\LoopLab (LoopLab.exe, README.txt, FONT-LICENCE.txt, the two manuals,
+  Uninstall.exe);
+- a LoopLab shortcut in the Start menu, and on the desktop if the box is ticked (ticked by default);
+- an entry in Settings > Apps > Installed apps with name, version, publisher (Nour Mustafa), icon and size, so it
+  can be removed there like any other program.
+
+The zip with the plain folder is still built. LoopLab can still be used without installing.
+
+
+2. THE INSTALLER WINDOW
+
+The window matches the loading screen: dark background, the LoopLab wordmark, and "Setup · version ...". It shows
+what it will do and where:
+  "Installs LoopLab <version> for this Windows user. No administrator rights needed.
+   Folder: ...\Programs\LoopLab. Your saved work stays where it is."
+Below that are the desktop shortcut box and the Install / Cancel buttons. Your notice sits faint at the bottom left.
+
+While it installs, the dot runs round the "oo" and a thin blue progress line fills in. When it has finished it
+says so and offers "Open LoopLab". If something fails, it says "Not installed:" with the reason and offers
+"Try again". It only reports success after every file, the shortcut and the Apps entry have been written. The
+window cannot be closed in the middle of installing.
+
+It asks for a dark title bar (Windows 11 and Windows 10 from version 2004). It is DPI-aware: drawn at the screen's
+own scale instead of being stretched.
+
+
+3. SAFETY OF YOUR DATA AND FILES
+
+- Saved sheets, exams, results, progress and settings are in %LOCALAPPDATA%\LoopLab\EdgeProfile, not in the
+  program folder. Installing, updating and uninstalling never touch them. The uninstaller says where they are, in
+  case the user wants to delete them by hand.
+- Each file is first written as "<name>.new" and then swapped in, so a failure never leaves half a LoopLab.exe.
+- If LoopLab is open, the installer and the uninstaller ask the user to close it first. They do not close it.
+- The uninstaller deletes only the files the installer wrote (their names are stored in the Apps entry). It
+  removes the folder only when that folder is empty. It never deletes a folder with its contents.
+- Shortcuts are removed only when they point into the LoopLab folder. A user's own "LoopLab.lnk" pointing elsewhere
+  is left alone.
+- Updating: running a newer Setup over an installed LoopLab replaces the files ("Update" button). Files that the
+  older version had and the newer one does not are removed.
+- The installer has the same copyright notice check as LoopLab.exe. If the notice in its file properties is not
+  the original one, it refuses to run. LoopLab.exe inside it keeps its own encrypted archive and checks. As before,
+  this deters casual editing. It is not cryptographic protection.
+
+Uninstall.exe is the same program with no files inside. It copies itself to the temp folder and runs from there,
+because Windows cannot delete a running program. The copy deletes itself a few seconds later.
+
+For IT staff, there are also silent switches:
+  LoopLab-Setup-<version>.exe /quiet [/desktop]   exit 0 installed, 1 failed, 2 LoopLab is open
+  Uninstall.exe /uninstall /quiet                 exit 0 removed, 1 not removed (for example LoopLab is open)
+
+
+4. FILES
+
+- packaging/Setup.cs (new): installer and uninstaller.
+- packaging/Brand.cs (new): the wordmark and the running dot, shared by the loading screen and the installer, so
+  the two always look the same.
+- packaging/LoopLab.cs: the loading screen now draws with Brand.cs. No change to how it looks or works.
+- packaging/build.ps1: builds Uninstall.exe and then the installer; prints the installer's size and SHA-256;
+  README text updated (install or run without installing; Windows 10 gets Edge through Windows Update).
+
+
+5. HOW IT WAS CHECKED (on this PC, Windows 11, in a trial build; dist\ was not touched)
+
+Window: rendered to images by a test program in its three states (ready, installing at 55 %, done). Checked the
+layout, the text wrapping and the notice. One problem was fixed: a line wrapped badly.
+
+Real install and uninstall, using the silent switches (no installation existed before):
+- install: exit 0; six files in the folder; installed LoopLab.exe identical (SHA-256) to the built one; Start menu
+  shortcut points to it; Apps entry has name, version, publisher, size and file list;
+- the installed LoopLab.exe started and its server answered;
+- uninstall while LoopLab was open: refused (exit 1), nothing removed;
+- install while LoopLab was open: refused (exit 2);
+- update over the existing install without /desktop: exit 0, and the desktop shortcut from the first install was
+  removed, as chosen;
+- uninstall: exit 0; folder, Start menu and desktop shortcuts and the Apps entry all gone; saved work folder still
+  there; no copy left in the temp folder.
+
+One bug was found and fixed in this test. In silent mode the original Uninstall.exe stayed open while it waited
+for its temp copy, so it could not be deleted, and the folder and the Apps entry were left behind. Now a file that
+is still in use is deleted a moment after the program closes, and the folder goes with it if it is empty. The run
+above is after the fix.
+
+Not checked: the windowed install and the windowed uninstall clicked through by hand (the windowed parts were
+checked as images, and the install and uninstall code they call is the same code tested above); the uninstall
+started from Settings > Apps; Windows 10; SmartScreen. Like LoopLab.exe, the installer has no paid code-signing
+certificate, so Windows will show "Windows protected your PC" the first time (More info > Run anyway). Only a
+code-signing certificate removes that warning; it cannot be fixed in code.
