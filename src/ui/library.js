@@ -26,7 +26,7 @@ export const ITEMS={
  pid:{t:"pid",l:"PID"},hic:{t:"hic",l:"Hand station"},ratio:{t:"ratio",l:"Ratio"},sum:{t:"sum",l:"Sum/bias"},gain:{t:"gain",l:"Gain"},split:{t:"split",l:"Split range"},
  hs:{t:"sel",p:{fn:"HS"},l:"High select"},ls:{t:"sel",p:{fn:"LS"},l:"Low select"},ll:{t:"ll",l:"Lead-lag"},diff:{t:"diff",l:"Difference"},
  /* process logic: an interlock compares a measurement with a limit, logic blocks combine on/off signals */
- ilk:{t:"trip",p:{role:"ilk",latch:false,dir:"<",lim:20,pre:"IS"},l:"Interlock"},and:{t:"logic",p:{fn:"AND"},l:"AND"},or:{t:"logic",p:{fn:"OR"},l:"OR"},not:{t:"logic",p:{fn:"NOT"},l:"NOT"},latch:{t:"logic",p:{fn:"LATCH"},l:"Latch"},delay:{t:"logic",p:{fn:"DLY",ton:5},l:"Delay"},
+ ilk:{t:"trip",p:{role:"ilk",latch:false,dir:"<",lim:20,pre:"I"},l:"Interlock"},and:{t:"logic",p:{fn:"AND"},l:"AND"},or:{t:"logic",p:{fn:"OR"},l:"OR"},not:{t:"logic",p:{fn:"NOT"},l:"NOT"},latch:{t:"logic",p:{fn:"LATCH"},l:"Latch"},delay:{t:"logic",p:{fn:"DLY",ton:5},l:"Delay"},
  /* drawing only */
  note:{t:"note",l:"Text"},area:{t:"area",l:"Area"},arrow:{t:"arrow",l:"Arrow"},gen:{t:"gen",l:"Other equipment"}};
 /* sources by fluid (src/core/chemicals.js), dosing pump, mix tank, pH controller */

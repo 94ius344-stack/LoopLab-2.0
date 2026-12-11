@@ -7,6 +7,7 @@ import { newSheet, addUnit, addStream, addSignal, settle } from "../engine.js";
 import { SCN } from "./examples.js";
 import { CHEM_SCN } from "./chem-examples.js";
 import { dilution, residence, coldReactor, selective } from "./reactor-plants.js";
+import { crudeCharge } from "./hazop-examples.js";
 
 /** Product cooler: Supply → LV-1 → TK-1 → P-1 → FL-1 → FV-2 → E-1 → To storage.
     LIC-1 holds the tank level with the inlet valve, FIC-2 the product flow, TIC-3 the outlet temperature. */
@@ -55,7 +56,7 @@ function permit() {
  addSignal(f, l2, "out", i, "in"); addSignal(f, a, "rs", n, "a"); addSignal(f, i, "out", w, "a"); addSignal(f, w, "out", n, "b"); addSignal(f, n, "out", b, "run"); return f
 }
 
-const BASES = { cooler, override, permit, dilution, residence, coldReactor, selective, neutral: () => CHEM_SCN.find(s => s.id === "neutral").build() };
+const BASES = { cooler, override, permit, dilution, residence, coldReactor, selective, cdu: crudeCharge, neutral: () => CHEM_SCN.find(s => s.id === "neutral").build() };
 /** Unsettled base process (for previews). */
 export function baseSheet(id) { return BASES[id] ? BASES[id]() : SCN.find(s => s.id === id).build() }
 /* a reactor filled with water needs several residence times until its contents are steady */

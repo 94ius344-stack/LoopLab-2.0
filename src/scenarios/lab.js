@@ -15,7 +15,7 @@ export const LAB = Object.freeze([
  { n: 8, title: "Override and selectors", aim: "Let a second controller take over near a limit.", lessons: ["l-override"], asg: ["a-override", "a-minflow"] },
  { n: 9, title: "Alarms and overfill protection", aim: "Set alarm limits. Add a trip that is independent of control.", lessons: ["l-alarms", "l-trip"], asg: ["a-gauge", "a-relief"] },
  { n: 10, title: "Interlocks and standby pumps", aim: "Start a standby pump automatically. Find what a single pump risks.", lessons: ["l-interlock"], asg: ["a-standby", "a-spare"] },
- { n: 11, title: "HAZOP: no flow to a furnace", aim: "Try each cause of no flow. Check which safeguard acts.", lessons: [], asg: ["a-strainer", "a-passing", "a-furnace"], ex: "cdu" },
+ { n: 11, title: "HAZOP: no flow to a furnace", aim: "Try each cause of no flow. Check which safeguard acts.", lessons: ["l-pid-read"], asg: ["a-strainer", "a-passing", "a-furnace"], ex: "cdu" },
  { n: 12, title: "Reactor control and safety", aim: "Control a reactor temperature. Protect it when the cooling fails.", lessons: ["l-residence", "l-rheat", "l-runaway", "l-select"], asg: ["a-rtemp", "a-rratio", "a-rcool"] },
 ]);
 

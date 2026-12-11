@@ -32,7 +32,8 @@ export const OPS = {
  safety: "Trip bypass, trip reset and ESD",
  alarm: "Alarm limits and settings",
  pause: "Pause the process",
- speed: "Simulation speed"
+ speed: "Simulation speed",
+ auto: "Built-in temperature control of heat equipment"
 };
 export const ADDS = {
  inst: "Instruments",
@@ -44,12 +45,12 @@ const ALL_OPS = Object.keys(OPS);
 /** Starting point for a new exam. Feeds are off: otherwise a disturbance can simply be typed away. */
 export const EXAM_DEFAULT = { ops: ["sp", "mode", "op", "tune", "valve", "pump", "heat", "safety", "pause", "speed"], add: ["inst", "ctl"], maint: false, lock: [] };
 /** Format 1 exams: what the student could change then. */
-export const EXAM_V1 = { ops: ALL_OPS.filter(k => k !== "alarm" && k !== "autotune"), add: [], maint: true, lock: [] };
+export const EXAM_V1 = { ops: ALL_OPS.filter(k => k !== "alarm" && k !== "autotune" && k !== "auto"), add: [], maint: true, lock: [] };
 
 const F = {
  pid: { sp: "sp", mode: "mode", op: "op", kc: "tune", ti: "tune", td: "tune", action: "tune", cm: "tune", trk: "tune", nosp: "sp" },
  ratio: { R: "sp" }, hic: { op: "op" }, valve: { open: "valve" }, pump: { on: "pump", spd: "pump" }, comp: { on: "pump", spd: "pump" },
- heater: { q: "heat", ctl: "heat", Tsp: "sp" }, furnace: { q: "heat", ctl: "heat", Tsp: "sp" }, cooler: { q: "heat", ctl: "heat", Tsp: "sp" }, tank: { q: "heat", heater: "heat", ctl: "heat", Tsp: "sp" }, cstr: { on: "pump", spd: "pump" },
+ heater: { q: "heat", ctl: "auto", Tsp: "auto" }, furnace: { q: "heat", ctl: "auto", Tsp: "auto" }, cooler: { q: "heat", ctl: "auto", Tsp: "auto" }, tank: { q: "heat", heater: "heat", ctl: "auto", Tsp: "auto" }, cstr: { on: "pump", spd: "pump" },
  feed: { F: "feed", P: "feed", T: "feed" }, product: { P: "feed" }, trip: { byp: "safety" }, esd: { on: "safety" },
  tx: { hh: "alarm", h: "alarm", l: "alarm", ll: "alarm", adb: "alarm", adl: "alarm", aof: "alarm", prh: "alarm", prhh: "alarm", act: "alarm", sup: "alarm", aos: "alarm", damp: "tune" }
 };

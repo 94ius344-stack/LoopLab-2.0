@@ -111,7 +111,8 @@ export const SW=(l,k,u)=>`<div class="row"><label>${l}</label><button class="sw$
 /** Built-in temperature control (core/autoctl.js): locked to Duty while a controller drives the unit. */
 const ctlOn=u=>u.p.ctl==="T"&&!extCtl(ui.fs,u);
 const SPH=u=>ctlOn(u)&&u.p.Tsp!=null?H("SP",fmt(u.p.Tsp,1),"°C"):"";
-const CTL=(u,l,spl)=>{const x=extCtl(ui.fs,u);if(x)return`<div class="row"><label>Control</label><select disabled aria-label="Control"><option>Duty · by ${esc(x)}</option></select></div>`;return SEL("Control","ctl",u,[["q","Duty"],["T",l]])+(u.p.ctl==="T"?NUM(spl,"Tsp",u,5):"")};
+const CTL=(u,l,spl)=>{const x=extCtl(ui.fs,u);if(ui.task&&u.p.ctl!=="T"&&!x)return"";   /* a lesson teaches the loop: the built-in control is not offered */
+ if(x)return`<div class="row"><label>Control</label><select disabled aria-label="Control"><option>Duty · by ${esc(x)}</option></select></div>`;return SEL("Control","ctl",u,[["q","Duty"],["T",l]])+(u.p.ctl==="T"?NUM(spl,"Tsp",u,5):"")};
 export const SEL=(l,k,u,opts)=>`<div class="row"><label>${l}</label><select data-k="${k}"${lk(u,k)}>${opts.map(([a,b])=>`<option value="${a}"${String(u.p[k])===String(a)?" selected":""}>${b}</option>`).join("")}</select></div>`;
 /* dissolved substances a tank starts with: water, or what it holds now */
 function startHTML(u){const q=u.s&&u.s.cq,has=q&&Object.values(q).some(v=>v>1e-9),w=setWhy(u,"comp0");if(!u.p.comp0&&!has)return"";return`<p class="note mu">At start: ${esc(compText(compOf({p:{comp:u.p.comp0}}))||"water")}.</p><div class="btns">${has?BT("c0","Start with the present contents","",!!w):""}${u.p.comp0?BT("c0x","Start with water","",!!w):""}</div>`}

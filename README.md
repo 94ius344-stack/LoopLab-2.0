@@ -71,6 +71,8 @@ This runs `node --test tests/`; tested with Node 26. It includes an exact regres
 
 - [docs/ENGINEERING_MODEL.md](docs/ENGINEERING_MODEL.md): what is simulated, assumptions, valid conclusions
 - [docs/WORKSPACE_PLAN.md](docs/WORKSPACE_PLAN.md): how scenarios, permissions and marking work
+- [docs/VALIDATION.md](docs/VALIDATION.md): P&ID tags and symbols, DCS behaviour and control maths checked against ISA conventions and exact answers (generated: `node scripts/validation-report.mjs`)
+- [docs/STUDENT_TEST.md](docs/STUDENT_TEST.md): a before-and-after P&ID and DCS reading test to run with students
 - [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)
 - [CHANGELOG.md](CHANGELOG.md)
 - In the app: Help (F1)

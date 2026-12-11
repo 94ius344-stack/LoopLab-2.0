@@ -247,7 +247,24 @@ export const LESSONS = [
   { text: "Press “Feed 1.5 L/s” and wait until the yield has been above 21 % for 5 min", check: (fs, c) => { const q = qual(fs, "R-810"), on = Math.abs(U(fs, "Feed").p.F - 1.5) < 0.55; if (on) c.mem.m = q; return c.hold(on && q.yld > 21, 300) } }],
  found: m => [["f", "4 L/s"], ["s", "0.25 L/s"], ["m", "Feed in between"]].map(([k, l]) => m[k] && `${l}: conversion ${m[k].conv.toFixed(0)} %, selectivity ${m[k].sel.toFixed(0)} %, yield ${m[k].yld.toFixed(0)} %.`),
  debrief: "A short time leaves much feed unreacted. A long time uses nearly all the feed, but then the product reacts on. The yield is best in between. High conversion alone is therefore no good target. What is best for the plant also depends on the price of the feed and on whether unreacted feed can be separated and used again.",
- solve(fs, task) { if (at(task, 0)) setP(fs, "Feed", "F", 4); if (at(task, 1)) setP(fs, "Feed", "F", 0.25); if (at(task, 2)) setP(fs, "Feed", "F", 1.5) } }
+ solve(fs, task) { if (at(task, 0)) setP(fs, "Feed", "F", 4); if (at(task, 1)) setP(fs, "Feed", "F", 0.25); if (at(task, 2)) setP(fs, "Feed", "F", 1.5) } },
+
+{ id: "l-pid-read", kind: "lesson", n: 20, base: "cdu", title: "Reading a P&ID: loops and safeguards", leads: ["a-furnace"],
+ brief: "Read the drawing, then act on what you read. Dashed lines are signals. A circle in a square is a DCS controller; a plain circle is a field instrument. FC on a valve means it fails closed.",
+ acts: [{ l: "Burner flame lost", f: fs => setFault(U(fs, "H-101"), "flame", fs.t) }, { l: "Repair the burner", f: fs => repair(U(fs, "H-101")) }],
+ steps: [
+  { text: "Follow the dashed lines: TIC-102 reads TT-102 and moves FV-102 on the fuel line. Put TIC-102 in MAN", check: fs => U(fs, "TIC-102").p.mode === "MAN" },
+  { text: "Lower the TIC-102 output to 20 % or less, and see H-101 fire less", check: fs => U(fs, "TIC-102").p.op <= 20.5 && U(fs, "H-101").s.q < 60 },
+  { text: "Put TIC-102 back in AUTO at SP 350 °C", check: fs => U(fs, "TIC-102").p.mode === "AUTO" && Math.abs(U(fs, "TIC-102").p.sp - 350) < 0.5 },
+  { text: "Trace the dashed lines into the S box of XV-102: UZ-102 (OR) trips it when FSLL-101 or UZ-101 (NOT flame) is on. Press “Burner flame lost”", check: fs => !!U(fs, "XV-102").s.trip },
+  { text: "Press “Repair the burner” and see XV-102 open again", check: fs => !U(fs, "XV-102").s.trip && U(fs, "XV-102").s.open > 90 }],
+ debrief: "TIC-102, TT-102 and FV-102 share loop number 102: one loop. The controller moves the valve only in AUTO; in MAN you move it. XV-102 is not in the control loop. It is a shut-off valve worked by logic: a lost flame (UZ-101) or no charge flow (FSLL-101) closes it through UZ-102. The flame path is not latched, so the valve opens again once the flame is back. The FSLL path is latched and needs a reset.",
+ solve(fs, task) {
+  if (at(task, 0)) setP(fs, "TIC-102", "mode", "MAN");
+  if (at(task, 1)) setP(fs, "TIC-102", "op", 15);
+  if (at(task, 2)) once(task, "a", () => { setP(fs, "TIC-102", "sp", 350); setP(fs, "TIC-102", "mode", "AUTO") });
+  if (at(task, 3)) once(task, "b", () => setFault(U(fs, "H-101"), "flame", fs.t));
+  if (at(task, 4)) once(task, "c", () => repair(U(fs, "H-101"))) } }
 ];
 /** The lesson to take before an assignment. */
 export const lessonFor = id => LESSONS.find(l => (l.leads || []).includes(id)) || null;
