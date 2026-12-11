@@ -23,6 +23,7 @@ import { reactionOf } from "../core/reactions.js";
 import { unmixed } from "../physics/reactor.js";
 import { whyReactor } from "../flowsheet/reactor-why.js";
 import { reactionM, reactionOptions, needsText } from "./chem-ui.js";
+import { reactionEditor } from "./reaction-editor.js";
 import { renameInRules } from "../core/rules.js";
 import { scn, board, renameWhy, mine, setWhy, opWhy, editWhy, addWhy, crewHTML, crewTo, crewLine, boardHero, boardLevel } from "./access.js";
 import { opOf } from "../scenarios/policy.js";
@@ -140,7 +141,7 @@ export function opHTML(u){/* operating controls: both modes */
 export function designHTML(u){/* build-only settings */
  switch(u.type){
  case"tank":return MORE(NUM("Area m²","area",u,0.5)+NUM("Height m","height",u,0.5)+NUM("Start level %","L0",u,5)+(u.p.heater?NUM("Heat max kW","Qmax",u,100):"")+startHTML(u));
- case"cstr":return`<div class="sub">REACTION</div><label class="mf"><span>What reacts here</span><select data-k="rx"${lk(u,"rx")}>${reactionOptions().map(([a,b])=>`<option value="${a}"${u.p.rx===a?" selected":""}>${esc(b)}</option>`).join("")}</select></label>`+(u.p.rx?`<p class="note mu">${esc(needsText(u.p.rx))}</p><div class="btns">${BT("rxd","Reaction data…")}</div>`:"")+MORE(NUM("Area m²","area",u,0.1)+NUM("Height m","height",u,0.1)+NUM("Start level %","L0",u,5)+NUM("Start temp. °C","T0",u,5)+NUM("Gas pressure barg","Pg",u,0.5)+NUM("Jacket UA kW/K","UA",u,0.5)+NUM("Jacket volume L","Vj",u,10)+NUM("Mixing time s","tmix",u,1));
+ case"cstr":return`<div class="sub">REACTION</div><label class="mf"><span>What reacts here</span><select data-k="rx"${lk(u,"rx")}>${reactionOptions(u).map(([a,b])=>`<option value="${a}"${u.p.rx===a?" selected":""}>${esc(b)}</option>`).join("")}</select></label>`+(reactionOf(u)?`<p class="note mu">${esc(needsText(reactionOf(u)))}${reactionOf(u).user?" Defined by the user, not checked by LoopLab.":""}</p><div class="btns">${BT("rxd","Reaction data…")}</div>`:"")+MORE(`<div class="btns">${BT("rxe",u.p.rxd?"Edit own reaction…":"Own reaction…","",!!setWhy(u,"rx"))}</div>`+NUM("Area m²","area",u,0.1)+NUM("Height m","height",u,0.1)+NUM("Start level %","L0",u,5)+NUM("Start temp. °C","T0",u,5)+NUM("Gas pressure barg","Pg",u,0.5)+NUM("Jacket UA kW/K","UA",u,0.5)+NUM("Jacket volume L","Vj",u,10)+NUM("Mixing time s","tmix",u,1));
  case"drum":return MORE(NUM("Capacity L/bar","C",u,10)+NUM("MAWP barg","mawp",u,0.5));
  case"valve":return(u.p.st==="check"?"":MORE(NUM(szL(),"Gmax",u,stepOf(u.p.Gmax))+(MANV.has(u.p.st)?"":SEL("Trim","ch",u,[["lin","Linear"],["eq","Equal %"]])+SEL("Fail","fail",u,[["FC","Fail closed"],["FO","Fail open"]]))+(u.p.st==="orifice"?"":DNUM("Stroke time s","stroke",u,1))));
  case"psv":return NUM(u.p.st==="prv"?"Outlet barg":"Set barg","set",u,0.5)+MORE(NUM(szL(),"Gmax",u,1));
@@ -225,7 +226,8 @@ export function inspAct(a,u,d={}){
  else if(a==="rdnew"&&u){u.s.burst=false;changed(true)}
  else if(a==="repair"&&u){initState(u,true);changed(true)}
  else if(a==="whyr"&&u){whyOn=!whyOn;renderInsp()}
- else if(a==="rxd"&&u)reactionM(u.p.rx);
+ else if(a==="rxd"&&u)reactionM(reactionOf(u));
+ else if(a==="rxe"&&u&&!setWhy(u,"rx"))reactionEditor(u);
  else if((a==="c0"||a==="c0x")&&u&&!setWhy(u,"comp0")){snap();if(a==="c0")u.p.comp0=compStr(Object.fromEntries(Object.entries(u.s.cq||{}).filter(([,v])=>v>1e-6)));else delete u.p.comp0;changed(true);toast(`${u.tag} starts with ${compText(compOf({p:{comp:u.p.comp0}}))||"water"}`)}
  else if(a==="spec"&&u)openSpec(u);
  else if(a==="alm"&&u)alarmTable(u.id);

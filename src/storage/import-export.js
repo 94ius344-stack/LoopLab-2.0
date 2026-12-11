@@ -14,7 +14,7 @@ import { cleanRules } from "../core/rules.js";
 import { parseComp, compStr } from "../core/substances.js";
 /* a composition text lost a part on reading (unknown substance, bad number): counted as dropped */
 const cut = (raw, c) => !!raw && String(raw).split(";").filter(Boolean).length !== (c ? c.split(";").length : 0);
-import { REACTIONS } from "../core/reactions.js";
+import { REACTIONS, userReaction, isSp } from "../core/reactions.js";
 import { hasNozzles } from "../flowsheet/geometry.js";
 
 export const FORMAT = 2;
@@ -38,6 +38,12 @@ export function limit(u, k, v) {
 
 /** Build a clean sheet from untrusted JSON. opts.scnIds: known example ids (keeps the link to an example).
     Returns {f, drop} (number of dropped items); throws on input that is not a sheet at all. */
+/* a user reaction from a file: only its known fields, as numbers and short texts; userReaction() then decides whether it can run */
+function cleanRxd(d) {
+ if (!d || typeof d !== "object") return null; const num = v => typeof v === "number" && Number.isFinite(v) ? v : NaN;
+ const obj = o => { const r = {}; if (o && typeof o === "object") for (const k of Object.keys(o).slice(0, 8)) if (isSp(k)) r[k] = num(o[k]); return r };
+ return { n: String(d.n || "").slice(0, 40), nu: obj(d.nu), ord: obj(d.ord), k0: num(d.k0), Ea: num(d.Ea), dH: d.dH === null || d.dH === undefined ? null : num(d.dH), T: Array.isArray(d.T) ? [num(d.T[0]), num(d.T[1])] : [], src: String(d.src || "").slice(0, 200) }
+}
 export function sanitize(raw, opts = {}) {
  if (!raw || !Array.isArray(raw.units) || !Array.isArray(raw.streams)) throw new Error("Not a LoopLab sheet");
  let drop = 0; const f = newSheet(String(raw.name || "Imported").slice(0, 60)); const ids = new Set();
@@ -60,7 +66,8 @@ export function sanitize(raw, opts = {}) {
   }
   if (r.type === "feed" && r.p) { const c = compStr(parseComp(r.p.comp)); if (cut(r.p.comp, c)) drop++; if (c) { p.comp = c; if (typeof r.p.str === "number" && isFinite(r.p.str)) p.str = limit({ type: r.type, p }, "str", r.p.str) } }   // dissolved substances (substances.js)
  if (r.type === "tank" && r.p) { const c = compStr(parseComp(r.p.comp0)); if (cut(r.p.comp0, c)) drop++; if (c) p.comp0 = c }   // contents at start
-  if (r.type === "cstr" && p.rx && !Object.hasOwn(REACTIONS, p.rx)) { p.rx = ""; drop++ }
+  if (r.type === "cstr" && p.rx === "user") { const d = cleanRxd(r.p && r.p.rxd); if (d && userReaction(d).R) p.rxd = d; else { p.rx = ""; drop++ } }   // a reaction of the user's own, checked again
+  else if (r.type === "cstr" && p.rx && !Object.hasOwn(REACTIONS, p.rx)) { p.rx = ""; drop++ }
   ids.add(r.id); const nu = { id: r.id, type: r.type, x: Math.round(+r.x), y: Math.round(+r.y), flip: !!r.flip, tag: String(r.tag || r.type).slice(0, 24), p, s: {} }; f.units.push(nu);
   if (r.np && typeof r.np === "object" && hasNozzles(nu)) { const np = {}, [x0, y0, x1, y1] = TYPES[r.type].box; for (const q of TYPES[r.type].ports) { const v = r.np[q[0]]; if (q[3] === "p" && Array.isArray(v) && isFinite(+v[0]) && isFinite(+v[1])) np[q[0]] = [clamp(+v[0], x0, x1), clamp(+v[1], y0, y1)] } if (Object.keys(np).length) nu.np = np }
  }

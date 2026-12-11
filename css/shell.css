@@ -327,3 +327,6 @@ html.compact .ih{padding:5px 6px 3px 10px}html.compact .ih .tg{font-size:13.5px;
 .ms .msv{display:flex;gap:8px;margin:8px 0}.ms .msv input{flex:1;min-width:0}.ms .mls .mxr{display:flex;flex:none}.ms .mls .mxr button:first-child{flex:1;min-width:0}.ms .mls .mxr button:last-child{flex:none;align-items:center;padding:5px 8px;color:var(--tx-3)}
 .rxd{display:grid;gap:10px}.rxd h4{margin:0}.rxd .eqn{margin:0;font-size:var(--fs-lg)}.rxd .srcs{margin:0;padding-left:18px;font-size:var(--fs-sm);color:var(--tx-2);display:grid;gap:4px}.rxd .url{overflow-wrap:anywhere;color:var(--tx-3)}
 .why{margin:0 0 10px;font-size:var(--fs-sm)}.why b{display:block}.why p{margin:2px 0 0;color:var(--tx-2);line-height:1.45}
+/* own reaction editor (reaction-editor.js) */
+.rxe .mp th{font-size:var(--fs-xs);color:var(--tx-3);font-weight:var(--fw-bold);text-align:left}.rxe .mp select{width:100%}.rxe .mp input.num{width:80px}
+.rxv{border:1px solid var(--line);padding:8px 12px;margin:12px 0 4px;font-size:var(--fs-sm)}.rxv p,.rxv ul{margin:4px 0}.rxv ul{padding-left:18px}.rxv.bad{border-color:var(--warn);background:var(--warn-bg)}.rxv.ok b{color:var(--acc)}

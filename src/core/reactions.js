@@ -11,7 +11,7 @@
      T           range of temperatures the data were made for or used in, °C      cm  highest feed concentration covered, mol/L
      facts       [what, value, conditions, source key] shown to the user; notes: limits in plain words
    A new reaction of this kind needs no new code. A test checks the atoms, the units in use and the sources. */
-import { SUBSTANCES, SOLVENT, atomsOf } from "./substances.js";
+import { SUBSTANCES, SOLVENT, CMAX, atomsOf } from "./substances.js";
 
 export const RGAS = 8.314462618e-3;   // kJ/(mol K)
 const H = 3600;
@@ -66,7 +66,50 @@ export function neutralise(c) {
 }
 /** Products the instant reactions can make from substances s, and the substances on a sheet with them. */
 export const instantFrom = s => { const o = new Set(); for (const R of INST) if (Object.keys(R.nu).filter(k => R.nu[k] < 0).every(k => s.has(k))) for (const k in R.nu) if (R.nu[k] > 0 && k !== SOLVENT.key) o.add(k); return o };
-export const reactionOf = u => u && u.type === "cstr" && u.p.rx && Object.hasOwn(REACTIONS, u.p.rx) ? REACTIONS[u.p.rx] : null;
+/* ---------- a reaction of the user's own (Advanced, for a teacher) ----------
+   Stored in the project on the reactor: p.rx = "user", p.rxd = { n, nu, ord, k0, Ea, dH, T: [lo, hi], src }. One elementary step,
+   r = k0·exp(−Ea/RT)·Π c^ord, between substances LoopLab knows. It is refused, never run, when its atoms do not balance, a number is
+   out of range, it names no source, or it is so fast that the reactor model could not follow it. LoopLab checks the form, not the
+   numbers: such a reaction is always shown as defined by the user and not checked. */
+export const UMAX = { k0: 1e25, Ea: 250, dH: 1500, nu: 10, ord: 3, T: [-20, 250], rate: 500 };
+const fin = v => typeof v === "number" && Number.isFinite(v);
+export const isSp = k => k === SOLVENT.key || Object.hasOwn(SUBSTANCES, k);
+const sname = k => k === SOLVENT.key ? "water" : SUBSTANCES[k].n.toLowerCase();
+const coef = v => v === 1 ? "" : `${+v.toPrecision(4)} `;
+/** Text of an equation {key: nu}. */
+export const eqText = nu => { const sh = k => k === SOLVENT.key ? "H₂O" : SUBSTANCES[k].show, E = Object.entries(nu); return `${E.filter(([, v]) => v < 0).map(([k, v]) => coef(-v) + sh(k)).join(" + ")} → ${E.filter(([, v]) => v > 0).map(([k, v]) => coef(v) + sh(k)).join(" + ")}` };
+const memo = new WeakMap();
+/** Checks a user reaction. { R } when it can run, { errs: [text] } when not. */
+export function userReaction(d) {
+ if (!d || typeof d !== "object") return { errs: ["No reaction is defined"] };
+ if (memo.has(d)) return memo.get(d);
+ const out = build(d); memo.set(d, out); return out
+}
+function build(d) {
+ const E = [], nu = d.nu && typeof d.nu === "object" ? d.nu : {}, ord = d.ord && typeof d.ord === "object" ? d.ord : {}, n = typeof d.n === "string" ? d.n.trim() : "", src = typeof d.src === "string" ? d.src.trim() : "";
+ const K = Object.keys(nu); if (K.some(k => !isSp(k))) E.push("A substance is not known to LoopLab");
+ if (K.some(k => !fin(nu[k]) || nu[k] === 0 || Math.abs(nu[k]) > UMAX.nu)) E.push(`Each amount in the equation must be a number from 0.01 to ${UMAX.nu}`);
+ const re = K.filter(k => k !== SOLVENT.key && nu[k] < 0), pr = K.filter(k => k !== SOLVENT.key && nu[k] > 0);
+ if (re.length < 1 || re.length > 2) E.push("Use one or two reactants"); if (pr.length < 1 || pr.length > 3) E.push("Use one to three products");
+ if (!E.length) { const a = atomError({ nu }), off = Object.entries(a).filter(([, v]) => Math.abs(v) > 1e-9); if (off.length) E.push(`The atoms do not balance: ${off.map(([e, v]) => `${+Math.abs(v).toPrecision(3)} ${e} more on the ${v > 0 ? "right" : "left"}`).join(", ")}`) }
+ if (!n) E.push("Give the reaction a name");
+ const O = Object.keys(ord); if (O.some(k => !re.includes(k)) || re.some(k => !fin(ord[k]) || ord[k] < 0 || ord[k] > UMAX.ord)) E.push(`Give each reactant an order from 0 to ${UMAX.ord}`);
+ if (!fin(d.k0) || d.k0 <= 0 || d.k0 > UMAX.k0) E.push("k₀ must be above 0 and at most 10²⁵");
+ if (!fin(d.Ea) || d.Ea < 0 || d.Ea > UMAX.Ea) E.push(`Ea must be from 0 to ${UMAX.Ea} kJ/mol`);
+ if (d.dH !== null && d.dH !== undefined && (!fin(d.dH) || Math.abs(d.dH) > UMAX.dH)) E.push(`ΔH must be from −${UMAX.dH} to ${UMAX.dH} kJ/mol, or left empty`);
+ const T = Array.isArray(d.T) ? d.T : []; if (!fin(T[0]) || !fin(T[1]) || T[0] >= T[1] || T[0] < UMAX.T[0] || T[1] > UMAX.T[1]) E.push(`Give the temperatures the data hold for, lowest below highest, within ${UMAX.T[0]} to ${UMAX.T[1]} °C`);
+ if (src.length < 3) E.push("Name the source of the numbers");
+ if (E.length) return { errs: E };
+ const on = re.reduce((a, k) => a + ord[k], 0), q = { n, nu: { ...nu }, ord: Object.fromEntries(re.map(k => [k, ord[k]])), k0: d.k0, Ea: d.Ea, dH: fin(d.dH) ? d.dH : null, src: "" };
+ const fast = kOf(q, T[1]) * Math.pow(CMAX, Math.max(0, on - 1)) * Math.max(...re.map(k => -nu[k]));
+ if (fast > UMAX.rate) return { errs: [`Too fast for the reactor model: at ${T[1]} °C and ${CMAX} mol/L it would be half over in ${+(Math.LN2 / fast * 1000).toPrecision(2)} ms. LoopLab follows reactions that take longer than about 1/${UMAX.rate} s`] };
+ const key = re[0], w = re[1] || "", want = pr[0], ku = `${on === 1 ? "1/s" : on === 0 ? "mol/(L s)" : `L${on > 2 ? `^${+(on - 1).toPrecision(3)}` : ""}/(mol${on > 2 ? `^${+(on - 1).toPrecision(3)}` : ""} s)`}`;
+ const R = { n, s: n, eq: eqText(nu), key, with: w, need: w ? -nu[w] / -nu[key] : 0, want, eqv: { [want]: -nu[key] / nu[want] }, steps: [q], T: [T[0], T[1]], cm: CMAX, user: true, src,
+  facts: [["Rate constant k₀", `${+d.k0.toPrecision(4)} ${ku}`, "given by the user", ""], ["Activation energy", `${+d.Ea.toPrecision(4)} kJ/mol`, "given by the user", ""], ["Reaction heat", q.dH === null ? "not included" : `${+q.dH.toPrecision(4)} kJ per mol of the equation as written`, q.dH === null ? "the reaction makes no heat here" : "given by the user", ""], ["Orders", re.map(k => `${sname(k)} ${ord[k]}`).join(", "), "rate = k·Π c^order", ""]],
+  notes: ["Defined by the user. LoopLab checked the atoms, the units and the ranges of the numbers, not the numbers themselves.", `Source given: ${src}.`] };
+ return { R }
+}
+export const reactionOf = u => !u || u.type !== "cstr" || !u.p.rx ? null : u.p.rx === "user" ? userReaction(u.p.rxd).R || null : Object.hasOwn(REACTIONS, u.p.rx) ? REACTIONS[u.p.rx] : null;
 /** Substances of a reaction that are tracked, reactants first. */
 export function speciesOf(R) { const s = new Set([R.key]); if (R.with) s.add(R.with); s.add(R.want); for (const q of R.steps) for (const k in q.nu) if (k !== SOLVENT.key) s.add(k); return [...s] }
 /** Reactions a substance takes part in. */

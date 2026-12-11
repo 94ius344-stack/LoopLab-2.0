@@ -4,7 +4,7 @@
    composition part of the stream specification. No simulation here. */
 import { SUBSTANCES, SOURCES, NMAX, compText, baseOf } from "../core/substances.js";
 import { pHOfE } from "../core/models.js";
-import { REACTIONS, reactantsOf } from "../core/reactions.js";
+import { REACTIONS, reactantsOf, userReaction } from "../core/reactions.js";
 import { reactText, feedNotes } from "../flowsheet/chem-check.js";
 import { CU, shown } from "../storage/mixtures.js";
 import { esc } from "./symbols.js";
@@ -14,14 +14,15 @@ const N = k => SUBSTANCES[k].n, num = v => +(+v).toPrecision(5);
 const srcLine = k => { const s = SOURCES[k]; return s ? `<li><b>${esc(s.t)}</b>. ${esc(s.by)}. ${esc(s.lic)}.${s.url ? ` <span class="url">${esc(s.url)}</span>` : ""}</li>` : "" };
 
 /* ---------- reaction data ---------- */
-export function reactionM(id) {
- const R = REACTIONS[id]; if (!R) return; const S = [...new Set(R.facts.map(f => f[3]).filter(Boolean))];
+/** Data sheet of reaction R (a built-in one or the reactor's own). */
+export function reactionM(R) {
+ if (!R) return; const S = [...new Set(R.facts.map(f => f[3]).filter(Boolean))];
  modal(`<div class="rxd"><h3>${esc(R.n)}</h3><p class="eqn">${esc(R.eq)}</p>${R.steps.length > 1 ? `<p class="msg">Calculated steps: ${R.steps.map(s => esc(s.n)).join("; ")}.</p>` : ""}
 <table class="ktab"><tr><th>Value</th><th>Used in LoopLab</th><th>Conditions</th></tr>${R.facts.map(([l, v, c]) => `<tr><td>${esc(l)}</td><td>${esc(v)}</td><td class="g">${esc(c)}</td></tr>`).join("")}<tr><td>Range of the data</td><td>${R.T[0]} to ${R.T[1]} °C</td><td class="g">feeds up to ${R.cm} mol/L</td></tr></table>
-<p class="msg">${R.notes.map(esc).join(" ")}</p><h4>Sources</h4><ul class="srcs">${S.map(srcLine).join("")}</ul><div class="btns"><button class="on" data-mclose>Close</button></div></div>`)
+<p class="msg">${R.notes.map(esc).join(" ")}</p><h4>Sources</h4><ul class="srcs">${R.user ? `<li><b>Given by the user</b>. ${esc(R.src)}. Not checked by LoopLab.</li>` : S.map(srcLine).join("")}</ul><div class="btns"><button class="on" data-mclose>Close</button></div></div>`)
 }
-export const reactionOptions = () => [["", "No reaction, mixing only"], ...Object.entries(REACTIONS).map(([k, R]) => [k, R.s])];
-export const needsText = id => { const R = REACTIONS[id]; return R ? `Needs ${reactantsOf(R).map(k => N(k).toLowerCase()).join(" and ")}${R.with ? `, ${R.need} mol per mol ${N(R.key).toLowerCase()}` : ""}.` : "" };
+export const reactionOptions = u => { const o = userReaction(u && u.p.rxd).R; return [["", "No reaction, mixing only"], ...Object.entries(REACTIONS).map(([k, R]) => [k, R.s]), ...(o ? [["user", `Own: ${o.n}`]] : [])] };
+export const needsText = R => { return R ? `Needs ${reactantsOf(R).map(k => N(k).toLowerCase()).join(" and ")}${R.with ? `, ${R.need} mol per mol ${N(R.key).toLowerCase()}` : ""}.` : "" };
 
 /* ---------- composition editor ---------- */
 const found = D => { const q = D.sq.trim().toLowerCase(); return Object.entries(SUBSTANCES).filter(([k, s]) => !(k in D.comp) && (!q || [s.n, s.s.normalize("NFKD"), s.f, s.show.normalize("NFKD"), s.alt || "", s.cid || ""].join(" ").toLowerCase().includes(q))) };

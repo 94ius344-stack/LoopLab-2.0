@@ -39,6 +39,8 @@ export function chemIssues(fs, cmp) {
   const { S, from } = reaching(fs, cmp, u.id); if (!S.size && u.type !== "cstr") continue;
   if (u.type === "cstr") {
    const R = reactionOf(u);
+   if (u.p.rx === "user" && !R) { E(u, "warn", "its own reaction cannot run. Open it with Own reaction… to see why"); continue }
+   if (R && R.user) E(u, "info", `${R.n} is defined by the user. LoopLab has not checked its numbers`);
    if (!R) { const L = Object.values(REACTIONS).filter(r => reactantsOf(r).every(k => S.has(k))); if (S.size) E(u, "warn", L.length ? `no reaction chosen: ${reactantsOf(L[0]).map(N).join(" and ")} only mix` : "no reaction chosen, the contents only mix"); continue }
    const miss = reactantsOf(R).filter(k => !S.has(k)); if (miss.length) E(u, "warn", `${R.s} needs ${miss.map(N).join(" and ")}, but no source brings it. It will not react`);
    const other = [...S].filter(k => !speciesOf(R).includes(k)); if (other.length) E(u, "info", `${other.map(N).join(", ")} take${other.length > 1 ? "" : "s"} no part in this reaction. It flows and mixes, but does not react`);

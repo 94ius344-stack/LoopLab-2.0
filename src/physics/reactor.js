@@ -22,7 +22,7 @@ import { PATM, clamp } from "../core/constants.js";
 import { vmax } from "../core/model.js";
 import { toMix, fromMix } from "../core/models.js";
 import { REACTIONS, reactionOf, kOf, RGAS, neutralise } from "../core/reactions.js";
-import { SOLVENT } from "../core/substances.js";
+import { SOLVENT, baseOf } from "../core/substances.js";
 import { failed } from "../core/faults.js";
 
 /** Mixing time without stirrer, s; share of the film in the heat resistance at full speed; lowest film coefficient (fraction). */
@@ -64,7 +64,7 @@ export function stepReactor(u, io, sp, dt, pm) {
  let V0 = 0; for (let z = 0; z < Z; z++) V0 += y[z * n]; const f = V0 > 1e-9 ? Math.min(Fout, V0 / dt) / V0 : 0; for (let i = 0; i < N; i++) src[i] -= f * y[i];
  /* stirrer, jacket, kinetics */
  const spd = (s.spd ?? 0) / 100, kx = mixRate(P.tmix, spd), clean = u.fault && failed(u, "jfoul") ? s.fua ?? 1 : 1, kua = uaNow(P.UA, spd, 1 / Vm, clean), jF = s.jF || 0, Kj = Math.max(1, P.Vj, 2 * jF * dt) * (s.jcp || 4.18); src[N] = jF * (s.jcp || 4.18) * (s.jT - s.Tj);   // the water leaves as it was at the start of the step, like the line shows it
- const ST = R ? R.steps.map(q => ({ lk: Math.log(q.k0), e: q.Ea / RGAS, ord: Object.entries(q.ord).map(([k, o]) => [sp.indexOf(k), o]), nu: Object.entries(q.nu).filter(([k]) => k !== SOLVENT.key).map(([k, v]) => [sp.indexOf(k), v]), h: -(q.dH || 0), oh: pm === "strong" ? q.nu.naoh || 0 : 0 })) : [];
+ const ST = R ? R.steps.map(q => ({ lk: Math.log(q.k0), e: q.Ea / RGAS, ord: Object.entries(q.ord).map(([k, o]) => [sp.indexOf(k), o]), nu: Object.entries(q.nu).filter(([k]) => k !== SOLVENT.key).map(([k, v]) => [sp.indexOf(k), v]), h: -(q.dH || 0), oh: pm === "strong" ? baseOf(q.nu) || 0 : 0 })) : [];
  const obs = { Qr: 0, Qj: 0, r: ST.map(() => 0) };
  function rhs(y, d, see) {
   d.set(src); const Vb = y[0], Tb = y[1] > 1e-9 ? y[2] / y[1] : s.T, Tj = y[N];
