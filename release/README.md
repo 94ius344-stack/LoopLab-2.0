@@ -1,7 +1,7 @@
-﻿# LoopLab release
+# LoopLab release
 
-LoopLab-2.0.0-beta.12.zip: the Windows build (LoopLab.exe and its app files). Unzip and run LoopLab.exe. Beta: not a finished release.
+LoopLab-2.0.0-beta.13.zip: the Windows build (LoopLab.exe and its app files). Unzip and run LoopLab.exe. Beta: not a finished release.
 
 © 2026 Nour Mustafa. All rights reserved.
 
-SHA-256: 3264D63593023C0714CCE4EAF76FF5357628F633F970936EEEC74E793670208D
+SHA-256: C59318B285374EF808DC58038AF2519A51B25ED4728FF4CBB52D2B61D052AB7A
