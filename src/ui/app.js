@@ -42,3 +42,5 @@ if (!hashed) {
 window.LL = { rec, cmds: C, run: id => runCmd(id), tune: id => tuneAsync(ui.fs, id), get fs() { return ui.fs }, get cmp() { return ui.cmp }, get mode() { return ui.mode }, get pick() { return ui.pick }, add: smartAdd, sel: o => select(o), tap: id => { const u = unitBy(ui.fs, id); return pickTap(u ? { u } : { s: ui.fs.streams.find(s => s.id === id) }) }, sim: trySim, build: () => setMode("build"),
  adv(s) { stepSim(Math.round(s * 10)); renderAll(); drawTrend(); drawScore(); liveInsp(); checkIssues(); poke() } };
 requestAnimationFrame(loop);
+/* Desktop launcher (packaging/LoopLab.cs): its splash screen closes once the first frame is drawn. Only on the launcher's own local ports. */
+if (location.hostname === "127.0.0.1" && /^4781[5-9]$/.test(location.port)) requestAnimationFrame(() => requestAnimationFrame(() => fetch("/__looplab/ready", { cache: "no-store" }).catch(() => {})));

@@ -1,10 +1,12 @@
 ﻿# Copyright (c) 2026 Nour Mustafa. All rights reserved.
 # Builds dist\LoopLab\ (LoopLab.exe with the whole app inside, README.txt, FONT-LICENCE.txt) and dist\LoopLab-<version>.zip.
 # Uses only what ships with Windows: PowerShell and the .NET Framework 4 C# compiler.
+# -Dist <folder>: build there instead of dist\ (for a trial build that leaves the release folder alone).
+param([string]$Dist)
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $here = $PSScriptRoot; $proj = Split-Path $here -Parent
-$dist = Join-Path $proj "dist"; $final = Join-Path $dist "LoopLab"
+$dist = if ($Dist) { $Dist } else { Join-Path $proj "dist" }; $final = Join-Path $dist "LoopLab"
 $stage = Join-Path ([IO.Path]::GetTempPath()) ("looplab-out-" + [guid]::NewGuid().ToString("N")); $out = Join-Path $stage "LoopLab"   # built here first: a running LoopLab.exe cannot spoil the build
 $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; if (-not (Test-Path "$fw\csc.exe")) { $fw = "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319" }
 if (-not (Test-Path "$fw\csc.exe")) { throw "C# compiler (.NET Framework 4) not found" }
@@ -34,7 +36,7 @@ try {
   [IO.File]::WriteAllText("$tmp\Payload.cs", "[assembly: System.Reflection.AssemblyInformationalVersion(`"$version`")]`nstatic partial class LoopLab { const string PayloadHash = `"$hash`"; }", $utf8)
 
   if (-not (Test-Path (Join-Path $here "LoopLab.ico"))) { & (Join-Path $here "make-icon.ps1") | Out-Null }
-  & "$fw\csc.exe" /nologo /target:winexe /optimize+ /platform:anycpu /codepage:65001 "/win32icon:$(Join-Path $here 'LoopLab.ico')" "/out:$(Join-Path $out 'LoopLab.exe')" "/resource:$tmp\app.bin,app" /r:System.Windows.Forms.dll /r:System.IO.Compression.dll (Join-Path $here "LoopLab.cs") "$tmp\Payload.cs"
+  & "$fw\csc.exe" /nologo /target:winexe /optimize+ /platform:anycpu /codepage:65001 "/win32icon:$(Join-Path $here 'LoopLab.ico')" "/out:$(Join-Path $out 'LoopLab.exe')" "/resource:$tmp\app.bin,app" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll (Join-Path $here "LoopLab.cs") "$tmp\Payload.cs"
   if ($LASTEXITCODE -ne 0) { throw "compile failed" }
 } finally { Remove-Item $tmp -Recurse -Force }
 
@@ -68,6 +70,7 @@ LoopLab is a teaching simulator, not a design tool. Do not use its results for r
 The IBM Plex fonts inside LoopLab belong to IBM Corp. and have their own licence: FONT-LICENCE.txt.
 "@ | Set-Content (Join-Path $out "README.txt") -Encoding utf8
 
+New-Item -ItemType Directory -Force $dist | Out-Null
 $z = Join-Path $dist "LoopLab-$version.zip"; if (Test-Path $z) { Remove-Item $z -Force }
 [IO.Compression.ZipFile]::CreateFromDirectory($out, $z, [IO.Compression.CompressionLevel]::Optimal, $true)
 New-Item -ItemType Directory -Force $final | Out-Null

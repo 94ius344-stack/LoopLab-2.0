@@ -1,0 +1,71 @@
+LOOPLAB 2.0: REPORT 6 OF THE NIGHT WORK - PHASE 5, THE EXE AND ITS LOADING SCREEN
+© 2026 Nour Mustafa. All rights reserved.
+Date: 11 December 2026. Version in progress: 2.0.0-beta.15.
+
+
+1. WHAT WAS CHOSEN, AND WHY
+
+LoopLab.exe stays what it was: one file with the whole app inside (encrypted, checked against the copyright
+notice), a small local server on 127.0.0.1, and a Microsoft Edge app window. This is the best fit for now:
+- It runs the same on Windows 10 and 11. Edge is part of both (Windows 10 receives it through Windows Update).
+- It needs nothing extra: no .NET download (it uses the .NET Framework 4 that every Windows 10 and 11 has), no
+  WebView2 SDK, no Electron (100+ MB). The exe is about 5.5 MB.
+- Your earlier decision was to keep the Edge window for now; a WebView2 window would need the SDK download, which
+  you had not approved. Nothing was downloaded.
+
+Built with the C# compiler that ships with Windows, as before.
+
+
+2. THE LOADING SCREEN
+
+When LoopLab.exe starts, a window opens at once (it appeared 0.28 s after start in the test below):
+- dark background in the colour of the LoopLab icon tile; it asks Windows 11 for rounded corners and has a soft shadow;
+- the LoopLab wordmark in the middle, drawn from the same circles and lines as the logo in the app (the second o
+  and the dashed signal line in the app blue);
+- the loading indicator is a dot that runs round the first o, along the dashed line, round the second o and back:
+  a figure eight through the "oo", like a signal going round a control loop. It has a short fading trail. It is blue
+  on the white o and white on the blue o, so it is always visible;
+- bottom left, semi-transparent: "© 2026 Nour Mustafa. All rights reserved."
+
+The copyright text on the loading screen is read from the same place the exe's integrity check uses. Changing it in
+the file makes the exe refuse to start, as before.
+
+Smoothness:
+- The animation runs at about 60 frames per second, double-buffered and anti-aliased.
+- The slow work (unpacking the app, starting the server and Edge) runs on a separate thread, so the animation
+  never stops.
+- It is DPI-aware: it is drawn at the screen's own scale (125 %, 150 %, 200 %) instead of being stretched.
+- It fades in (0.2 s) and fades out (0.25 s).
+- It does not take the keyboard focus from the LoopLab window.
+
+When does it close? The app page now tells the launcher when it has drawn its first frame. The loading screen
+then fades out and shows the LoopLab window behind it, so there is no blank white window in between. It stays at
+least 0.9 s so it never just flashes. If the page never reports (for example Edge fails), it closes after 45 s at
+the latest. Errors (damaged copy, no Edge, no free port) are shown in a message after the loading screen closes.
+
+The page sends this signal only when it runs inside the launcher (127.0.0.1, ports 47815 to 47819). In the browser
+and in development nothing changes.
+
+
+3. FILES
+
+- packaging/LoopLab.cs: launcher with the new Splash window; start-up moved to a background thread.
+- packaging/build.ps1: references System.Drawing; new option -Dist <folder> for a trial build that leaves the
+  release folder alone; creates the output folder if needed.
+- src/ui/app.js: one line, the "ready" signal described above.
+
+
+4. HOW IT WAS CHECKED
+
+- The loading screen was rendered to images by a small test program at six moments of the animation and the
+  images were looked at: wordmark, dot positions on both o's and the line, the notice at the bottom left.
+- A trial build was made in a temporary folder (dist\ was not touched; it still holds beta.14).
+- The trial exe was started once on this PC (Windows 11): the loading screen appeared after 0.28 s; it closed after
+  2.3 s, when the page reported ready (well before the 45 s limit); the local server answered; after the Edge
+  window was closed, the launcher and its server stopped within 5 s.
+- Not checked: Windows 10 (no Windows 10 machine here), the case where LoopLab is already open (a second start
+  opens another window and the loading screen shows for 1.5 s), and how it looks on a high-DPI screen. The looks
+  were checked from the rendered images, not by watching the real start on screen.
+
+Note: to close the trial window the Edge processes of the LoopLab profile were stopped from a script. If Edge
+shows a "Restore pages" message the next time LoopLab opens, that is the reason; it can be closed.
