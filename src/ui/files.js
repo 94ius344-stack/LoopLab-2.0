@@ -10,7 +10,7 @@ import { ser, exportText } from "../storage/import-export.js";
 import { createRecents, createRecovery } from "../storage/projects.js";
 import { esc } from "./symbols.js";
 import { poke } from "./registry.js";
-import { openSheet, openScenario, keepExample, actsBar, modal, toast, loadMine, saveMine } from "./sheets.js";
+import { openSheet, openScenario, actsBar, modal, toast, loadMine, saveMine } from "./sheets.js";
 import { openTask, taskById } from "./tasks.js";
 import { ALL_SCN as SCN } from "../scenarios/catalog.js";
 import { keepThumb } from "./thumbs.js";
@@ -112,8 +112,16 @@ export async function saveProject() {
   return didSave(`Saved to ${ui.file.name}`)
  }
  if (ui.file && ui.file.kind === "library") return saveToLibrary();
- if (ui.file && ui.file.kind === "example") { if (!keepExample(ui.file.ref, ser(ui.fs))) { fail("Could not save the example", "This browser's storage is full or blocked. Use Save As to save a file instead."); return false } actsBar(); return didSave("Your version of the example is saved. Restore original brings the first one back") }
+ if (ui.file && ui.file.kind === "example") return saveExampleCopy();
  return saveProjectAs()
+}
+/** Save on an example never changes the example: the edited plant becomes a new project in the library, under a name not used yet.
+    The copy keeps its link to the example, so its failure buttons still work. Versions kept by older releases still open and can be restored. */
+function saveExampleCopy() {
+ const m = loadMine(), used = n => m.some(x => x.name === n), base = ui.fs.name.replace(/ \(my version( \d+)?\)$/, "").slice(0, 44) + " (my version)";
+ let n = base; for (let i = 2; used(n); i++) n = `${base.slice(0, -1)} ${i})`;
+ ui.fs.name = n; $("nmI").value = n;
+ const ok = saveToLibrary(`Saved as “${n}” in your library. The example itself is unchanged.`); if (ok) actsBar(); return ok
 }
 /** Ctrl+Shift+S: choose a file; from then on Save writes to it. */
 export async function saveProjectAs() {
@@ -125,12 +133,12 @@ export async function saveProjectAs() {
  ui.file = { kind: "file", ref: id, name: r.name, recentId: e.id }; return didSave(`Saved to ${r.name}`)
 }
 /** Saves into the LoopLab library in this browser (the 1.0/2.0 "Saved" list; kept for older projects). */
-export function saveToLibrary() {
+export function saveToLibrary(msg) {
  if (!ui.fs) return false; syncName();
  const m = loadMine(), i = m.findIndex(x => x.name === ui.fs.name), rec = { name: ui.fs.name, data: ser(ui.fs), t: Date.now() }; if (i >= 0) m[i] = rec; else m.unshift(rec);
  if (!saveMine(m)) { fail("Could not save to the library", "This browser's storage is full or blocked. Use Save As to save a file instead."); return false }
  const e = recents.touch({ kind: "library", ref: ui.fs.name, name: ui.fs.name }); ui.file = { kind: "library", ref: ui.fs.name, name: ui.fs.name, recentId: e.id };
- return didSave(i >= 0 ? `Saved to library · replaced “${ui.fs.name}”` : `Saved to library as “${ui.fs.name}”`)
+ return didSave(msg || (i >= 0 ? `Saved to library · replaced “${ui.fs.name}”` : `Saved to library as “${ui.fs.name}”`))
 }
 /** Ctrl+E: writes a copy; the open project stays where it is. */
 export async function exportProject() {

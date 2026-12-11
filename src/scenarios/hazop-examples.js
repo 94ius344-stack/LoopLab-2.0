@@ -10,13 +10,13 @@ const att = (tx, target) => { tx.p.tg = target.id };
 const fault = (tag, k) => fs => setFault(byTag(fs, tag), k, fs.t);
 
 export function crudeCharge() {
- const f = newSheet("CDU-101 Crude charge to furnace");
+ const f = newSheet("CDU-101 Crude charge to furnace"); f.model = { hyd: "lin", pH: "smooth", dyn: true };   // dynamic: pumps run down and up, so the changeover can be watched
  const C = CHEMICALS.crude, crude = addUnit(f, "feed", 70, 150, { mode: "F", F: 5, T: C.T, cp: C.cp, pH: C.pH, chem: "crude", ico: C.ico }, "Crude from storage");
  const tk = addUnit(f, "tank", 220, 250, { area: 2, height: 3, L0: 70, T0: 40 }, "TK-101");
  const st = addUnit(f, "filter", 300, 400, { G: 40, foul: 0.2 }, "Y-STR-101");
  const te = addUnit(f, "splitter", 390, 380, {}, "TE-101");
- const pa = addUnit(f, "pump", 540, 300, { head: 4, Fr: 25 }, "P-101A");
- const pb = addUnit(f, "pump", 540, 450, { head: 4, Fr: 25 }, "P-101B");
+ const pa = addUnit(f, "pump", 540, 300, { head: 4, Fr: 25, ramp: 8 }, "P-101A");   // runs down in 8 s after a trip
+ const pb = addUnit(f, "pump", 540, 450, { head: 4, Fr: 25, ramp: 10 }, "P-101B");   // needs 10 s to reach full speed
  const na = addUnit(f, "valve", 640, 300, { st: "check", open: 100, Gmax: 60 }, "NRV-101A");
  const nb = addUnit(f, "valve", 640, 450, { st: "check", open: 100, Gmax: 60 }, "NRV-101B");
  const mx = addUnit(f, "mixer", 720, 380, {}, "MX-101");
@@ -38,7 +38,7 @@ export function crudeCharge() {
  const ft = addUnit(f, "tx", 770, 260, { k: "FT", v: "F", lo: 0, hi: 10, l: 3, ll: 2, damp: 2 }, "FT-101"); att(ft, sq);
  const fic = addUnit(f, "pid", 860, 260, { sp: 5, kc: 0.4, ti: 4, action: "reverse", op: 55 }, "FIC-101");
  addSignal(f, ft, "out", fic, "pv"); addSignal(f, fic, "op", fv, "op");
- const fsll = addUnit(f, "trip", 920, 160, { dir: "<", lim: 2, latch: true }, "FSLL-101");
+ const fsll = addUnit(f, "trip", 920, 160, { dir: "<", lim: 1, latch: true }, "FSLL-101");   // 20 % of normal flow: the dip of a pump changeover stays above it
  addSignal(f, ft, "out", fsll, "in"); addSignal(f, fsll, "out", h, "ts");
  // coil outlet temperature
  const tt = addUnit(f, "tx", 1080, 260, { k: "TT", v: "T", lo: 0, hi: 500, h: 380, hh: 400 }, "TT-102"); att(tt, so);

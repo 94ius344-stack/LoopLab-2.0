@@ -44,3 +44,14 @@ test("crude supply lost: the tank runs dry, then the fuel is cut", () => {
  const f = after("Crude supply lost", 1800);
  assert.ok(v(f, "LT-101").v < 10); assert.equal(v(f, "FSLL-101").tr, true);
 });
+
+test("P-101A trips: the changeover takes seconds and can be watched; the dip stays above the fuel trip", () => {
+ const f = S.build(); E.initAll(f); const c = E.compile(f); E.run(f, c, 900);
+ S.lesson.exps.find(x => x.l === "P-101A trips").f(f);
+ E.run(f, c, 3);
+ assert.ok(v(f, "FT-101").v < 4.5 && v(f, "PT-101").v < 2, "flow and pressure fall first");
+ assert.ok((v(f, "P-101B").spd || 0) < 50, "P-101B is not yet at speed");
+ let low = 9; for (let i = 0; i < 300; i++) { E.run(f, c, 0.1); low = Math.min(low, v(f, "FT-101").v) }
+ assert.ok(low < 3, `a real dip, lowest ${low}`); assert.equal(!!v(f, "FSLL-101").tr, false);
+ assert.ok(v(f, "P-101B").spd > 99 && v(f, "FT-101").v > 4, "P-101B at full speed, flow back");
+});
