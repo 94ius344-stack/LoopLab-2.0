@@ -2,7 +2,7 @@
    LoopLab — Process Control Training & Simulation. */
 /* Fluid library for material streams. Choosing a fluid sets the values the engine really uses for a source:
    pH (through the excess-base model in constants.js), heat capacity cp and the supply temperature.
-   Density, viscosity and phase change are NOT modelled. Concentration and reactions are modelled only for fluids with `comp`
+   Density and viscosity are NOT modelled; phase change only as water boiling in heaters and furnaces (model flag boil). Concentration and reactions are modelled only for fluids with `comp`
    (substances.js, reactions.js): ready solutions whose concentrations travel through the plant. Their cp is that of water,
    except cpds: 0.9342 kg/L × 3.01 kJ/(kg K) = 2.812, because the model counts every litre as 1 kg.
    pH values are representative values for LoopLab's simplified pH model (range 0–14), not measured values of the

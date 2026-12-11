@@ -39,6 +39,7 @@ try {
 } finally { Remove-Item $tmp -Recurse -Force }
 
 Copy-Item (Join-Path $proj "assets\fonts\OFL.txt") (Join-Path $out "FONT-LICENCE.txt")
+Get-ChildItem (Join-Path $proj "docs\manual") -Filter "LoopLab_Manual_*.pdf" -ErrorAction SilentlyContinue | Copy-Item -Destination $out   # user manuals (English, Arabic)
 @"
 LoopLab $version — Process Control Training & Simulation
 $notice
@@ -57,6 +58,7 @@ Needs:  Windows 10 or 11 with Microsoft Edge (built into Windows 11). No install
         computer can reach (127.0.0.1, ports 47815–47819) and stops when you close the window.
 
 Help:   Press F1 in LoopLab.
+        User manual: LoopLab_Manual_EN.pdf (English) and LoopLab_Manual_AR.pdf (Arabic).
 
 Your saved sheets, exams, results, progress and settings are kept in:
         %LOCALAPPDATA%\LoopLab\EdgeProfile

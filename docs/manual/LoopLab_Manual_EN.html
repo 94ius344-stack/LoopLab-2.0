@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>LoopLab 2.0 User Manual (DEMO)</title>
+<!-- Copyright (c) 2026 Nour Mustafa. All rights reserved. -->
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<div class="wm"><span>DEMO</span></div>
+
+<section class="cover">
+ <div class="logo">Lo<i>o</i>pLab <span style="font-size:18pt;color:#8a94a3">2.0</span></div>
+ <div class="t">User Manual</div>
+ <div class="st">Process Control Training &amp; Simulation<br>Version 2.0.0-beta.14 · December 2026</div>
+ <div class="demo">DEMO<small>Test version. Not a finished product.</small></div>
+ <div class="foot">© 2026 Nour Mustafa. All rights reserved. LoopLab is proprietary software. Do not copy, change or pass on this manual or the program without permission from Nour Mustafa.</div>
+</section>
+
+<section class="chap">
+ <h1>Contents</h1>
+ <ol class="toc">
+  <li><b>1</b>About this demo</li>
+  <li><b>2</b>Install and start</li>
+  <li><b>3</b>The start screen</li>
+  <li><b>4</b>The main window</li>
+  <li><b>5</b>Build mode and Run mode</li>
+  <li><b>6</b>Build your first control loop</li>
+  <li><b>7</b>Run the plant and operate the controller</li>
+  <li><b>8</b>Disturbances, faults and history</li>
+  <li><b>9</b>Alarms</li>
+  <li><b>10</b>Lab, lessons and assignments</li>
+  <li><b>11</b>Exams</li>
+  <li><b>12</b>Save and open projects</li>
+  <li><b>13</b>Settings and units</li>
+  <li><b>14</b>Keyboard shortcuts</li>
+  <li><b>15</b>Limits of the model</li>
+  <li><b>16</b>Problems and solutions</li>
+ </ol>
+
+ <h1 style="margin-top:22pt">1 About this demo</h1>
+ <p>LoopLab is a trainer for process control. You draw a small plant, add instruments and controllers, then run it and see how the control loops behave. It is made for students and teachers who learn to read P&amp;IDs and to understand how control and a DCS work.</p>
+ <div class="box warn">
+  <p><b>This is a DEMO (test version 2.0.0-beta.14).</b></p>
+  <ul>
+   <li>Some parts can still change or contain errors.</li>
+   <li>LoopLab is a trainer, not a design tool. Do not use its results to design or operate a real plant.</li>
+   <li>Report a problem to Nour Mustafa with: what you did, what you expected, what happened, and a screenshot.</li>
+  </ul>
+ </div>
+ <p>In this manual, names of buttons and menus are written in <b class="ui">bold blue</b>, exactly as they appear in the program. Keys are written like <kbd>F5</kbd>.</p>
+
+ </section>
+<section class="chap">
+ <h1>2 Install and start</h1>
+ <h3>What you need</h3>
+ <ul>
+  <li>Windows 10 or Windows 11.</li>
+  <li>Microsoft Edge. It is already part of Windows 11.</li>
+  <li>No internet connection and no installation.</li>
+ </ul>
+ <h3>Start LoopLab</h3>
+ <ol class="steps">
+  <li>Copy <b>LoopLab-2.0.0-beta.14.zip</b> to your computer.</li>
+  <li>Right-click the zip file and choose <b>Extract All…</b>. Do not run the program from inside the zip.</li>
+  <li>Open the extracted folder and double-click <b>LoopLab.exe</b>.</li>
+  <li>If Windows shows <i>“Windows protected your PC”</i>: click <b>More info</b>, then <b>Run anyway</b>. This message appears because the program has no paid signing certificate. Do this only for a copy you received directly from Nour Mustafa.</li>
+ </ol>
+ <p>LoopLab opens in its own window. It runs a small local server that only your computer can reach (address 127.0.0.1, ports 47815 to 47819). The server stops when you close the window.</p>
+ <p>Your projects, progress, results and settings are kept on your computer in <span class="ltr"><kbd>%LOCALAPPDATA%\LoopLab\EdgeProfile</kbd></span>. Nothing is sent to the internet.</p>
+</section>
+
+<section class="chap">
+ <h1>3 The start screen</h1>
+ <p>LoopLab opens on the start screen. From here you start every task.</p>
+ <figure><img src="img/start.png" alt=""><figcaption>Figure 1. The start screen.</figcaption></figure>
+ <table>
+  <tr><th>Area</th><th>What it does</th></tr>
+  <tr><td class="k">Left column</td><td><b class="ui">New project</b> (an empty plant to build and simulate), <b class="ui">New diagram</b> (drawing only), <b class="ui">Open…</b>, <b class="ui">Join exam</b>, <b class="ui">Create assignment</b>, and the help pages.</td></tr>
+  <tr><td class="k">Assignments</td><td>Engineering problems. LoopLab tests your solution. <b class="ui">All 24</b> shows the full list.</td></tr>
+  <tr><td class="k">Examples</td><td>16 ready plants. Open one to see a working control system. <b class="ui">Browse all 16</b> shows the full list.</td></tr>
+  <tr><td class="k">Learning (right)</td><td><b class="ui">Resume learning</b> opens the next lesson you have not finished. The bars show your progress in the Lab, the lessons and the assignments.</td></tr>
+ </table>
+ <div class="box"><p><b>New to process control?</b> Click <b class="ui">Resume learning</b>. Lesson 1 starts and guides you step by step.</p></div>
+</section>
+
+<section class="chap">
+ <h1>4 The main window</h1>
+ <p>When a project is open, the window has the parts shown in Figure 2. The example is <i>Tank level control</i> from the start screen.</p>
+ <figure>
+  <div class="shot"><img src="img/run.png" alt="">
+   <span class="n" style="left:5.6%;top:1.9%">1</span>
+   <span class="n" style="left:77.6%;top:1.9%">2</span>
+   <span class="n" style="left:78%;top:10%">3</span>
+   <span class="n" style="left:56%;top:18%">4</span>
+   <span class="n" style="left:13%;top:45%">5</span>
+   <span class="n" style="left:30%;top:42%">6</span>
+   <span class="n" style="left:90%;top:60%">7</span>
+   <span class="n" style="left:52%;top:86%">8</span>
+   <span class="n" style="left:76%;top:91%">9</span>
+   <span class="n" style="left:48%;top:98.8%">10</span>
+  </div>
+  <figcaption>Figure 2. The main window in Run mode.</figcaption>
+ </figure>
+ <table>
+  <tr><th>No.</th><th>Part</th><th>What it does</th></tr>
+  <tr><td class="k">1</td><td class="k">File</td><td>New, open, save, export and close the project.</td></tr>
+  <tr><td class="k">2</td><td class="k">Search commands</td><td>Type part of any command name and press Enter. Shortcut <kbd>Ctrl+Shift+P</kbd>. A command that cannot run now is grey and says why.</td></tr>
+  <tr><td class="k">3</td><td class="k">Ribbon</td><td>Commands in tabs: Home, Build, Simulation, Control, Analysis, View, Help. When you select a controller, valve, pump or transmitter, a tab for it appears (here <b class="ui">Controller</b>).</td></tr>
+  <tr><td class="k">4</td><td class="k">Example buttons</td><td>Only in examples: each button causes one event, for example a feed change or a fault.</td></tr>
+  <tr><td class="k">5</td><td class="k">Tags panel</td><td>All controllers, measurements and equipment with their live values. Click a line to select that unit.</td></tr>
+  <tr><td class="k">6</td><td class="k">Sheet</td><td>The P&amp;ID of the plant. Values are shown next to each unit and pipe. Zoom with <kbd>Ctrl+wheel</kbd>.</td></tr>
+  <tr><td class="k">7</td><td class="k">Properties</td><td>Values and settings of the selected unit. Here you set the controller mode and set point.</td></tr>
+  <tr><td class="k">8</td><td class="k">Trends</td><td>Curves of the measurements over time. Solid line = PV (measured value), dashed line = SP (set point), second colour = OP (controller output).</td></tr>
+  <tr><td class="k">9</td><td class="k">Alarms</td><td>Active alarms, shelved alarms, alarm history and alarm figures.</td></tr>
+  <tr><td class="k">10</td><td class="k">Status bar</td><td>Project name, mode (BUILD or RUNNING), process time, speed, alarms, selection, zoom and engine state.</td></tr>
+ </table>
+ <p>You can move a panel: right-click its tab. Drag the edge of a panel to change its size. <b class="ui">View › Reset layout</b> brings the panels back.</p>
+</section>
+
+<section class="chap">
+ <h1>5 Build mode and Run mode</h1>
+ <p>LoopLab has two modes. The status bar shows which one is active.</p>
+ <table>
+  <tr><th>Mode</th><th>Key</th><th>What you can do</th></tr>
+  <tr><td class="k"><b class="ui">Build mode</b></td><td class="k"><kbd>F6</kbd></td><td>Add, connect, move and delete equipment. Change design values. The process is stopped.</td></tr>
+  <tr><td class="k"><b class="ui">Run mode</b></td><td class="k"><kbd>F5</kbd></td><td>LoopLab checks the plant and starts the process. You operate: switch controller modes, change set points, start and stop pumps, add disturbances.</td></tr>
+ </table>
+ <p>In Run mode, these commands control the process clock:</p>
+ <table>
+  <tr><th>Command</th><th>Key</th><th>Result</th></tr>
+  <tr><td><b class="ui">Run / Pause</b></td><td class="k"><kbd>Space</kbd></td><td>Starts or stops the process clock.</td></tr>
+  <tr><td><b class="ui">Step 1 s</b></td><td class="k"><kbd>F10</kbd></td><td>Moves a paused process forward by 1 second.</td></tr>
+  <tr><td><b class="ui">Restart</b></td><td class="k"><kbd>Ctrl+R</kbd></td><td>Returns the process to its start. The drawing is kept.</td></tr>
+  <tr><td><b class="ui">Speed 1× / 5× / 20×</b></td><td class="k"></td><td>Runs the process at normal speed, 5 times or 20 times faster.</td></tr>
+ </table>
+ <div class="box"><p><b>Examples open in Run mode.</b> To change an example, click <b class="ui">Edit example</b> or press <kbd>F6</kbd>. When you save, LoopLab keeps your version as a new project named “(my version)”. The original example does not change.</p></div>
+
+ <h2>The basic control loop</h2>
+ <p>Most exercises use the same loop. A transmitter measures, a controller compares, a valve acts.</p>
+ <svg class="flow" width="620" height="150" viewBox="0 0 620 150" font-family="Plex,Segoe UI" font-size="13">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1b2430"/></marker></defs>
+  <rect x="10" y="40" width="140" height="60" rx="6" fill="#eef3f9" stroke="#0b63c5" stroke-width="1.5"/><text x="80" y="66" text-anchor="middle" font-weight="600">Transmitter</text><text x="80" y="86" text-anchor="middle" fill="#5b6675">LT: measures</text>
+  <rect x="240" y="40" width="140" height="60" rx="6" fill="#eef3f9" stroke="#0b63c5" stroke-width="1.5"/><text x="310" y="66" text-anchor="middle" font-weight="600">Controller</text><text x="310" y="86" text-anchor="middle" fill="#5b6675">LIC: compares</text>
+  <rect x="470" y="40" width="140" height="60" rx="6" fill="#eef3f9" stroke="#0b63c5" stroke-width="1.5"/><text x="540" y="66" text-anchor="middle" font-weight="600">Control valve</text><text x="540" y="86" text-anchor="middle" fill="#5b6675">LV: acts</text>
+  <line x1="150" y1="70" x2="238" y2="70" stroke="#1b2430" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/><text x="194" y="60" text-anchor="middle" font-weight="600">PV</text>
+  <line x1="380" y1="70" x2="468" y2="70" stroke="#1b2430" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/><text x="424" y="60" text-anchor="middle" font-weight="600">OP</text>
+  <line x1="310" y1="10" x2="310" y2="38" stroke="#1b2430" stroke-width="1.6" marker-end="url(#a)"/><text x="320" y="20" font-weight="600">SP (you enter it)</text>
+  <path d="M540 100 V128 H80 V102" fill="none" stroke="#5b6675" stroke-width="1.4" marker-end="url(#a)"/><text x="310" y="143" text-anchor="middle" fill="#5b6675">The valve changes the process, the transmitter measures the result</text>
+ </svg>
+ <p><b>PV</b> (process value) is the measurement. <b>SP</b> (set point) is the value you want. <b>OP</b> (output) is the signal to the valve, in %.</p>
+</section>
+
+<section class="chap">
+ <h1>6 Build your first control loop</h1>
+ <p>In this chapter you build a tank whose level is held by a controller. Figure 3 shows Build mode.</p>
+ <figure>
+  <div class="shot"><img src="img/build.png" alt="">
+   <span class="n" style="left:7.6%;top:4.9%">1</span>
+   <span class="n" style="left:25.5%;top:14.6%">2</span>
+   <span class="n" style="left:46.6%;top:15%">3</span>
+   <span class="n" style="left:93.5%;top:6%">4</span>
+   <span class="n" style="left:7.5%;top:76%">5</span>
+   <span class="n" style="left:40%;top:89%">6</span>
+   <span class="n" style="left:90%;top:84%">7</span>
+  </div>
+  <figcaption>Figure 3. Build mode: 1 Build tab · 2 equipment groups · 3 Add sensor, Add controller, Add trip · 4 Design checks · 5 Equipment panel · 6 Checks panel · 7 Properties.</figcaption>
+ </figure>
+
+ <h2>Step 1: Start an empty project</h2>
+ <p>Click <b class="ui">New project</b> or press <kbd>Ctrl+N</kbd>. LoopLab opens an empty sheet in Build mode.</p>
+
+ <h2>Step 2: Add the equipment</h2>
+ <div class="two">
+  <div>
+   <p>The <b class="ui">Equipment</b> panel lists all items in groups: Streams, Fuel, Vessels, Piping, Valves, Movers, Heat, Safety, Sensors, Control, Drawing. Type a name in <b class="ui">Search equipment</b> to find an item.</p>
+   <ul>
+    <li>Click an item: it is placed next to the selected unit.</li>
+    <li>Or drag the item to the place you want on the sheet.</li>
+   </ul>
+   <p>Add these four items:</p>
+   <ol>
+    <li><b class="ui">Material stream</b> (group Streams): the feed.</li>
+    <li><b class="ui">Tank</b> (group Vessels).</li>
+    <li>A <b class="ui">control valve</b> (group Valves).</li>
+    <li><b class="ui">Product</b> (group Streams): where the liquid goes.</li>
+   </ol>
+   <p>LoopLab never connects equipment by itself. You make every connection.</p>
+  </div>
+  <figure><img src="img/equip.png" alt="" style="max-width:46%"><figcaption>Figure 4. The Equipment panel.</figcaption></figure>
+ </div>
+
+ <h2>Step 3: Choose the fluid of the feed</h2>
+ <p>When you place a Material stream, its specification opens. You can open it again later: double-click the stream.</p>
+ <figure class="m"><img src="img/stream.png" alt=""><figcaption>Figure 5. The Material stream specification.</figcaption></figure>
+ <ol class="steps">
+  <li>Choose the fluid on the left, for example <b>Water and utilities › Water</b>. Type in <b class="ui">Search fluids</b> to find a fluid by name.</li>
+  <li>Choose the source type:
+   <ul>
+    <li><b class="ui">Fixed flow</b>: you enter the flow; LoopLab calculates the pressure.</li>
+    <li><b class="ui">Supply pressure</b>: you enter the pressure; the flow follows from the valves and pipes. Choose this when a valve or controller must set the flow.</li>
+   </ul></li>
+  <li>Enter the flow (or pressure) and the temperature.</li>
+  <li>Click <b class="ui">Apply</b>.</li>
+ </ol>
+
+ <h2>Step 4: Connect with pipes</h2>
+ <div class="two">
+  <div>
+   <ul>
+    <li>Click a unit to see its <b>ports</b>. Hold <kbd>Ctrl</kbd> to see the ports of all units.</li>
+    <li>A <b>solid arrow</b> is an outlet. A <b>hollow arrow</b> is an inlet.</li>
+    <li>Drag from an outlet to the inlet of the next unit. A pipe is drawn.</li>
+    <li>Release a pipe on an empty part of the sheet: it ends in a product there.</li>
+    <li>Release a pipe on another pipe: it joins that pipe (mixer or tee).</li>
+    <li>To delete a pipe: click it and press <kbd>Delete</kbd>.</li>
+   </ul>
+   <p>Connect: feed → tank → control valve → product.</p>
+  </div>
+  <figure><img src="img/ports.png" alt="" style="max-width:88%"><figcaption>Figure 6. Ports of the controller: PV and SP are inputs (hollow), OP is the output (solid).</figcaption></figure>
+ </div>
+
+ <h2>Step 5: Add the transmitter</h2>
+ <ol class="steps">
+  <li>Select the tank, then click <b class="ui">Add sensor</b> in the ribbon. LoopLab adds a level transmitter. Or take <b class="ui">Level</b> from the group Sensors.</li>
+  <li>Drag the transmitter onto the tank. It becomes <b>LT-101</b> and measures the tank level.</li>
+ </ol>
+ <p>A transmitter has no pipe ports. It measures the vessel or pipe you drop it on.</p>
+
+ <h2>Step 6: Add the controller and wire it</h2>
+ <ol class="steps">
+  <li>Click <b class="ui">Add controller</b>.</li>
+  <li>Drag from the transmitter to the <b>PV</b> input of the controller. The controller takes the type and number of the transmitter: <b>LIC-101</b>.</li>
+  <li>Drag from the controller output <b>OP</b> to the control valve. A dashed signal line is drawn.</li>
+ </ol>
+ <div class="box"><p><b>A new controller has no set point and is in MAN.</b> LoopLab never fills in a set point for you. You enter it yourself (chapter 7).</p></div>
+
+ <h2>Step 7: Check the design</h2>
+ <p>The <b class="ui">Checks</b> panel lists problems, for example an unconnected port or a controller that acts the wrong way. An <b>error</b> stops the simulation; a <b>warning</b> does not. Click a line to select the unit it is about. When the panel says <i>No problems found in the flowsheet</i>, press <kbd>F5</kbd>.</p>
+</section>
+
+<section class="chap">
+ <h1>7 Run the plant and operate the controller</h1>
+ <p>Press <kbd>F5</kbd>. LoopLab checks the plant and starts the process. Click the controller to show it in Properties.</p>
+ <div class="two">
+  <figure><img src="img/props_pid.png" alt="" style="max-width:62%"><figcaption>Figure 7. The controller in Properties.</figcaption></figure>
+  <div>
+   <h3>Controller modes</h3>
+   <table>
+    <tr><td class="k"><b class="ui">MAN</b></td><td>You set the output OP yourself. The controller does nothing.</td></tr>
+    <tr><td class="k"><b class="ui">AUTO</b></td><td>The controller moves the output to hold PV at SP.</td></tr>
+    <tr><td class="k"><b class="ui">CAS</b></td><td>The set point comes from another (master) controller wired to the SP input.</td></tr>
+   </table>
+   <h3>Put the loop in automatic</h3>
+   <ol class="steps">
+    <li>Type the set point in the <b class="ui">SP</b> field, for example 50, and press Enter. The <b class="ui">−</b> and <b class="ui">+</b> buttons change it in steps.</li>
+    <li>Click <b class="ui">AUTO</b>.</li>
+    <li>Watch PV move to SP in the trend.</li>
+   </ol>
+  </div>
+ </div>
+ <h3>Tuning</h3>
+ <ul>
+  <li><b class="ui">Auto-tune</b> tests the loop on a copy of the plant and sets the action, Kc and Ti. The running plant is not disturbed. It does not set the set point.</li>
+  <li><b class="ui">Tuning</b> opens Kc (gain), Ti (integral time, s) and Td (derivative time, s) for manual tuning.</li>
+  <li><b>Action:</b> if opening the valve makes the measurement rise, the controller must be <b>reverse</b> acting. If the measurement falls, it must be <b>direct</b> acting. A wrong action makes the loop run away; the design checks warn about it.</li>
+ </ul>
+ <h3>Read the trend</h3>
+ <figure><img src="img/trend.png" alt=""><figcaption>Figure 8. The set point was changed from 50 % to 70 %. PV (blue) follows SP (dashed); OP (green) first falls, then settles.</figcaption></figure>
+ <p>To add a transmitter to the trend: select it and click <b class="ui">Trend</b>. <b class="ui">Analysis › Export trend CSV…</b> saves the values to a file you can open in Excel.</p>
+</section>
+
+<section class="chap">
+ <h1>8 Disturbances, faults and history</h1>
+ <p>Use these commands in your own projects to test your control system. They are on the <b class="ui">Simulation</b> tab. They are not available in lessons and exams.</p>
+ <table>
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td class="k"><b class="ui">Disturbance…</b></td><td>Changes one operating value at once: feed flow, supply pressure, temperature, valve opening or set point.</td></tr>
+  <tr><td class="k"><b class="ui">Inject fault…</b></td><td>Makes equipment fail now, for example <i>Pump tripped</i>, <i>Valve stuck</i>, <i>Frozen reading</i>. <b class="ui">Repair all faults</b> removes them.</td></tr>
+  <tr><td class="k"><b class="ui">Events…</b></td><td>Plans events that are saved with the project. An event starts at a time, at a process condition, or after another event.</td></tr>
+  <tr><td class="k">Utilities</td><td><b class="ui">Electrical power</b>, <b class="ui">Instrument air</b>, <b class="ui">Cooling water</b>: click to lose or restore a utility. Without power, pumps stop; without instrument air, control valves go to their fail position.</td></tr>
+  <tr><td class="k"><b class="ui">Take snapshot</b> <kbd>F9</kbd></td><td>Saves the whole process state. Return to it later in the History panel.</td></tr>
+  <tr><td class="k"><b class="ui">History / rewind</b></td><td>LoopLab keeps a point every 10 s of process time (last 5 minutes). Go back after a mistake.</td></tr>
+  <tr><td class="k"><b class="ui">Model options…</b></td><td>Switches model details for this project: equipment dynamics, boiling and coking in heaters and furnaces, real measurements (noise and delay), valve flow law, pH model.</td></tr>
+ </table>
+ <div class="box"><p><b>Example: why a safeguard matters.</b> Open the example <i>CDU-101 Crude charge to furnace</i>. In <b class="ui">Model options…</b>, switch <b>Heaters and furnaces</b> to boiling and coking. Bypass the low-flow trip FSLL-101 and click <b class="ui">Crude supply lost</b>. The furnace coil cokes, then the tube ruptures (alarm TUBE RUPTURED). Repeat with FSLL-101 in service: the burner is shut off and the furnace is not damaged.</p></div>
+</section>
+
+<section class="chap">
+ <h1>9 Alarms</h1>
+ <p>An alarm means: something is wrong and you must act. Transmitter limits raise alarms, and so do trips, overflow, stopped pumps and bad readings.</p>
+ <figure class="s"><img src="img/alarm.png" alt=""><figcaption>Figure 9. The alarm list after pump P-101A tripped.</figcaption></figure>
+ <table>
+  <tr><th>Item</th><th>Meaning</th></tr>
+  <tr><td class="k">Priority</td><td>1 critical, 2 high, 3 low. Handle the highest priority first.</td></tr>
+  <tr><td class="k">First</td><td>The first alarm of a group. The alarms after it are often its consequences.</td></tr>
+  <tr><td class="k"><b class="ui">Ack</b></td><td>You have seen the alarm. <b class="ui">Acknowledge all</b> or <kbd>F8</kbd> acknowledges every new alarm. An alarm leaves the list when it is normal again and acknowledged.</td></tr>
+  <tr><td class="k"><b class="ui">Shelve</b></td><td>Hides an alarm for 5, 15 or 60 min. It returns by itself, or at once if it becomes worse. Critical alarms cannot be shelved.</td></tr>
+  <tr><td class="k"><b class="ui">History</b></td><td>Every alarm and what you did with it.</td></tr>
+  <tr><td class="k"><b class="ui">Figures</b></td><td>How many alarms came, which come most often, which repeat quickly, and how fast you acknowledged.</td></tr>
+  <tr><td class="k"><b class="ui">Settings…</b></td><td>Limits (HH, H, L, LL), priorities, delays, deadband and the instruction for every transmitter, in one table.</td></tr>
+ </table>
+ <p>The horn is off by default. <b class="ui">Horn</b> switches it on.</p>
+ <div class="box warn"><p>Alarms only inform. Acknowledging, shelving or taking an alarm out of service never changes a trip or an interlock.</p></div>
+</section>
+
+<section class="chap">
+ <h1>10 Lab, lessons and assignments</h1>
+ <h2>Lab</h2>
+ <p><b class="ui">Lab</b> is the course in 12 experiments, in teaching order: from manual and automatic control to reactor safety. Each experiment has an aim, lessons first, then assignments. An experiment is done when its lessons are done and its assignments are solved.</p>
+ <h2>Lessons</h2>
+ <p>A lesson teaches one idea. The <b class="ui">Task</b> panel on the left shows the goal and numbered steps. LoopLab checks each step while you work and moves to the next step when it is done; the current step is shown in dark text. At the end, <b class="ui">Show debrief</b> explains what the lesson showed.</p>
+ <figure><img src="img/lesson.png" alt=""><figcaption>Figure 10. Lesson 1, Manual and automatic. The steps are on the left.</figcaption></figure>
+</section>
+
+<section class="chap">
+ <h2>Assignments</h2>
+ <p>An assignment is an engineering problem. The Task panel shows: the <b>Goal</b>, what is <b>Given</b>, <b>Your task</b>, what happens <b>In the test</b>, and <b>You pass when</b>. You add the instruments, controllers and signals yourself. Every design that passes is correct.</p>
+ <figure><img src="img/asg.png" alt=""><figcaption>Figure 11. Assignment 1, Hold the level in a tank.</figcaption></figure>
+ <ol class="steps">
+  <li>Build your design and try it on the plant. Mistakes here cost nothing: only the test counts.</li>
+  <li>Click <b class="ui">Test my design</b>. LoopLab puts your design on a fresh plant and runs the same disturbances every time. Each requirement shows <b>achieved</b>, <b>just missed</b> or <b>not achieved</b>, with the measured value and a trend.</li>
+  <li>For a requirement that was missed, <b>What went wrong</b> shows when it happened, after which disturbance, and what the loops were doing.</li>
+  <li><b class="ui">Watch the test</b> runs the same test on the screen, so you can see it happen.</li>
+  <li>Change the design and test again, as often as you want.</li>
+ </ol>
+ <p>Stuck? <b class="ui">Next hint</b> gives one hint at a time. <b class="ui">One solution</b> opens a design that passes; click it again to return to your own design.</p>
+ <div class="box"><p>A design that passes meets the assignment in LoopLab's simplified models. It is not proven safe for a real plant.</p></div>
+</section>
+
+<section class="chap">
+ <h1>11 Exams</h1>
+ <h2>For students</h2>
+ <ol class="steps">
+  <li>Click <b class="ui">Join exam…</b> on the start screen.</li>
+  <li>Type the code from your instructor, for example <span class="ltr"><kbd>LOOP-7K2M-Q4R</kbd></span>, and open the exam file.</li>
+  <li>Read what the plant must achieve and what you may do. Enter your name and click Start.</li>
+  <li>Build and test, if your instructor allows tests. Explain your design in the Task panel.</li>
+  <li>Click <b class="ui">Finish exam</b>, save the result file and hand it in.</li>
+ </ol>
+ <p>If the exam has a time limit, the clock counts real time from Start. It keeps running while the process is paused and while LoopLab is closed. Opening the exam again continues the same attempt.</p>
+ <h2>For instructors</h2>
+ <ol class="steps">
+  <li>Click <b class="ui">Create assignment…</b>. The open project, an example, a file or an empty plant becomes the starting plant.</li>
+  <li>Set the <b>Events</b> (what happens in the test), the <b>Objectives</b> (what is judged) and the <b>Constraints</b> (what students may change).</li>
+  <li>Click <b>Check</b> to test the plant as you give it out.</li>
+  <li>Give students the exam file and its code.</li>
+  <li>Open their result files in <b class="ui">Grade results…</b>. In Review you read each explanation and can change any verdict.</li>
+ </ol>
+ <div class="box warn"><p>Exam files are scrambled, not encrypted. The code detects a file that was changed. The clock and the one-attempt rule are kept on the student's computer and can be bypassed by someone who clears the app data. For an exam that counts, supervise the room.</p></div>
+
+ <h1 style="margin-top:18pt">12 Save and open projects</h1>
+ <table>
+  <tr><th>Command</th><th>Key</th><th>What it does</th></tr>
+  <tr><td><b class="ui">Save</b></td><td class="k"><kbd>Ctrl+S</kbd></td><td>Writes the project to its file. The first time, it asks where.</td></tr>
+  <tr><td><b class="ui">Save As…</b></td><td class="k"><kbd>Ctrl+Shift+S</kbd></td><td>Saves to a new file.</td></tr>
+  <tr><td><b class="ui">Open…</b></td><td class="k"><kbd>Ctrl+O</kbd></td><td>Opens a <span class="ltr">.looplab</span> or <span class="ltr">.json</span> project, also from LoopLab 1.0.</td></tr>
+  <tr><td><b class="ui">Save to library</b></td><td class="k"></td><td>Keeps the project inside LoopLab on this computer, without a file.</td></tr>
+  <tr><td><b class="ui">Export a copy…</b></td><td class="k"><kbd>Ctrl+E</kbd></td><td>Writes a copy without changing where the project is saved.</td></tr>
+ </table>
+ <p>LoopLab asks before it closes a project with unsaved changes. It also autosaves for recovery: after a crash, the start screen offers to recover your work. Autosave does not replace <b class="ui">Save</b>.</p>
+</section>
+
+<section class="chap">
+ <h1>13 Settings and units</h1>
+ <p>Open Settings with the gear button at the top right, or <kbd>Ctrl+,</kbd>. The left list has the groups General, Appearance, Workspace, Simulation, Engineering, Files and storage, Learning, Exams, Keyboard shortcuts and About.</p>
+ <h2>Units</h2>
+ <p><b class="ui">Settings › Engineering › Units</b> sets the units LoopLab shows and the units you type in.</p>
+ <figure class="m"><img src="img/settings_units.png" alt=""><figcaption>Figure 12. Settings › Engineering › Units.</figcaption></figure>
+ <table>
+  <tr><th>Set of units</th><th>Pressure</th><th>Flow</th><th>Temperature</th></tr>
+  <tr><td>Iraq / metric (default)</td><td>bar</td><td>L/s</td><td>°C</td></tr>
+  <tr><td>Metric plant</td><td>bar</td><td>m³/h</td><td>°C</td></tr>
+  <tr><td>Refinery</td><td>kg/cm²</td><td>m³/h</td><td>°C</td></tr>
+  <tr><td>SI with kPa</td><td>kPa</td><td>L/s</td><td>°C</td></tr>
+  <tr><td>Oil field</td><td>psi</td><td>bbl/d</td><td>°F</td></tr>
+ </table>
+ <ul>
+  <li>You can also choose each quantity alone: pressure, flow, temperature, heat duty and volume.</li>
+  <li>Gauge pressure shows a <b>g</b>: barg, psig, kg/cm²g. Pressure differences show the plain unit.</li>
+  <li>The model always calculates in bar, L/s, °C and kW. A project gives the same results in any unit.</li>
+  <li>Not converted: the event builder, lessons and assignment texts stay in bar, L/s and °C. Level, valve opening and controller output stay in %.</li>
+ </ul>
+ <h2>Other useful settings</h2>
+ <ul>
+  <li><b>Appearance:</b> theme (system, light, dark) and text size. <kbd>Ctrl+Shift+L</kbd> switches the theme.</li>
+  <li><b>Engineering › Displayed precision:</b> one decimal more or fewer.</li>
+  <li><b>Files and storage:</b> autosave interval and number of recent files.</li>
+  <li><b>Keyboard shortcuts:</b> change any shortcut.</li>
+ </ul>
+</section>
+
+<section class="chap">
+ <h1>14 Keyboard shortcuts</h1>
+ <table>
+  <tr><th>Key</th><th>Command</th><th>Key</th><th>Command</th></tr>
+  <tr><td class="k"><kbd>Ctrl+N</kbd></td><td>New project</td><td class="k"><kbd>F5</kbd></td><td>Run mode</td></tr>
+  <tr><td class="k"><kbd>Ctrl+O</kbd></td><td>Open</td><td class="k"><kbd>F6</kbd></td><td>Build mode</td></tr>
+  <tr><td class="k"><kbd>Ctrl+S</kbd></td><td>Save</td><td class="k"><kbd>Space</kbd></td><td>Run / Pause</td></tr>
+  <tr><td class="k"><kbd>Ctrl+Shift+S</kbd></td><td>Save As</td><td class="k"><kbd>F10</kbd></td><td>Step 1 s</td></tr>
+  <tr><td class="k"><kbd>Ctrl+E</kbd></td><td>Export a copy</td><td class="k"><kbd>Ctrl+R</kbd></td><td>Restart</td></tr>
+  <tr><td class="k"><kbd>Ctrl+Z</kbd></td><td>Undo</td><td class="k"><kbd>F9</kbd></td><td>Take snapshot</td></tr>
+  <tr><td class="k"><kbd>Ctrl+Y</kbd></td><td>Redo</td><td class="k"><kbd>F8</kbd></td><td>Acknowledge alarms</td></tr>
+  <tr><td class="k"><kbd>Ctrl+C</kbd> / <kbd>Ctrl+V</kbd></td><td>Copy / Paste</td><td class="k"><kbd>Ctrl+Shift+Up</kbd></td><td>Faster</td></tr>
+  <tr><td class="k"><kbd>Ctrl+D</kbd></td><td>Duplicate</td><td class="k"><kbd>Ctrl+Shift+Down</kbd></td><td>Slower</td></tr>
+  <tr><td class="k"><kbd>Delete</kbd></td><td>Delete selection</td><td class="k"><kbd>Ctrl+0</kbd></td><td>Fit to window</td></tr>
+  <tr><td class="k"><kbd>F2</kbd></td><td>Rename tag</td><td class="k"><kbd>Ctrl+wheel</kbd></td><td>Zoom</td></tr>
+  <tr><td class="k"><kbd>Ctrl+A</kbd></td><td>Select all</td><td class="k"><kbd>Ctrl+Shift+P</kbd></td><td>Search commands</td></tr>
+  <tr><td class="k"><kbd>Escape</kbd></td><td>Clear selection / cancel</td><td class="k"><kbd>F1</kbd></td><td>Documentation</td></tr>
+  <tr><td class="k"><kbd>Ctrl</kbd> (hold)</td><td>Show all ports</td><td class="k"><kbd>Ctrl+,</kbd></td><td>Settings</td></tr>
+ </table>
+ <p><b class="ui">Help › Shortcut reference</b> shows the current list, including shortcuts you changed.</p>
+
+ <h1 style="margin-top:18pt">15 Limits of the model</h1>
+ <p>LoopLab uses simplified models that are made to teach control. Know these limits:</p>
+ <ul>
+  <li>Every fluid has a density of 1 kg/L. Viscosity is not modelled.</li>
+  <li>Boiling and coking in heaters and furnaces are modelled only when they are switched on in <b class="ui">Model options…</b> (on in new projects).</li>
+  <li>The pH model is simplified: weak and strong acids behave alike, only the pH value counts.</li>
+  <li>The reactor model is checked against its own equations and independent calculations. It is not validated against plant measurements.</li>
+  <li>A design that passes a test is not proven safe for a real plant.</li>
+ </ul>
+ <p><b class="ui">Help › Documentation</b> (<kbd>F1</kbd>) lists what is and is not modelled for each part.</p>
+</section>
+
+<section class="chap">
+ <h1>16 Problems and solutions</h1>
+ <table>
+  <tr><th>Problem</th><th>Solution</th></tr>
+  <tr><td>Windows shows “Windows protected your PC”.</td><td>Click <b>More info</b>, then <b>Run anyway</b>. Do this only for a copy from Nour Mustafa.</td></tr>
+  <tr><td>LoopLab.exe does not start from the zip.</td><td>Extract the zip first (right-click › Extract All…), then run LoopLab.exe from the extracted folder.</td></tr>
+  <tr><td><b class="ui">Run mode</b> does not start.</td><td>Open the <b class="ui">Checks</b> panel. Fix every error (red), then press <kbd>F5</kbd> again.</td></tr>
+  <tr><td>A red bar appears and the process stops.</td><td>The engine met an impossible state. Read the reason in the bar, press <kbd>F6</kbd>, and correct the plant.</td></tr>
+  <tr><td>The controller does nothing.</td><td>Check that it is in <b class="ui">AUTO</b> and has a set point. A new controller has no set point and is in MAN.</td></tr>
+  <tr><td>The level runs away when the controller is in AUTO.</td><td>The controller action is wrong. Change <b>reverse</b> to <b>direct</b> or the other way (Properties › Tuning), or use <b class="ui">Auto-tune</b>.</td></tr>
+  <tr><td>A pipe will not connect.</td><td>Drag from a solid arrow (outlet) to a hollow arrow (inlet). Hold <kbd>Ctrl</kbd> to see all ports.</td></tr>
+  <tr><td>A command is grey.</td><td>It cannot run now, for example because it works only in Build mode. Find it with <b class="ui">Search commands</b> (<kbd>Ctrl+Shift+P</kbd>): there it says why.</td></tr>
+  <tr><td>Work was lost after a crash.</td><td>Open LoopLab again. The start screen offers to recover the autosaved work.</td></tr>
+  <tr><td>Values show in the wrong units.</td><td>Settings › Engineering › Units. Choose <b>Iraq / metric</b> for bar, L/s and °C.</td></tr>
+ </table>
+ <div class="box"><p><b>Help inside the program:</b> press <kbd>F1</kbd>. The help pages are always up to date with the program version.</p></div>
+ <p style="margin-top:20pt;color:#5b6675;font-size:9pt">LoopLab 2.0 User Manual · DEMO · version 2.0.0-beta.14 · © 2026 Nour Mustafa. All rights reserved. IBM Plex fonts © IBM Corp., SIL Open Font License 1.1.</p>
+</section>
+</body>
+</html>

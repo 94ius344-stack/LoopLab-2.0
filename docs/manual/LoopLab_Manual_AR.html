@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>دليل استخدام LoopLab 2.0 (نسخة تجريبية DEMO)</title>
+<!-- Copyright (c) 2026 Nour Mustafa. All rights reserved. -->
+<link rel="stylesheet" href="manual.css">
+<style>
+ @page{@bottom-left{content:counter(page)}@bottom-right{content:"LoopLab 2.0 · DEMO · نسخة تجريبية"}}
+ @page :first{@bottom-left{content:none}@bottom-right{content:none}}
+</style>
+</head>
+<body>
+<div class="wm"><span>DEMO</span></div>
+
+<section class="cover">
+ <div class="logo">Lo<i>o</i>pLab <span style="font-size:18pt;color:#8a94a3">2.0</span></div>
+ <div class="t">دليل الاستخدام</div>
+ <div class="st">برنامج تدريب ومحاكاة للتحكم بالعمليات الصناعية<br>الإصدار <span class="ltr">2.0.0-beta.14</span> · كانون الأول 2026</div>
+ <div class="demo">DEMO<small>نسخة تجريبية للاختبار، وليست الإصدار النهائي</small></div>
+ <div class="foot">© 2026 نور مصطفى (Nour Mustafa). جميع الحقوق محفوظة. LoopLab برنامج مملوك لصاحبه، ولا يجوز نسخ هذا الدليل أو البرنامج أو تعديلهما أو تداولهما إلا بإذن من نور مصطفى.</div>
+</section>
+
+<section class="chap">
+ <h1>المحتويات</h1>
+ <ol class="toc">
+  <li><b>1</b>عن هذه النسخة التجريبية</li>
+  <li><b>2</b>التشغيل لأول مرة</li>
+  <li><b>3</b>شاشة البداية</li>
+  <li><b>4</b>أجزاء النافذة الرئيسية</li>
+  <li><b>5</b>وضع البناء ووضع التشغيل</li>
+  <li><b>6</b>بناء أول حلقة تحكم</li>
+  <li><b>7</b>تشغيل الوحدة وإدارة المتحكِّم</li>
+  <li><b>8</b>الاضطرابات والأعطال وسجل العملية</li>
+  <li><b>9</b>الإنذارات</li>
+  <li><b>10</b>المختبر والدروس والواجبات</li>
+  <li><b>11</b>الامتحانات</li>
+  <li><b>12</b>حفظ المشاريع وفتحها</li>
+  <li><b>13</b>الإعدادات ووحدات القياس</li>
+  <li><b>14</b>اختصارات لوحة المفاتيح</li>
+  <li><b>15</b>حدود النموذج الحسابي</li>
+  <li><b>16</b>مشكلات شائعة وحلولها</li>
+ </ol>
+
+ <h1 style="margin-top:22pt">1 عن هذه النسخة التجريبية</h1>
+ <p>LoopLab برنامج لتدريب الطلبة على التحكم بالعمليات الصناعية. ترسم فيه وحدة صغيرة، وتضيف إليها أجهزة القياس والمتحكِّمات، ثم تشغّلها وتراقب سلوك حلقات التحكم. وهو موجَّه إلى الطلبة والتدريسيين الذين يتعلمون قراءة مخططات الأنابيب والأجهزة (P&amp;ID) وفهم عمل أنظمة التحكم الموزَّع (DCS).</p>
+ <div class="box warn">
+  <p><b>هذه نسخة تجريبية (DEMO)، رقمها <span class="ltr">2.0.0-beta.14</span>.</b></p>
+  <ul>
+   <li>قد تتغير بعض أجزائها، وقد تحتوي على أخطاء.</li>
+   <li>البرنامج أداة تدريب وليس أداة تصميم؛ فلا تعتمد على نتائجه في تصميم وحدة حقيقية أو تشغيلها.</li>
+   <li>إذا واجهتك مشكلة فأرسلها إلى نور مصطفى، واذكر فيها: ماذا فعلت، وماذا توقعت، وماذا حدث فعلًا، مع صورة للشاشة.</li>
+  </ul>
+ </div>
+ <p><b>ملاحظة عن اللغة:</b> واجهة البرنامج باللغة الإنكليزية. لذلك تُكتب أسماء الأزرار والقوائم في هذا الدليل كما تظهر في البرنامج تمامًا، بخط أزرق عريض هكذا: <b class="ui">New project</b>، وتُكتب المفاتيح هكذا: <kbd>F5</kbd>.</p>
+</section>
+
+<section class="chap">
+ <h1>2 التشغيل لأول مرة</h1>
+ <h3>ما يلزمك</h3>
+ <ul>
+  <li>حاسوب يعمل بنظام Windows 10 أو Windows 11.</li>
+  <li>متصفح Microsoft Edge، وهو موجود أصلًا في Windows 11.</li>
+  <li>لا يحتاج البرنامج إلى اتصال بالإنترنت ولا إلى تنصيب.</li>
+ </ul>
+ <h3>خطوات التشغيل</h3>
+ <ol class="steps">
+  <li>انسخ الملف <span class="ltr"><b>LoopLab-2.0.0-beta.14.zip</b></span> إلى حاسوبك.</li>
+  <li>انقر عليه بالزر الأيمن واختر <b class="ui">Extract All…</b> لفكّ الضغط. لا تشغّل البرنامج من داخل الملف المضغوط.</li>
+  <li>افتح المجلد الناتج، وانقر نقرًا مزدوجًا على <span class="ltr"><b>LoopLab.exe</b></span>.</li>
+  <li>إذا ظهرت رسالة <span class="ltr"><i>“Windows protected your PC”</i></span> فانقر <b class="ui">More info</b> ثم <b class="ui">Run anyway</b>. تظهر هذه الرسالة لأن البرنامج غير موقَّع بشهادة مدفوعة. افعل ذلك فقط مع نسخة استلمتها من نور مصطفى مباشرة.</li>
+ </ol>
+ <p>يفتح البرنامج في نافذة خاصة به. وهو يشغّل خادمًا محليًا صغيرًا لا يصل إليه إلا حاسوبك (العنوان <span class="ltr">127.0.0.1</span>، والمنافذ من 47815 إلى 47819)، ويتوقف هذا الخادم عند إغلاق النافذة.</p>
+ <p>تُحفظ مشاريعك وتقدمك ونتائجك وإعداداتك على حاسوبك فقط، في المجلد <span class="ltr"><kbd>%LOCALAPPDATA%\LoopLab\EdgeProfile</kbd></span>، ولا يُرسَل شيء منها إلى الإنترنت.</p>
+
+ <h1 style="margin-top:18pt">3 شاشة البداية</h1>
+ <p>هي أول ما يظهر عند فتح البرنامج، ومنها تبدأ أي مهمة.</p>
+ <figure><img src="img/start.png" alt=""><figcaption>الشكل 1: شاشة البداية.</figcaption></figure>
+</section>
+
+<section class="chap">
+ <table>
+  <tr><th>المنطقة</th><th>وظيفتها</th></tr>
+  <tr><td class="k">العمود الأيسر</td><td><b class="ui">New project</b> لإنشاء وحدة فارغة تبنيها وتحاكيها، و<b class="ui">New diagram</b> للرسم فقط، و<b class="ui">Open…</b> لفتح ملف، و<b class="ui">Join exam</b> لدخول امتحان، و<b class="ui">Create assignment</b> لإعداد واجب، إضافة إلى صفحات المساعدة.</td></tr>
+  <tr><td class="k">Assignments</td><td>مسائل هندسية يختبر البرنامج حلّك لها. يعرض زر <b class="ui">All 24</b> القائمة كاملة.</td></tr>
+  <tr><td class="k">Examples</td><td>ستة عشر مثالًا جاهزًا لوحدات تعمل بأنظمة تحكم كاملة. يعرض زر <b class="ui">Browse all 16</b> القائمة كاملة.</td></tr>
+  <tr><td class="k">Learning (يمين)</td><td>يفتح <b class="ui">Resume learning</b> أول درس لم تُنهِه بعد، وتبيّن الأشرطة تقدمك في المختبر والدروس والواجبات.</td></tr>
+ </table>
+ <div class="box"><p><b>إذا كنت مبتدئًا في التحكم</b> فانقر <b class="ui">Resume learning</b>؛ سيبدأ الدرس الأول ويرشدك خطوة بخطوة.</p></div>
+
+ <h1 style="margin-top:18pt">4 أجزاء النافذة الرئيسية</h1>
+ <p>عند فتح أي مشروع تظهر النافذة بالأجزاء المبيَّنة في الشكل 2. المثال المعروض هو <span class="ltr"><i>Tank level control</i></span> (التحكم بمستوى خزان) من شاشة البداية.</p>
+ <figure>
+  <div class="shot"><img src="img/run.png" alt="">
+   <span class="n" style="left:5.6%;top:1.9%">1</span>
+   <span class="n" style="left:77.6%;top:1.9%">2</span>
+   <span class="n" style="left:78%;top:10%">3</span>
+   <span class="n" style="left:56%;top:18%">4</span>
+   <span class="n" style="left:13%;top:45%">5</span>
+   <span class="n" style="left:30%;top:42%">6</span>
+   <span class="n" style="left:90%;top:60%">7</span>
+   <span class="n" style="left:52%;top:86%">8</span>
+   <span class="n" style="left:76%;top:91%">9</span>
+   <span class="n" style="left:48%;top:98.8%">10</span>
+  </div>
+  <figcaption>الشكل 2: النافذة الرئيسية في وضع التشغيل.</figcaption>
+ </figure>
+</section>
+
+<section class="chap">
+ <table>
+  <tr><th>الرقم</th><th>الجزء</th><th>وظيفته</th></tr>
+  <tr><td class="k">1</td><td class="k">File</td><td>إنشاء المشروع وفتحه وحفظه وتصديره وإغلاقه.</td></tr>
+  <tr><td class="k">2</td><td class="k">Search commands</td><td>مربع البحث عن الأوامر: اكتب جزءًا من اسم أي أمر ثم اضغط Enter. اختصاره <kbd>Ctrl+Shift+P</kbd>. الأمر الذي لا يمكن تنفيذه الآن يظهر باهتًا مع سبب ذلك.</td></tr>
+  <tr><td class="k">3</td><td class="k">الشريط (Ribbon)</td><td>الأوامر موزعة على تبويبات: Home وBuild وSimulation وControl وAnalysis وView وHelp. وعند تحديد متحكِّم أو صمام أو مضخة أو مُرسِل يظهر تبويب خاص به، كتبويب <b class="ui">Controller</b> في الشكل.</td></tr>
+  <tr><td class="k">4</td><td class="k">أزرار المثال</td><td>تظهر في الأمثلة فقط، وكل زر يُحدث حدثًا واحدًا، كتغيير التغذية أو إحداث عطل.</td></tr>
+  <tr><td class="k">5</td><td class="k">لوحة Tags</td><td>قائمة بالمتحكِّمات وأجهزة القياس والمعدات مع قيمها الحية. انقر أي سطر لتحديد الوحدة المقصودة.</td></tr>
+  <tr><td class="k">6</td><td class="k">ورقة الرسم</td><td>مخطط الوحدة (P&amp;ID)، وتظهر القيم بجانب كل معدة وكل أنبوب. للتكبير والتصغير استخدم <kbd>Ctrl+wheel</kbd>.</td></tr>
+  <tr><td class="k">7</td><td class="k">لوحة Properties</td><td>قيم الوحدة المحدَّدة وإعداداتها، ومنها تختار نمط المتحكِّم وتُدخل نقطة الضبط.</td></tr>
+  <tr><td class="k">8</td><td class="k">لوحة Trends</td><td>منحنيات القياسات مع الزمن: الخط المتصل هو القيمة المقيسة PV، والخط المتقطع هو نقطة الضبط SP، واللون الثاني هو خرج المتحكِّم OP.</td></tr>
+  <tr><td class="k">9</td><td class="k">لوحة Alarms</td><td>الإنذارات الفعّالة والمؤجَّلة وسجلها وإحصاءاتها.</td></tr>
+  <tr><td class="k">10</td><td class="k">شريط الحالة</td><td>اسم المشروع، والوضع الحالي (BUILD أو RUNNING)، وزمن العملية، والسرعة، والإنذارات، والتحديد، ونسبة التكبير، وحالة محرك الحساب.</td></tr>
+ </table>
+ <p>يمكنك نقل أي لوحة بالنقر على تبويبها بالزر الأيمن، وتغيير حجمها بسحب حافتها. ولإعادة اللوحات إلى أماكنها الأصلية اختر <b class="ui">View › Reset layout</b>.</p>
+
+ <h1 style="margin-top:18pt">5 وضع البناء ووضع التشغيل</h1>
+ <p>يعمل البرنامج في أحد وضعين، ويبيّن شريط الحالة الوضع الحالي.</p>
+ <table>
+  <tr><th>الوضع</th><th>المفتاح</th><th>ما يمكنك فعله</th></tr>
+  <tr><td class="k"><b class="ui">Build mode</b><br>وضع البناء</td><td class="k"><kbd>F6</kbd></td><td>إضافة المعدات وربطها ونقلها وحذفها، وتعديل قيم التصميم. تكون العملية متوقفة في هذا الوضع.</td></tr>
+  <tr><td class="k"><b class="ui">Run mode</b><br>وضع التشغيل</td><td class="k"><kbd>F5</kbd></td><td>يفحص البرنامج الوحدة ثم يبدأ العملية، وتتولى أنت التشغيل: تغيير نمط المتحكِّم، وتعديل نقطة الضبط، وتشغيل المضخات وإيقافها، وإدخال الاضطرابات.</td></tr>
+ </table>
+ <p>وفي وضع التشغيل تتحكم بساعة العملية بهذه الأوامر:</p>
+ <table>
+  <tr><th>الأمر</th><th>المفتاح</th><th>النتيجة</th></tr>
+  <tr><td><b class="ui">Run / Pause</b></td><td class="k"><kbd>Space</kbd></td><td>تشغيل ساعة العملية أو إيقافها مؤقتًا.</td></tr>
+  <tr><td><b class="ui">Step 1 s</b></td><td class="k"><kbd>F10</kbd></td><td>تقديم العملية المتوقفة ثانية واحدة.</td></tr>
+  <tr><td><b class="ui">Restart</b></td><td class="k"><kbd>Ctrl+R</kbd></td><td>إعادة العملية إلى بدايتها مع بقاء الرسم كما هو.</td></tr>
+  <tr><td><b class="ui">Speed 1× / 5× / 20×</b></td><td class="k"></td><td>تشغيل العملية بسرعتها الطبيعية، أو أسرع بخمس مرات، أو بعشرين مرة.</td></tr>
+ </table>
+ <div class="box"><p><b>الأمثلة تُفتح في وضع التشغيل.</b> لتعديل مثال انقر <b class="ui">Edit example</b> أو اضغط <kbd>F6</kbd>. وعند الحفظ يحتفظ البرنامج بنسختك مشروعًا جديدًا باسم <span class="ltr">“(my version)”</span>، ويبقى المثال الأصلي على حاله.</p></div>
+</section>
+
+<section class="chap">
+ <h2 style="margin-top:0">حلقة التحكم الأساسية</h2>
+ <p>تقوم أغلب التمارين على الحلقة نفسها: المُرسِل يقيس، والمتحكِّم يقارن، والصمام ينفّذ.</p>
+ <svg class="flow" width="620" height="150" viewBox="0 0 620 150" font-family="Segoe UI" font-size="14" direction="rtl">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1b2430"/></marker></defs>
+  <rect x="470" y="40" width="140" height="60" rx="6" fill="#eef3f9" stroke="#0b63c5" stroke-width="1.5"/><text x="540" y="66" text-anchor="middle" font-weight="700">المُرسِل</text><text x="540" y="88" text-anchor="middle" fill="#5b6675">LT: يقيس</text>
+  <rect x="240" y="40" width="140" height="60" rx="6" fill="#eef3f9" stroke="#0b63c5" stroke-width="1.5"/><text x="310" y="66" text-anchor="middle" font-weight="700">المتحكِّم</text><text x="310" y="88" text-anchor="middle" fill="#5b6675">LIC: يقارن</text>
+  <rect x="10" y="40" width="140" height="60" rx="6" fill="#eef3f9" stroke="#0b63c5" stroke-width="1.5"/><text x="80" y="66" text-anchor="middle" font-weight="700">صمام التحكم</text><text x="80" y="88" text-anchor="middle" fill="#5b6675">LV: ينفّذ</text>
+  <line x1="470" y1="70" x2="382" y2="70" stroke="#1b2430" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/><text x="426" y="60" text-anchor="middle" font-weight="700" direction="ltr">PV</text>
+  <line x1="240" y1="70" x2="152" y2="70" stroke="#1b2430" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a)"/><text x="196" y="60" text-anchor="middle" font-weight="700" direction="ltr">OP</text>
+  <line x1="310" y1="10" x2="310" y2="38" stroke="#1b2430" stroke-width="1.6" marker-end="url(#a)"/><text x="300" y="22" text-anchor="start" font-weight="700">SP (تُدخلها أنت)</text>
+  <path d="M80 100 V128 H540 V102" fill="none" stroke="#5b6675" stroke-width="1.4" marker-end="url(#a)"/><text x="310" y="145" text-anchor="middle" fill="#5b6675">يغيّر الصمامُ العمليةَ، ويقيس المُرسِلُ النتيجة</text>
+ </svg>
+ <ul>
+  <li><b>PV</b> (Process Value): القيمة المقيسة فعلًا.</li>
+  <li><b>SP</b> (Set Point): نقطة الضبط، أي القيمة التي تريد الوصول إليها.</li>
+  <li><b>OP</b> (Output): خرج المتحكِّم المرسَل إلى الصمام، ويقاس بالنسبة المئوية.</li>
+ </ul>
+
+ <h1 style="margin-top:18pt">6 بناء أول حلقة تحكم</h1>
+ <p>ستبني في هذا الفصل خزانًا يحافظ متحكِّمٌ على مستوى السائل فيه. ويبيّن الشكل 3 النافذة في وضع البناء.</p>
+ <figure>
+  <div class="shot"><img src="img/build.png" alt="">
+   <span class="n" style="left:7.6%;top:4.9%">1</span>
+   <span class="n" style="left:25.5%;top:14.6%">2</span>
+   <span class="n" style="left:46.6%;top:15%">3</span>
+   <span class="n" style="left:93.5%;top:6%">4</span>
+   <span class="n" style="left:7.5%;top:76%">5</span>
+   <span class="n" style="left:40%;top:89%">6</span>
+   <span class="n" style="left:90%;top:84%">7</span>
+  </div>
+  <figcaption>الشكل 3: وضع البناء. 1 تبويب Build · 2 مجموعات المعدات · 3 أزرار Add sensor وAdd controller وAdd trip · 4 زر Design checks · 5 لوحة Equipment · 6 لوحة Checks · 7 لوحة Properties.</figcaption>
+ </figure>
+</section>
+
+<section class="chap">
+ <h2 style="margin-top:0">الخطوة 1: أنشئ مشروعًا فارغًا</h2>
+ <p>انقر <b class="ui">New project</b> أو اضغط <kbd>Ctrl+N</kbd>، فتُفتح ورقة فارغة في وضع البناء.</p>
+
+ <h2>الخطوة 2: أضف المعدات</h2>
+ <div class="two">
+  <div>
+   <p>تعرض لوحة <b class="ui">Equipment</b> كل المعدات موزعة على مجموعات، منها: Streams للتيارات، وVessels للأوعية، وValves للصمامات، وMovers للمضخات والضواغط، وSensors لأجهزة القياس، وControl للمتحكِّمات. وللوصول السريع إلى أي معدة اكتب اسمها في <b class="ui">Search equipment</b>.</p>
+   <ul>
+    <li>انقر المعدة لتوضع بجانب الوحدة المحدَّدة،</li>
+    <li>أو اسحبها إلى المكان الذي تريده على الورقة.</li>
+   </ul>
+   <p>أضف المعدات الأربع الآتية:</p>
+   <ol>
+    <li><b class="ui">Material stream</b> من مجموعة Streams، وهو تيار التغذية.</li>
+    <li><b class="ui">Tank</b> من مجموعة Vessels، وهو الخزان.</li>
+    <li><b class="ui">Control valve</b> من مجموعة Valves، وهو صمام التحكم.</li>
+    <li><b class="ui">Product</b> من مجموعة Streams، وهو المكان الذي يذهب إليه السائل.</li>
+   </ol>
+   <p><b>تنبيه:</b> لا يربط البرنامج أي معدة بغيرها من تلقاء نفسه، فكل وصلة تصنعها أنت.</p>
+  </div>
+  <figure><img src="img/equip.png" alt="" style="max-width:46%"><figcaption>الشكل 4: لوحة المعدات.</figcaption></figure>
+ </div>
+
+ <h2>الخطوة 3: حدّد نوع المائع في التغذية</h2>
+ <p>عند وضع تيار التغذية تُفتح نافذة مواصفاته تلقائيًا، ويمكنك فتحها لاحقًا بالنقر المزدوج على التيار.</p>
+ <figure class="m"><img src="img/stream.png" alt=""><figcaption>الشكل 5: نافذة مواصفات تيار المادة.</figcaption></figure>
+</section>
+
+<section class="chap">
+ <ol class="steps">
+  <li>اختر المائع من القائمة اليسرى، مثل الماء من <span class="ltr"><b>Water and utilities › Water</b></span>. وللبحث عن مائع باسمه اكتب في <b class="ui">Search fluids</b>.</li>
+  <li>اختر طريقة تحديد المصدر:
+   <ul>
+    <li><b class="ui">Fixed flow</b> (تدفق ثابت): تُدخل أنت معدل التدفق، ويحسب البرنامج الضغط.</li>
+    <li><b class="ui">Supply pressure</b> (ضغط التجهيز): تُدخل أنت الضغط، ويتحدد التدفق بحسب الصمامات والأنابيب بعده. اختر هذه الطريقة إذا أردت أن يتحكم صمام أو متحكِّم بالتدفق.</li>
+   </ul></li>
+  <li>أدخل التدفق (أو الضغط) ودرجة الحرارة.</li>
+  <li>انقر <b class="ui">Apply</b>.</li>
+ </ol>
+
+ <h2>الخطوة 4: اربط المعدات بالأنابيب</h2>
+ <div class="two">
+  <div>
+   <ul>
+    <li>انقر أي معدة لتظهر <b>منافذها</b>، واضغط <kbd>Ctrl</kbd> باستمرار لإظهار منافذ جميع المعدات.</li>
+    <li><b>السهم المصمت</b> منفذ خروج، و<b>السهم المفرَّغ</b> منفذ دخول.</li>
+    <li>اسحب من منفذ الخروج إلى منفذ الدخول في المعدة التالية، فيُرسم الأنبوب.</li>
+    <li>إذا أفلتَّ الأنبوب في مكان فارغ من الورقة انتهى بمُنتَج في ذلك المكان.</li>
+    <li>وإذا أفلتَّه على أنبوب آخر اتصل به عن طريق خلّاط أو وصلة تفرّع.</li>
+    <li>لحذف أنبوب انقر عليه ثم اضغط <kbd>Delete</kbd>.</li>
+   </ul>
+   <p>اربط بهذا الترتيب: التغذية ← الخزان ← صمام التحكم ← المُنتَج.</p>
+  </div>
+  <figure><img src="img/ports.png" alt="" style="max-width:88%"><figcaption>الشكل 6: منافذ المتحكِّم: PV وSP منفذا دخول (سهم مفرَّغ)، وOP منفذ خروج (سهم مصمت).</figcaption></figure>
+ </div>
+
+ <h2>الخطوة 5: أضف المُرسِل</h2>
+ <ol class="steps">
+  <li>حدّد الخزان، ثم انقر <b class="ui">Add sensor</b> في الشريط، فيضيف البرنامج مُرسِلًا للمستوى. ويمكنك بدلًا من ذلك أخذ <b class="ui">Level</b> من مجموعة Sensors.</li>
+  <li>اسحب المُرسِل وأفلته على الخزان، فيصبح اسمه <b class="ltr">LT-101</b> ويقيس مستوى السائل في الخزان.</li>
+ </ol>
+ <p>ليس للمُرسِل منافذ أنابيب؛ فهو يقيس الوعاء أو الأنبوب الذي تُفلته عليه.</p>
+</section>
+
+<section class="chap">
+ <h2 style="margin-top:0">الخطوة 6: أضف المتحكِّم واربط إشاراته</h2>
+ <ol class="steps">
+  <li>انقر <b class="ui">Add controller</b>.</li>
+  <li>اسحب من المُرسِل إلى منفذ <b>PV</b> في المتحكِّم. يأخذ المتحكِّم نوع المُرسِل ورقمه، فيصبح اسمه <b class="ltr">LIC-101</b>.</li>
+  <li>اسحب من منفذ الخرج <b>OP</b> في المتحكِّم إلى صمام التحكم، فيُرسم خط إشارة متقطع.</li>
+ </ol>
+ <div class="box"><p><b>المتحكِّم الجديد بلا نقطة ضبط، ويكون على النمط اليدوي MAN.</b> لا يملأ البرنامج نقطة الضبط نيابةً عنك أبدًا، بل تُدخلها أنت (انظر الفصل 7).</p></div>
+
+ <h2>الخطوة 7: افحص التصميم</h2>
+ <p>تعرض لوحة <b class="ui">Checks</b> المشكلات الموجودة في التصميم، كمنفذ غير مربوط أو متحكِّم يعمل باتجاه خاطئ. <b>الخطأ</b> (Error) يمنع تشغيل المحاكاة، أما <b>التحذير</b> (Warning) فلا يمنعها. انقر أي سطر لتحديد المعدة التي يخصها. وعندما تظهر العبارة <span class="ltr"><i>No problems found in the flowsheet</i></span> اضغط <kbd>F5</kbd>.</p>
+
+ <h1 style="margin-top:18pt">7 تشغيل الوحدة وإدارة المتحكِّم</h1>
+ <p>اضغط <kbd>F5</kbd>، فيفحص البرنامج الوحدة ويبدأ العملية. ثم انقر المتحكِّم لتظهر بياناته في لوحة Properties.</p>
+ <div class="two">
+  <figure><img src="img/props_pid.png" alt="" style="max-width:62%"><figcaption>الشكل 7: المتحكِّم في لوحة Properties.</figcaption></figure>
+  <div>
+   <h3>أنماط عمل المتحكِّم</h3>
+   <table>
+    <tr><td class="k"><b class="ui">MAN</b></td><td>النمط اليدوي: تحدد أنت قيمة الخرج OP، ولا يتدخل المتحكِّم.</td></tr>
+    <tr><td class="k"><b class="ui">AUTO</b></td><td>النمط الآلي: يحرّك المتحكِّم الخرج ليُبقي PV عند SP.</td></tr>
+    <tr><td class="k"><b class="ui">CAS</b></td><td>النمط التتابعي: تأتي نقطة الضبط من متحكِّم رئيسي مربوط بمنفذ SP.</td></tr>
+   </table>
+   <h3>تحويل الحلقة إلى النمط الآلي</h3>
+   <ol class="steps">
+    <li>اكتب نقطة الضبط في حقل <b class="ui">SP</b>، مثلًا 50، ثم اضغط Enter. ويغيّرها الزران <b class="ui">−</b> و<b class="ui">+</b> بخطوات محددة.</li>
+    <li>انقر <b class="ui">AUTO</b>.</li>
+    <li>راقب في المنحنى كيف تقترب PV من SP.</li>
+   </ol>
+  </div>
+ </div>
+</section>
+
+<section class="chap">
+ <h3 style="margin-top:0">ضبط معاملات المتحكِّم</h3>
+ <ul>
+  <li>يختبر زر <b class="ui">Auto-tune</b> الحلقة على نسخة من الوحدة، ثم يحدد اتجاه العمل والمعاملين Kc وTi، دون أن يمسّ الوحدة العاملة. ولا يحدد نقطة الضبط.</li>
+  <li>يفتح قسم <b class="ui">Tuning</b> المعاملات للضبط اليدوي: Kc (الكسب)، وTi (زمن التكامل بالثواني)، وTd (زمن التفاضل بالثواني).</li>
+  <li><b>اتجاه العمل:</b> إذا كان فتح الصمام يرفع القيمة المقيسة فيجب أن يكون المتحكِّم <b>عكسيّ العمل</b> (reverse)، وإذا كان يخفضها فيجب أن يكون <b>طرديّ العمل</b> (direct). الاتجاه الخاطئ يجعل الحلقة تنفلت بعيدًا عن نقطة الضبط، وينبّه فحص التصميم إلى ذلك.</li>
+ </ul>
+ <h3>قراءة المنحنى</h3>
+ <figure><img src="img/trend.png" alt=""><figcaption>الشكل 8: رُفعت نقطة الضبط من 50% إلى 70%. تتبع PV (الأزرق) نقطةَ الضبط (المتقطع)، أما OP (الأخضر) فتنخفض أولًا ثم تستقر.</figcaption></figure>
+ <p>لإضافة مُرسِل إلى المنحنى حدّده وانقر <b class="ui">Trend</b>. ولحفظ القيم في ملف يُفتح ببرنامج Excel اختر <b class="ui">Analysis › Export trend CSV…</b>.</p>
+
+ <h1 style="margin-top:18pt">8 الاضطرابات والأعطال وسجل العملية</h1>
+ <p>استخدم هذه الأوامر في مشاريعك الخاصة لاختبار نظام التحكم الذي صممته. تجدها في تبويب <b class="ui">Simulation</b>، وهي غير متاحة في الدروس والامتحانات.</p>
+ <table>
+  <tr><th>الأمر</th><th>وظيفته</th></tr>
+  <tr><td class="k"><b class="ui">Disturbance…</b></td><td>يغيّر قيمة تشغيلية واحدة دفعةً واحدة: تدفق التغذية، أو ضغط التجهيز، أو درجة الحرارة، أو فتحة الصمام، أو نقطة الضبط.</td></tr>
+  <tr><td class="k"><b class="ui">Inject fault…</b></td><td>يُحدث عطلًا في الحال، مثل توقف مضخة (<span class="ltr">Pump tripped</span>) أو انحشار صمام (<span class="ltr">Valve stuck</span>) أو تجمّد قراءة جهاز قياس (<span class="ltr">Frozen reading</span>). ويزيل <b class="ui">Repair all faults</b> جميع الأعطال.</td></tr>
+  <tr><td class="k"><b class="ui">Events…</b></td><td>يخطط لأحداث تُحفظ مع المشروع، يبدأ كل منها في وقت محدد، أو عند تحقق شرط في العملية، أو بعد حدث آخر.</td></tr>
+  <tr><td class="k">المرافق (Utilities)</td><td><b class="ui">Electrical power</b> و<b class="ui">Instrument air</b> و<b class="ui">Cooling water</b>: انقر أيًّا منها لقطعه أو إعادته. عند انقطاع الكهرباء تتوقف المضخات، وعند انقطاع هواء الأجهزة تذهب صمامات التحكم إلى وضع الأمان المحدد لها.</td></tr>
+  <tr><td class="k"><b class="ui">Take snapshot</b> <kbd>F9</kbd></td><td>يحفظ حالة العملية كاملةً لتعود إليها لاحقًا من لوحة History.</td></tr>
+  <tr><td class="k"><b class="ui">History / rewind</b></td><td>يحتفظ البرنامج بنقطة كل 10 ثوانٍ من زمن العملية، لآخر 5 دقائق، فتستطيع الرجوع بعد أي خطأ.</td></tr>
+  <tr><td class="k"><b class="ui">Model options…</b></td><td>يحدد تفاصيل النموذج في هذا المشروع: ديناميكية المعدات، والغليان والتفحّم في السخانات والأفران، والقياسات الواقعية (الضجيج والتأخير)، وقانون التدفق في الصمام، ونموذج الأس الهيدروجيني pH.</td></tr>
+ </table>
+</section>
+
+<section class="chap">
+ <div class="box" style="margin-top:0"><p><b>تجربة تبيّن أهمية وسائل الحماية:</b> افتح المثال <span class="ltr"><i>CDU-101 Crude charge to furnace</i></span>، ومن <b class="ui">Model options…</b> فعّل الغليان والتفحّم في قسم <span class="ltr"><b>Heaters and furnaces</b></span>. عطّل مفتاح الفصل عند انخفاض التدفق FSLL-101 بوضعه على Bypass، ثم انقر <b class="ui">Crude supply lost</b>. ستلاحظ أن أنابيب الفرن تتفحّم، ثم ينفجر الأنبوب ويظهر الإنذار <span class="ltr">TUBE RUPTURED</span>. أعِد التجربة والمفتاح FSLL-101 في الخدمة: سيُطفأ الحارق، ولن يتضرر الفرن.</p></div>
+
+ <h1 style="margin-top:18pt">9 الإنذارات</h1>
+ <p>الإنذار يعني أن هناك خللًا يستوجب تدخلك. تُطلق الإنذاراتِ حدودُ أجهزة القياس، وكذلك مفاتيح الفصل، والطفح، وتوقف المضخات، والقراءات غير الصالحة.</p>
+ <figure class="s"><img src="img/alarm.png" alt=""><figcaption>الشكل 9: قائمة الإنذارات بعد توقف المضخة P-101A.</figcaption></figure>
+ <table>
+  <tr><th>العنصر</th><th>معناه</th></tr>
+  <tr><td class="k">الأولوية</td><td>1 حرجة، و2 عالية، و3 منخفضة. ابدأ دائمًا بالأعلى أولوية.</td></tr>
+  <tr><td class="k">First</td><td>أول إنذار في مجموعة إنذارات متتابعة، وما بعده غالبًا نتائج له.</td></tr>
+  <tr><td class="k"><b class="ui">Ack</b></td><td>الإقرار بأنك رأيت الإنذار. يقرّ <b class="ui">Acknowledge all</b> أو المفتاح <kbd>F8</kbd> بكل الإنذارات الجديدة. ويخرج الإنذار من القائمة عندما تعود الحالة طبيعية ويكون قد أُقرّ به.</td></tr>
+  <tr><td class="k"><b class="ui">Shelve</b></td><td>تأجيل الإنذار وإخفاؤه 5 أو 15 أو 60 دقيقة. يعود من تلقاء نفسه بعد المدة، أو فورًا إذا ازدادت الحالة سوءًا. لا يمكن تأجيل الإنذارات الحرجة.</td></tr>
+  <tr><td class="k"><b class="ui">History</b></td><td>سجل بكل الإنذارات وما فعلتَه بكل منها.</td></tr>
+  <tr><td class="k"><b class="ui">Figures</b></td><td>عدد الإنذارات، وأكثرها تكرارًا، وأكثرها تذبذبًا، وسرعة إقرارك بها.</td></tr>
+  <tr><td class="k"><b class="ui">Settings…</b></td><td>جدول واحد لحدود كل أجهزة القياس (HH وH وL وLL)، وأولوياتها، وتأخيراتها، ومنطقتها الميتة، والتعليمات المرافقة لكل إنذار.</td></tr>
+ </table>
+ <p>صفّارة الإنذار مطفأة افتراضيًا، ويشغّلها الزر <b class="ui">Horn</b>.</p>
+ <div class="box warn"><p>الإنذارات للإعلام فقط؛ فالإقرار بالإنذار أو تأجيله أو إخراجه من الخدمة لا يغيّر شيئًا في مفاتيح الفصل ولا في التعشيقات.</p></div>
+</section>
+
+<section class="chap">
+ <h1>10 المختبر والدروس والواجبات</h1>
+ <h2>المختبر (Lab)</h2>
+ <p>المختبر هو المقرر كاملًا في 12 تجربة مرتبة بحسب تسلسل التعليم، تبدأ بالتحكم اليدوي والآلي وتنتهي بالتحكم بالمفاعل وسلامته. لكل تجربة هدف، وتبدأ بالدروس ثم الواجبات، وتُعدّ التجربة منجزة عندما تُنهي دروسها وتحل واجباتها.</p>
+ <h2>الدروس (Lessons)</h2>
+ <p>يعلّمك كل درس فكرة واحدة. تعرض لوحة <b class="ui">Task</b> على اليسار هدف الدرس وخطواته مرقمة، ويتحقق البرنامج من كل خطوة أثناء عملك وينتقل إلى التي بعدها عند إتمامها، والخطوة الحالية تظهر بخط داكن. وفي نهاية الدرس يشرح زر <b class="ui">Show debrief</b> ما أظهره الدرس.</p>
+ <figure><img src="img/lesson.png" alt=""><figcaption>الشكل 10: الدرس الأول، التحكم اليدوي والآلي. الخطوات في اللوحة اليسرى.</figcaption></figure>
+</section>
+
+<section class="chap">
+ <h2 style="margin-top:0">الواجبات (Assignments)</h2>
+ <p>الواجب مسألة هندسية تعرض لوحةُ Task عناصرها: الهدف (Goal)، والمعطيات (Given)، والمطلوب منك (Your task)، وما يجري أثناء الاختبار (In the test)، وشروط النجاح (You pass when). تضيف أنت أجهزة القياس والمتحكِّمات والإشارات، وكل تصميم يجتاز الاختبار يُعدّ حلًّا صحيحًا.</p>
+ <figure><img src="img/asg.png" alt=""><figcaption>الشكل 11: الواجب الأول، المحافظة على مستوى خزان.</figcaption></figure>
+ <ol class="steps">
+  <li>ابنِ تصميمك وجرّبه على الوحدة المعروضة. الأخطاء هنا لا تُحسب عليك، فالمعتبر هو الاختبار وحده.</li>
+  <li>انقر <b class="ui">Test my design</b>. يضع البرنامج تصميمك على وحدة جديدة ويعرّضها للاضطرابات نفسها في كل مرة، ثم يبيّن لكل شرط إن كان قد تحقق (achieved) أو كاد يتحقق (just missed) أو لم يتحقق (not achieved)، مع القيمة المقيسة ومنحنى لها.</li>
+  <li>ولكل شرط لم يتحقق يبيّن قسم <b>What went wrong</b> متى حدث الخلل، وبعد أي اضطراب، وماذا كانت الحلقات تفعل حينها.</li>
+  <li>يعرض زر <b class="ui">Watch the test</b> الاختبار نفسه أمامك على الشاشة لترى ما يحدث.</li>
+  <li>عدّل التصميم وأعد الاختبار كلما شئت.</li>
+ </ol>
+ <p>إذا توقفت عن التقدم فانقر <b class="ui">Next hint</b> لتحصل على تلميح واحد في كل مرة. ويفتح <b class="ui">One solution</b> تصميمًا ناجحًا، والنقر عليه مرة أخرى يعيدك إلى تصميمك.</p>
+ <div class="box"><p>نجاح التصميم يعني أنه يحقق شروط الواجب ضمن نماذج LoopLab المبسَّطة، ولا يعني أنه آمن في وحدة حقيقية.</p></div>
+</section>
+
+<section class="chap">
+ <h1>11 الامتحانات</h1>
+ <h2>للطالب</h2>
+ <ol class="steps">
+  <li>انقر <b class="ui">Join exam…</b> في شاشة البداية.</li>
+  <li>اكتب الرمز الذي أعطاك إياه التدريسي، مثل <span class="ltr"><kbd>LOOP-7K2M-Q4R</kbd></span>، ثم افتح ملف الامتحان.</li>
+  <li>اقرأ ما يجب أن تحققه الوحدة وما يُسمح لك بفعله، ثم اكتب اسمك وابدأ.</li>
+  <li>ابنِ تصميمك واختبره إن سمح التدريسي بالاختبار، واشرح تصميمك في لوحة Task.</li>
+  <li>انقر <b class="ui">Finish exam</b>، واحفظ ملف النتيجة وسلّمه.</li>
+ </ol>
+ <p>إذا كان للامتحان وقت محدد فإن الساعة تحسب الزمن الحقيقي منذ البدء، وتستمر في العدّ حتى لو أوقفتَ العملية مؤقتًا أو أغلقتَ البرنامج. وإعادة فتح الامتحان تُكمل المحاولة نفسها.</p>
+ <h2>للتدريسي</h2>
+ <ol class="steps">
+  <li>انقر <b class="ui">Create assignment…</b>. تصبح الوحدة المفتوحة، أو مثال، أو ملف، أو وحدة فارغة، هي وحدة البداية في الامتحان.</li>
+  <li>حدّد الأحداث (Events) التي تجري في الاختبار، والأهداف (Objectives) التي يُحكم عليها، والقيود (Constraints) التي تبيّن ما يجوز للطالب تغييره.</li>
+  <li>انقر <b>Check</b> لاختبار الوحدة كما ستسلّمها للطلبة.</li>
+  <li>أعطِ الطلبة ملف الامتحان ورمزه.</li>
+  <li>افتح ملفات نتائجهم من <b class="ui">Grade results…</b>. وفي مرحلة المراجعة تقرأ شرح كل طالب، ولك أن تغيّر أي حكم.</li>
+ </ol>
+ <div class="box warn"><p>ملفات الامتحان مموَّهة وليست مشفّرة. يكشف الرمز أي ملف جرى تعديله، أما الساعة وقاعدة المحاولة الواحدة فتُحفظان على حاسوب الطالب، ويمكن تجاوزهما بمسح بيانات البرنامج. لذلك يجب أن يكون الامتحان المحتسب بإشراف داخل القاعة.</p></div>
+
+ <h1 style="margin-top:18pt">12 حفظ المشاريع وفتحها</h1>
+ <table>
+  <tr><th>الأمر</th><th>المفتاح</th><th>وظيفته</th></tr>
+  <tr><td><b class="ui">Save</b></td><td class="k"><kbd>Ctrl+S</kbd></td><td>يحفظ المشروع في ملفه، ويسألك عن مكان الحفظ في المرة الأولى.</td></tr>
+  <tr><td><b class="ui">Save As…</b></td><td class="k"><kbd>Ctrl+Shift+S</kbd></td><td>يحفظ المشروع في ملف جديد.</td></tr>
+  <tr><td><b class="ui">Open…</b></td><td class="k"><kbd>Ctrl+O</kbd></td><td>يفتح مشروعًا بامتداد <span class="ltr">.looplab</span> أو <span class="ltr">.json</span>، ومنها مشاريع LoopLab 1.0.</td></tr>
+  <tr><td><b class="ui">Save to library</b></td><td class="k"></td><td>يحفظ المشروع داخل البرنامج على هذا الحاسوب دون ملف.</td></tr>
+  <tr><td><b class="ui">Export a copy…</b></td><td class="k"><kbd>Ctrl+E</kbd></td><td>يكتب نسخة من المشروع دون تغيير مكان حفظه الأصلي.</td></tr>
+ </table>
+ <p>يسألك البرنامج قبل إغلاق مشروع فيه تغييرات غير محفوظة، ويحفظ عملك تلقائيًا احتياطًا؛ فإذا أُغلق فجأة عرضت شاشة البداية استعادة ما حُفظ. لكن الحفظ التلقائي لا يغني عن <b class="ui">Save</b>.</p>
+</section>
+
+<section class="chap">
+ <h1>13 الإعدادات ووحدات القياس</h1>
+ <p>افتح الإعدادات بزر الترس أعلى يمين النافذة، أو بالمفتاحين <kbd>Ctrl+,</kbd>. تضم القائمة الجانبية المجموعات: General وAppearance وWorkspace وSimulation وEngineering وFiles and storage وLearning وExams وKeyboard shortcuts وAbout.</p>
+ <h2>وحدات القياس</h2>
+ <p>من <b class="ui">Settings › Engineering › Units</b> تختار الوحدات التي يعرض بها البرنامج القيم، والتي تُدخل بها القيم أيضًا.</p>
+ <figure class="m"><img src="img/settings_units.png" alt=""><figcaption>الشكل 12: إعدادات وحدات القياس.</figcaption></figure>
+ <table>
+  <tr><th>مجموعة الوحدات</th><th>الضغط</th><th>التدفق</th><th>الحرارة</th></tr>
+  <tr><td>Iraq / metric (الافتراضية)</td><td>bar</td><td>L/s</td><td>°C</td></tr>
+  <tr><td>Metric plant</td><td>bar</td><td>m³/h</td><td>°C</td></tr>
+  <tr><td>Refinery</td><td>kg/cm²</td><td>m³/h</td><td>°C</td></tr>
+  <tr><td>SI with kPa</td><td>kPa</td><td>L/s</td><td>°C</td></tr>
+  <tr><td>Oil field</td><td>psi</td><td>bbl/d</td><td>°F</td></tr>
+ </table>
+ <ul>
+  <li>يمكنك كذلك اختيار وحدة كل كمية على حدة: الضغط، والتدفق، ودرجة الحرارة، والحمل الحراري، والحجم.</li>
+  <li>يُضاف الحرف <b>g</b> إلى وحدة الضغط المقيس نسبةً إلى الضغط الجوي: <span class="ltr">barg</span> و<span class="ltr">psig</span> و<span class="ltr">kg/cm²g</span>، أما فروق الضغط فتُكتب بالوحدة المجردة.</li>
+  <li>يحسب النموذج دائمًا بوحدات bar وL/s و°C وkW، لذلك يعطي المشروع النتائج نفسها مهما كانت وحدات العرض.</li>
+  <li>لا تُحوَّل الوحدات في: منشئ الأحداث، ونصوص الدروس والواجبات، فهي تبقى بوحدات bar وL/s و°C. ويبقى المستوى وفتحة الصمام وخرج المتحكِّم بالنسبة المئوية.</li>
+ </ul>
+ <h2>إعدادات أخرى مفيدة</h2>
+ <ul>
+  <li><b>Appearance:</b> المظهر (system أو light أو dark) وحجم النص. ويبدّل المفتاح <kbd>Ctrl+Shift+L</kbd> المظهر مباشرة.</li>
+  <li><b>Engineering › Displayed precision:</b> زيادة منزلة عشرية واحدة في العرض أو إنقاصها.</li>
+  <li><b>Files and storage:</b> فترة الحفظ التلقائي وعدد الملفات الأخيرة المعروضة.</li>
+  <li><b>Keyboard shortcuts:</b> تغيير أي اختصار.</li>
+ </ul>
+</section>
+
+<section class="chap">
+ <h1>14 اختصارات لوحة المفاتيح</h1>
+ <table>
+  <tr><th>المفتاح</th><th>الأمر</th><th>المفتاح</th><th>الأمر</th></tr>
+  <tr><td class="k"><kbd>Ctrl+N</kbd></td><td>مشروع جديد</td><td class="k"><kbd>F5</kbd></td><td>وضع التشغيل</td></tr>
+  <tr><td class="k"><kbd>Ctrl+O</kbd></td><td>فتح مشروع</td><td class="k"><kbd>F6</kbd></td><td>وضع البناء</td></tr>
+  <tr><td class="k"><kbd>Ctrl+S</kbd></td><td>حفظ</td><td class="k"><kbd>Space</kbd></td><td>تشغيل / إيقاف مؤقت</td></tr>
+  <tr><td class="k"><kbd>Ctrl+Shift+S</kbd></td><td>حفظ باسم جديد</td><td class="k"><kbd>F10</kbd></td><td>تقديم ثانية واحدة</td></tr>
+  <tr><td class="k"><kbd>Ctrl+E</kbd></td><td>تصدير نسخة</td><td class="k"><kbd>Ctrl+R</kbd></td><td>إعادة العملية إلى بدايتها</td></tr>
+  <tr><td class="k"><kbd>Ctrl+Z</kbd></td><td>تراجع</td><td class="k"><kbd>F9</kbd></td><td>لقطة لحالة العملية</td></tr>
+  <tr><td class="k"><kbd>Ctrl+Y</kbd></td><td>إعادة</td><td class="k"><kbd>F8</kbd></td><td>الإقرار بالإنذارات</td></tr>
+  <tr><td class="k"><kbd>Ctrl+C</kbd> / <kbd>Ctrl+V</kbd></td><td>نسخ / لصق</td><td class="k"><kbd>Ctrl+Shift+Up</kbd></td><td>تسريع</td></tr>
+  <tr><td class="k"><kbd>Ctrl+D</kbd></td><td>تكرار المحدَّد</td><td class="k"><kbd>Ctrl+Shift+Down</kbd></td><td>إبطاء</td></tr>
+  <tr><td class="k"><kbd>Delete</kbd></td><td>حذف المحدَّد</td><td class="k"><kbd>Ctrl+0</kbd></td><td>ملاءمة الرسم للنافذة</td></tr>
+  <tr><td class="k"><kbd>F2</kbd></td><td>إعادة تسمية الوسم</td><td class="k"><kbd>Ctrl+wheel</kbd></td><td>تكبير وتصغير</td></tr>
+  <tr><td class="k"><kbd>Ctrl+A</kbd></td><td>تحديد الكل</td><td class="k"><kbd>Ctrl+Shift+P</kbd></td><td>البحث عن الأوامر</td></tr>
+  <tr><td class="k"><kbd>Escape</kbd></td><td>إلغاء التحديد أو الأمر</td><td class="k"><kbd>F1</kbd></td><td>صفحات المساعدة</td></tr>
+  <tr><td class="k"><kbd>Ctrl</kbd> (مع الضغط المستمر)</td><td>إظهار كل المنافذ</td><td class="k"><kbd>Ctrl+,</kbd></td><td>الإعدادات</td></tr>
+ </table>
+ <p>تعرض صفحة <b class="ui">Help › Shortcut reference</b> القائمة الحالية، بما فيها الاختصارات التي غيّرتها.</p>
+
+ <h1 style="margin-top:18pt">15 حدود النموذج الحسابي</h1>
+ <p>يستعمل LoopLab نماذج مبسَّطة صُممت لتعليم التحكم، فاعرف حدودها:</p>
+ <ul>
+  <li>كثافة كل الموائع 1 kg/L، واللزوجة غير ممثَّلة.</li>
+  <li>لا يُمثَّل الغليان والتفحّم في السخانات والأفران إلا إذا فُعّلا من <b class="ui">Model options…</b>، وهما مفعّلان في المشاريع الجديدة.</li>
+  <li>نموذج الأس الهيدروجيني pH مبسَّط: الحوامض الضعيفة والقوية تتصرف بالطريقة نفسها، والمعتبر قيمة pH وحدها.</li>
+  <li>نموذج المفاعل مُتحقَّق منه بمعادلاته وبحسابات مستقلة، لكنه لم يُطابَق مع قياسات من وحدات حقيقية.</li>
+  <li>اجتياز التصميم للاختبار لا يثبت أنه آمن في وحدة حقيقية.</li>
+ </ul>
+ <p>تبيّن صفحات <b class="ui">Help › Documentation</b> (المفتاح <kbd>F1</kbd>) ما هو ممثَّل وما ليس ممثَّلًا في كل جزء.</p>
+</section>
+
+<section class="chap">
+ <h1>16 مشكلات شائعة وحلولها</h1>
+ <table>
+  <tr><th>المشكلة</th><th>الحل</th></tr>
+  <tr><td>تظهر رسالة <span class="ltr">“Windows protected your PC”</span>.</td><td>انقر <b class="ui">More info</b> ثم <b class="ui">Run anyway</b>، وذلك فقط مع نسخة من نور مصطفى.</td></tr>
+  <tr><td>لا يعمل LoopLab.exe من داخل الملف المضغوط.</td><td>فكّ الضغط أولًا (الزر الأيمن ثم <span class="ltr">Extract All…</span>)، ثم شغّل البرنامج من المجلد الناتج.</td></tr>
+  <tr><td>لا يبدأ <b class="ui">Run mode</b>.</td><td>افتح لوحة <b class="ui">Checks</b> وأصلح كل الأخطاء (باللون الأحمر)، ثم اضغط <kbd>F5</kbd> مرة أخرى.</td></tr>
+  <tr><td>يظهر شريط أحمر وتتوقف العملية.</td><td>واجه محرك الحساب حالة مستحيلة فيزيائيًا. اقرأ السبب في الشريط، واضغط <kbd>F6</kbd>، وصحّح الوحدة.</td></tr>
+  <tr><td>المتحكِّم لا يفعل شيئًا.</td><td>تأكد أنه على النمط <b class="ui">AUTO</b> وأن له نقطة ضبط؛ فالمتحكِّم الجديد بلا نقطة ضبط ويكون على MAN.</td></tr>
+  <tr><td>ينفلت المستوى عند تحويل المتحكِّم إلى AUTO.</td><td>اتجاه عمل المتحكِّم خاطئ. بدّله من reverse إلى direct أو العكس (من Properties › Tuning)، أو استخدم <b class="ui">Auto-tune</b>.</td></tr>
+  <tr><td>لا يتصل الأنبوب.</td><td>اسحب من سهم مصمت (منفذ خروج) إلى سهم مفرَّغ (منفذ دخول)، واضغط <kbd>Ctrl</kbd> لإظهار كل المنافذ.</td></tr>
+  <tr><td>يظهر أمر باهتًا.</td><td>لا يمكن تنفيذه الآن، كأن يعمل في وضع البناء فقط. ابحث عنه في <b class="ui">Search commands</b> (<kbd>Ctrl+Shift+P</kbd>) لتعرف السبب.</td></tr>
+  <tr><td>ضاع العمل بعد إغلاق مفاجئ.</td><td>افتح البرنامج من جديد، وستعرض شاشة البداية استعادة العمل المحفوظ تلقائيًا.</td></tr>
+  <tr><td>تظهر القيم بوحدات غير مناسبة.</td><td>من <span class="ltr">Settings › Engineering › Units</span> اختر <b>Iraq / metric</b> لوحدات bar وL/s و°C.</td></tr>
+ </table>
+ <div class="box"><p><b>المساعدة داخل البرنامج:</b> اضغط <kbd>F1</kbd>. صفحات المساعدة مطابقة دائمًا لإصدار البرنامج الذي تستخدمه.</p></div>
+ <p style="margin-top:20pt;color:#5b6675;font-size:9pt">دليل استخدام LoopLab 2.0 · نسخة تجريبية DEMO · الإصدار <span class="ltr">2.0.0-beta.14</span> · © 2026 نور مصطفى (Nour Mustafa). جميع الحقوق محفوظة. خطوط IBM Plex © IBM Corp. بترخيص SIL Open Font License 1.1.</p>
+</section>
+</body>
+</html>

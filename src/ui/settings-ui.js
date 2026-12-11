@@ -18,7 +18,7 @@ const CATS = [["general", "General", "settings"], ["appearance", "Appearance", "
 let cat = "general", filter = "", recording = null, kmsg = "";
 const SEG = (k, opts) => `<div class="segw" data-set="${k}">${opts.map(([v, l]) => `<button data-v="${v}"${settings.get(k) === v ? ' class="on"' : ""}>${l}</button>`).join("")}</div>`;
 const SWT = k => `<button class="sw${settings.get(k) ? " on" : ""}" data-sw-set="${k}" role="switch" aria-checked="${!!settings.get(k)}" aria-label="${k}"></button>`;
-const row = (t, d, c) => `<div class="srow"><div><b>${t}</b>${d ? `<span>${d}</span>` : ""}</div>${c}</div>`;
+const row = (t, d, c, cls) => `<div class="srow${cls ? " " + cls : ""}"><div><b>${t}</b>${d ? `<span>${d}</span>` : ""}</div>${c}</div>`;
 
 function body() {
  switch (cat) {
@@ -49,7 +49,7 @@ function body() {
    row("Pause when a trip or ESD activates", "In Run mode, the clock stops so you can look at what happened.", SWT("pauseOnTrip")) +
    row("Alarm horn", "Sound while there are new alarms. Acknowledge or Silence stops it.", SWT("alarmSound"));
   case "engineering": { const U = (k, t, d) => row(t, d, SEG(k, Object.entries(UNITS[k]).map(([v, [l]]) => [v, l])));
-   return `<h3 class="ssub">Units</h3>` + row("Set of units", `What LoopLab shows and what you type in. The model always calculates in L/s, bar, °C and kW, so projects, lessons and exams are the same in any unit. Default: bar, L/s, °C.${settings.get("units") === "custom" ? " Now: your own choice below." : ""}`, SEG("units", Object.entries(PRESETS).map(([k, p]) => [k, p.l]))) +
+   return `<h3 class="ssub">Units</h3>` + row("Set of units", `What LoopLab shows and what you type in. The model always calculates in L/s, bar, °C and kW, so projects, lessons and exams are the same in any unit. Default: bar, L/s, °C.${settings.get("units") === "custom" ? " Now: your own choice below." : ""}`, SEG("units", Object.entries(PRESETS).map(([k, p]) => [k, p.l])), "stk") +
    U("uPres", "Pressure", "Gauge pressure shows g (barg, psig, kg/cm²g); differences and pump head show the plain unit.") +
    U("uFlow", "Flow", "Volume flow. Every fluid is taken as 1 kg per litre.") +
    U("uTemp", "Temperature", "") +

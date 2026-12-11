@@ -2,6 +2,12 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.14 (2026-12-11)
+
+- User manuals in English and Arabic (docs/manual, PDF with screenshots, marked DEMO). The Arabic one is written in Arabic, not translated. Both are in the zip next to LoopLab.exe.
+- Settings › Engineering › Units: the row "Set of units" squeezed its description to one word per line; the choices now sit under the description.
+- The fluid notes said phase change is not modelled; they now say water boils in heaters and furnaces (Model options, on in new projects) and other fluids do not boil or freeze.
+
 ### Test release 2.0.0-beta.13 (2026-12-11)
 
 ### Display units

@@ -1,0 +1,61 @@
+/* Copyright (c) 2026 Nour Mustafa. All rights reserved.
+   Print style of the LoopLab user manuals (English and Arabic). Rendered to PDF with Edge (print, A4, background graphics on). */
+@font-face{font-family:"Plex";src:url(../../assets/fonts/plex-sans-400-latin.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Plex";src:url(../../assets/fonts/plex-sans-500-latin.woff2) format("woff2");font-weight:500}
+@font-face{font-family:"Plex";src:url(../../assets/fonts/plex-sans-600-latin.woff2) format("woff2");font-weight:600}
+@font-face{font-family:"PlexMono";src:url(../../assets/fonts/plex-mono-500-latin.woff2) format("woff2")}
+:root{--blue:#0b63c5;--ink:#1b2430;--mute:#5b6675;--line:#d5dbe3;--soft:#eef3f9;--warn:#a34b00}
+@page{size:A4;margin:18mm 17mm 20mm 17mm;
+ @bottom-left{content:"LoopLab 2.0 · DEMO";font:9pt "Plex","Segoe UI";color:#8a94a3}
+ @bottom-right{content:counter(page);font:9pt "Plex","Segoe UI";color:#8a94a3}}
+@page :first{@bottom-left{content:none}@bottom-right{content:none}}
+*{box-sizing:border-box}
+html{font:10.5pt/1.55 "Plex","Segoe UI",Tahoma,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0}
+[dir=rtl] html,html[dir=rtl]{font-size:11.5pt;line-height:1.75}
+h1{font-size:19pt;font-weight:600;color:var(--blue);margin:0 0 8pt;padding-top:2pt;break-after:avoid}
+h2{font-size:13pt;font-weight:600;margin:16pt 0 5pt;break-after:avoid}
+h3{font-size:11pt;font-weight:600;margin:11pt 0 3pt;break-after:avoid}
+p{margin:0 0 7pt}
+ul,ol{margin:0 0 8pt;padding-inline-start:18pt}
+li{margin:2pt 0}
+.chap{break-before:page}
+.chap:not(:has(> h1:first-child)){break-before:auto}
+.chap:not(:has(> h1:first-child))>:first-child{margin-top:12pt!important}
+b.ui,.ui{font-weight:600;color:#0a4f9e;unicode-bidi:isolate}
+html[dir=rtl] .ui{font-family:"Plex","Segoe UI",sans-serif}
+html[dir=rtl] h1,html[dir=rtl] h2,html[dir=rtl] h3{font-weight:700}
+html[dir=rtl] .cover .logo{direction:ltr;text-align:right}
+html[dir=rtl] .cover .demo{align-self:flex-start}
+kbd{font:9pt "PlexMono",Consolas,monospace;border:1px solid #b9c2ce;border-bottom-width:2px;border-radius:3px;padding:0 4pt;background:#f7f9fc;white-space:nowrap;unicode-bidi:isolate;direction:ltr;display:inline-block}
+.ltr{direction:ltr;unicode-bidi:isolate}
+figure{margin:2pt 0 12pt;padding-top:8pt;break-inside:avoid}
+figure img{display:block;max-width:100%;border:1px solid var(--line);border-radius:4px;margin:0 auto}
+figure.s img{max-width:60%}figure.m img{max-width:80%}figure.xs img{max-width:42%}
+figcaption{font-size:9pt;color:var(--mute);margin-top:4pt;text-align:center}
+.shot{position:relative;break-inside:avoid;display:block;contain:layout}
+.shot .n{position:absolute;width:15pt;height:15pt;margin:-7.5pt 0 0 -7.5pt;border-radius:50%;background:#e8590c;color:#fff;font:600 8.5pt/15pt "Plex","Segoe UI";text-align:center;box-shadow:0 0 0 2pt #fff;direction:ltr}
+table{border-collapse:collapse;width:100%;margin:4pt 0 10pt;break-inside:avoid;font-size:10pt}
+th,td{border-bottom:1px solid var(--line);padding:4pt 6pt;text-align:start;vertical-align:top}
+th{background:var(--soft);font-weight:600}
+td.k{white-space:nowrap;width:1%}
+.box{border:1px solid var(--line);border-inline-start:4pt solid var(--blue);background:var(--soft);padding:7pt 10pt;margin:8pt 0 10pt;break-inside:avoid}
+.box.warn{border-inline-start-color:var(--warn);background:#fff5eb}
+.box p:last-child,.box ul:last-child{margin-bottom:0}
+.steps>li{margin:4pt 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12pt;align-items:start}
+.wm{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:9}
+.wm span{transform:rotate(-35deg);font:600 120pt "Plex","Segoe UI";color:rgba(11,99,197,.06);letter-spacing:8pt;direction:ltr}
+/* cover */
+.cover{height:257mm;display:flex;flex-direction:column}
+.cover .logo{font:500 40pt "Plex";letter-spacing:-.5pt;direction:ltr;text-align:start;margin-top:30mm}
+.cover .logo i{font-style:normal;color:var(--blue)}
+.cover .t{font-size:24pt;font-weight:600;margin:10mm 0 2mm}
+.cover .st{font-size:13pt;color:var(--mute)}
+.cover .demo{margin-top:14mm;align-self:flex-start;border:2.5pt solid #e8590c;color:#e8590c;font:600 26pt "Plex","Segoe UI";padding:3mm 9mm;letter-spacing:4pt;border-radius:4pt}
+.cover .demo small{display:block;font-size:11pt;letter-spacing:0;font-weight:500;margin-top:1mm}
+.cover .foot{margin-top:auto;font-size:9.5pt;color:var(--mute);border-top:1px solid var(--line);padding-top:4mm}
+.toc{columns:2;column-gap:14mm;padding:0;list-style:none;margin:0}
+.toc li{break-inside:avoid;margin:3pt 0}
+.toc b{display:inline-block;min-width:16pt;color:var(--blue)}
+.flow{display:block;margin:6pt auto 4pt;max-width:100%}
