@@ -168,7 +168,7 @@ function build(d) {
   notes: ["Defined by the user. LoopLab checked the atoms, the units and the ranges of the numbers, not the numbers themselves.", `Source given: ${src}.`] };
  return { R }
 }
-export const reactionOf = u => !u || u.type !== "cstr" || !u.p.rx ? null : u.p.rx === "user" ? userReaction(u.p.rxd).R || null : Object.hasOwn(REACTIONS, u.p.rx) ? REACTIONS[u.p.rx] : null;
+export const reactionOf = u => !u || (u.type !== "cstr" && u.type !== "pfr") || !u.p.rx ? null : u.p.rx === "user" ? userReaction(u.p.rxd).R || null : Object.hasOwn(REACTIONS, u.p.rx) ? REACTIONS[u.p.rx] : null;
 /** Substances of a reaction that are tracked, reactants first. */
 export function speciesOf(R) { const s = new Set([R.key]); if (R.with) s.add(R.with); s.add(R.want); for (const q of R.steps) for (const k in q.nu) if (k !== SOLVENT.key) s.add(k); return [...s] }
 /** Reactions a substance takes part in. */

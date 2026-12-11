@@ -101,7 +101,7 @@ export function addSensor(it,A,S){const I=ITEMS[it],k=I.p.k,c=sensorTargets(k);i
   if(u.p.sw&&u.p.v==="L"){u.p.h=80;u.p.l=null}done(u)};
  if(tgt)return make(tgt);
  startPick(`Tap what ${I.l.toLowerCase()} measures`,o=>o.u?c.some(x=>x.kind==="unit"&&x.u.id===o.u.id):o.s?st.some(x=>x.s.id===o.s.id):false,o=>make(o.u?{kind:"unit",u:o.u}:{kind:"stream",s:o.s}))}
-export const pvOK=u=>u&&(u.type==="tx"&&!u.p.ind||u.type==="diff"||u.type==="sel"||u.type==="ll")&&!ui.fs.signals.some(g=>g.a[0]===u.id&&unitBy(ui.fs,g.b[0])&&unitBy(ui.fs,g.b[0]).type==="pid"&&g.b[1]==="pv");
+export const pvOK=u=>u&&(u.type==="tx"&&!u.p.ind||u.type==="diff"||u.type==="sel"||u.type==="ll"||u.type==="dead"||u.type==="rlim")&&!ui.fs.signals.some(g=>g.a[0]===u.id&&unitBy(ui.fs,g.b[0])&&unitBy(ui.fs,g.b[0]).type==="pid"&&g.b[1]==="pv");
 export function pickFinal(kind,self,prompt,ok,cancel){const all=[];for(const u of ui.fs.units)for(const n of finalPorts(u,kind,self))all.push({u,n});
  if(!all.length){toast(kind==="ts"?"Add a valve, pump or heater first":"Add a valve or heater first","w");if(cancel)cancel();return}
  if(all.length===1)return ok(all[0]);

@@ -5,8 +5,10 @@
 import * as valve from "./valve.js";
 import * as tank from "./tank.js";
 import * as column from "./column.js";
+import * as pfr from "./pfr.js";
+import * as ctower from "./ctower.js";
 
-const MODULES = Object.freeze({ valve, tank, column });
+const MODULES = Object.freeze({ valve, tank, column, pfr, ctower });
 
 /** The module of an equipment type, or null. */
 export const equip = type => Object.hasOwn(MODULES, type) ? MODULES[type] : null;

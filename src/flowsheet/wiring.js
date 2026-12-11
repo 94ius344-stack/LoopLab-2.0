@@ -12,7 +12,7 @@ export const portLabel = (u, p) => p.k !== "s" ? (u.type === "cstr" && p.n === "
 
 const inputOf = (fs, u, n) => { const g = fs.signals.find(x => x.b[0] === u.id && x.b[1] === n); return g ? unitBy(fs, g.a[0]) : null };
 /* Does the signal of this block carry a measurement (and not a controller output)? */
-function measures(fs, u, depth = 0) { if (!u || depth > 6) return false; if (u.type === "tx" || u.type === "diff") return true; return ["sel", "ll", "gain", "sum"].includes(u.type) && ["in", "a"].some(n => measures(fs, inputOf(fs, u, n), depth + 1)) }
+function measures(fs, u, depth = 0) { if (!u || depth > 6) return false; if (u.type === "tx" || u.type === "diff") return true; return ["sel", "ll", "gain", "sum", "dead", "rlim"].includes(u.type) && ["in", "a"].some(n => measures(fs, inputOf(fs, u, n), depth + 1)) }
 const MOVE = ["op", "q", "sp", "r", "in", "a", "b"];
 /** Inputs that make sense for the signal of a unit, best first. */
 export function wants(fs, src) {
@@ -56,4 +56,4 @@ export function resolveDrop(fs, c, u, hit, w, why) {
  return { why: no || (ports(u).some(p => p.k === "s") ? `${u.tag} has no free input that fits this signal` : `${u.tag} has no signal connection`) }
 }
 /** Ports of a control block that still wait for a connection. They are shown without being asked for. */
-export function openPorts(fs, u) { if (!["pid", "sum", "gain", "ratio", "split", "diff", "sel", "ll", "logic", "trip"].includes(u.type)) return []; return ports(u).filter(p => !(u.type === "pid" && p.n === "sp") && !(u.type === "ratio" && p.n === "r") && !(u.type === "logic" && p.n === "b" && u.p.fn === "NOT") && !used(fs, u, p)) }
+export function openPorts(fs, u) { if (!["pid", "sum", "gain", "ratio", "split", "diff", "sel", "ll", "logic", "trip", "dead", "rlim", "onoff"].includes(u.type)) return []; return ports(u).filter(p => !(u.type === "pid" && p.n === "sp") && !(u.type === "ratio" && p.n === "r") && !(u.type === "logic" && p.n === "b" && u.p.fn === "NOT") && !used(fs, u, p)) }

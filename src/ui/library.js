@@ -7,7 +7,7 @@ export const ITEMS={
  /* steam, cw and chem:* are no longer in the palette (every source is a material stream); kept for old shortcuts and scripts */
  steam:{t:"feed",p:{mode:"P",P:10,T:180,pre:"STM",ico:"STM"},l:"Steam"},cw:{t:"feed",p:{mode:"P",P:4,T:25,pre:"CWS",ico:"CW"},l:"Cool. water"},
  flare:{t:"product",p:{P:0,dest:"flare",pre:"FLR",ico:"FLR"},l:"Flare"},drain:{t:"product",p:{P:0,dest:"drain",pre:"DRN",ico:"DRN"},l:"Drain"},
- tank:{t:"tank",l:"Tank"},reactor:{t:"tank",p:{style:"reactor",heater:true,Qmax:1500},l:"Heated tank"},cstr:{t:"cstr",l:"Reactor"},htank:{t:"tank",p:{shape:"h",height:2,len:5},l:"Horizontal tank"},stank:{t:"tank",p:{shape:"s",height:3},l:"Spherical tank"},ctank:{t:"tank",p:{shape:"c",area:1,height:2.5,hc:0.8},l:"Cone-bottom tank"},btank:{t:"tank",p:{closed:true,Pb:0.2},l:"Closed tank, gas blanket"},column:{t:"column",l:"Distillation column"},
+ tank:{t:"tank",l:"Tank"},reactor:{t:"tank",p:{style:"reactor",heater:true,Qmax:1500},l:"Heated tank"},cstr:{t:"cstr",l:"Reactor"},pfr:{t:"pfr",l:"Tubular reactor (PFR)"},ctower:{t:"ctower",l:"Cooling tower"},htank:{t:"tank",p:{shape:"h",height:2,len:5},l:"Horizontal tank"},stank:{t:"tank",p:{shape:"s",height:3},l:"Spherical tank"},ctank:{t:"tank",p:{shape:"c",area:1,height:2.5,hc:0.8},l:"Cone-bottom tank"},btank:{t:"tank",p:{closed:true,Pb:0.2},l:"Closed tank, gas blanket"},column:{t:"column",l:"Distillation column"},
  drum:{t:"drum",l:"Drum"},bullet:{t:"drum",p:{style:"h"},l:"Bullet"},sphere:{t:"drum",p:{style:"s",pre:"SP"},l:"Sphere"},
  mixer:{t:"mixer",l:"Mixer"},splitter:{t:"splitter",l:"Tee"},filter:{t:"filter",l:"Strainer"},
  valve:{t:"valve",l:"Control valve"},bfly:{t:"valve",p:{st:"butterfly",ch:"eq"},l:"Butterfly"},xv:{t:"valve",p:{st:"xv",open:100,pre:"XV"},l:"On/off"},
@@ -24,7 +24,7 @@ export const ITEMS={
  lsw:{t:"tx",p:{k:"LT",sw:true,pre:"LSH",h:80},l:"Level switch"},psw:{t:"tx",p:{k:"PT",sw:true,pre:"PSH"},l:"Pressure switch"},tsw:{t:"tx",p:{k:"TT",sw:true,pre:"TSH"},l:"Temperature switch"},fsw:{t:"tx",p:{k:"FT",sw:true,pre:"FSL"},l:"Flow switch"},
  pg:{t:"tx",p:{k:"PT",ind:true,pre:"PI"},l:"Pressure gauge"},tg:{t:"tx",p:{k:"TT",ind:true,pre:"TI"},l:"Temperature gauge"},lg:{t:"tx",p:{k:"LT",ind:true,pre:"LG"},l:"Level glass"},
  pid:{t:"pid",l:"PID"},hic:{t:"hic",l:"Hand station"},ratio:{t:"ratio",l:"Ratio"},sum:{t:"sum",l:"Sum/bias"},gain:{t:"gain",l:"Gain"},split:{t:"split",l:"Split range"},
- hs:{t:"sel",p:{fn:"HS"},l:"High select"},ls:{t:"sel",p:{fn:"LS"},l:"Low select"},ll:{t:"ll",l:"Lead-lag"},diff:{t:"diff",l:"Difference"},
+ hs:{t:"sel",p:{fn:"HS"},l:"High select"},ls:{t:"sel",p:{fn:"LS"},l:"Low select"},ll:{t:"ll",l:"Lead-lag"},dead:{t:"dead",l:"Dead time"},rlim:{t:"rlim",l:"Rate limiter"},wave:{t:"wave",l:"Signal generator"},onoff:{t:"onoff",l:"On/off controller"},diff:{t:"diff",l:"Difference"},
  /* process logic: an interlock compares a measurement with a limit, logic blocks combine on/off signals */
  ilk:{t:"trip",p:{role:"ilk",latch:false,dir:"<",lim:20,pre:"I"},l:"Interlock"},and:{t:"logic",p:{fn:"AND"},l:"AND"},or:{t:"logic",p:{fn:"OR"},l:"OR"},not:{t:"logic",p:{fn:"NOT"},l:"NOT"},latch:{t:"logic",p:{fn:"LATCH"},l:"Latch"},delay:{t:"logic",p:{fn:"DLY",ton:5},l:"Delay"},
  /* drawing only */
@@ -33,10 +33,10 @@ export const ITEMS={
 for(const[k,c]of Object.entries(CHEMICALS))ITEMS["chem:"+k]={t:"feed",p:{mode:"P",P:3,pH:c.pH,cp:c.cp,T:c.T,chem:k,pre:c.pre,ico:c.ico,...(c.comp?{comp:c.comp}:{})},l:c.s};
 Object.assign(ITEMS,{fuelgas:{t:"feed",p:{mode:"P",P:3,T:20,chem:"natgas",cp:CHEMICALS.natgas.cp,pH:7,pre:"FG",ico:"FG"},l:"Fuel gas"},fueloil:{t:"feed",p:{mode:"P",P:5,T:40,chem:"oil",cp:CHEMICALS.oil.cp,pH:7,pre:"FO",ico:"FO"},l:"Fuel oil"}});
 Object.assign(ITEMS,{dose:{t:"pump",p:{st:"pd",Fpd:2,pre:"P"},l:"Dosing pump"},mixtank:{t:"tank",p:{style:"reactor",heater:false,pre:"TK"},l:"Mix tank"},phc:{t:"pid",p:{pre:"AIC"},l:"pH ctrl"}});
-export const SECTIONS=[["STREAMS",["feed","product","flare","drain"]],["VESSELS",["tank","htank","stank","ctank","btank","reactor","mixtank","cstr","column","drum","bullet","sphere"]],
+export const SECTIONS=[["STREAMS",["feed","product","flare","drain"]],["VESSELS",["tank","htank","stank","ctank","btank","reactor","mixtank","cstr","pfr","column","ctower","drum","bullet","sphere"]],
  ["VALVES",["valve","bfly","xv","globe","gate","ball","plug","diaph","needle","check","orifice","filter"]],["MOVERS",["pump","pdpump","dose","comp","blower"]],
  ["HEAT",["hx","plate","heater","steamh","cooler","aircool","furnace"]],["SAFETY",["psv","rd","bpr","prv","trip","esd"]],
- ["SENSORS",["tx:FT","tx:LT","tx:PT","tx:TT","tx:pH","tx:c","tx:x","lsw","psw","tsw","fsw","pg","tg","lg"]],["CONTROL",["pid","phc","hic","ratio","sum","gain","split","hs","ls","ll","diff","ilk","and","or","not","latch","delay"]],["DRAWING",["note","area","arrow","gen"]],["PIPING",["splitter","mixer"]],["FUEL",["fuelgas","fueloil"]]];
+ ["SENSORS",["tx:FT","tx:LT","tx:PT","tx:TT","tx:pH","tx:c","tx:x","lsw","psw","tsw","fsw","pg","tg","lg"]],["CONTROL",["pid","phc","hic","ratio","sum","gain","split","hs","ls","ll","dead","rlim","wave","onoff","diff","ilk","and","or","not","latch","delay"]],["DRAWING",["note","area","arrow","gen"]],["PIPING",["splitter","mixer"]],["FUEL",["fuelgas","fueloil"]]];
 /* Order in which the groups are shown. Commands and shortcuts use the index, so a new group goes at the end of SECTIONS. */
 export const SHOWN=[0,10,1,9,2,3,4,5,6,7,8];
 /* add-next buttons, by unit type: [label, action] */

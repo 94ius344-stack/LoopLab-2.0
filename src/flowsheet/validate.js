@@ -34,6 +34,9 @@ export function validate(fs, cmp) {
   }
   if (["sum", "gain", "ratio", "split", "diff"].includes(u.type)) { const ins = T.ports.filter(p => p[4] === "in" && p[0] !== "r" && p[0] !== "b"); if (ins.some(p => !hs(p[0]))) E("err", "input open"); if (!T.ports.some(p => p[4] === "out" && hs(p[0]))) E("warn", "output unused") }
   if (u.type === "logic") { if (!hs("a")) E("err", "input open"); else if (!hs("b") && (u.p.fn === "AND" || u.p.fn === "LATCH")) E("warn", u.p.fn === "AND" ? "second input open, never true" : "no reset input"); if (!hs("out")) E("warn", "output unused") }
+  if (u.type === "dead" || u.type === "rlim") { if (!hs("in")) E("err", "input open"); if (!hs("out")) E("warn", "output unused") }
+  if (u.type === "wave" && !hs("out")) E("warn", "output unused");
+  if (u.type === "onoff") { if (!hs("pv")) E("err", "no PV"); if (!hs("out")) E("err", "no output"); if (hs("pv") && (u.p.sp === null || u.p.sp === undefined)) E("warn", "no set point entered") }
   if (u.type === "trip") { if (!hs("in")) E("err", "no sensor"); if (!hs("out")) E("err", "no target") }
   if (u.type === "valve" && !hs("op") && u.p.open <= 0) E("info", "closed")
  }

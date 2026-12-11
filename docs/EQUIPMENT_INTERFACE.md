@@ -30,6 +30,7 @@ instead of testing `u.type` in many places.
 | `actuate(u, c)` | `core/simulation.js` actuate | Reads signals, faults and utilities; sets position, speed or duty. `c` = `{ cmp, fs, dt, dyn, noAir, noPower, noCw, sig(u, port), auto(u) }`. |
 | `restrict(e, g)` | `physics/flow-solver.js` conductances | Inline element: its flow coefficient G (L/s at 1 bar); 0 or less closes the line. |
 | `drop(e, F, g)` | `physics/streams.js` | Inline element: pressure drop at flow F, bar. |
+| `through(e, g, pr, pass, dt, pm, sp)` | `physics/streams.js` propagate, after `drop` | Inline element with a holdup of its own (tubular reactor): changes `pr`, the liquid passing through, to what leaves it; on pass 2 it moves its own state on by `dt`. |
 | `pOut(u, g)` | `physics/flow-solver.js` PA | Node: pressure at the start of a segment leaving it, bar(a). |
 | `pIn(u, g)` | `physics/flow-solver.js` PB | Node: pressure at the end of a segment entering it, bar(a). |
 | `avail(u, port)` | `physics/flow-solver.js` balanceFlows | Node with a separate holdup behind each outlet (column): litres that outlet can give in this step. |

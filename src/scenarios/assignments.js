@@ -458,7 +458,7 @@ function level(f, tank, valve, x, y) { const t = tx(f, x, y, "LT-510", "L", T(f,
 export function assignmentSheet(d, solved) { const f = newSheet(d.title); f.model = { hyd: "sqrt", pH: "smooth", dyn: true }; d.plant(f); if (solved) d.solve(f); return f }
 /** Process equipment stays as designed (it may be operated); instruments, controllers and signals are the student's. */
 function policy(d) { const lock = d.lock || [], keep = assignmentSheet(d).units.filter(u => !SIGNAL.has(u.type) && !lock.includes(u.tag)).map(u => u.tag); return { ops: OPS, add: d.equip ? ["inst", "ctl", "aux"] : ["inst", "ctl"], maint: false, lock, see: true, edit: true, ...(d.equip ? { pipes: true } : {}), keep: [...keep, ...(d.keep || [])] } }
-const SIGNAL = new Set(["tx", "pid", "hic", "sum", "gain", "ratio", "split", "diff", "sel", "ll", "trip", "esd", "logic"]);
+const SIGNAL = new Set(["tx", "pid", "hic", "sum", "gain", "ratio", "split", "diff", "sel", "ll", "trip", "esd", "logic", "dead", "rlim", "wave", "onoff"]);
 /** The parts of the text, in the order in which they are read. */
 export const PARTS = [["goal", "Goal"], ["given", "Given"], ["task", "Your task"], ["test", "In the test"]];
 export const briefOf = d => PARTS.map(([k, l]) => `${l}: ${d[k]}`).join("\n\n");

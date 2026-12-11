@@ -58,7 +58,7 @@ const STATE_OP = { I: "op", shed: "mode", tr: "safety" };
 /** Operation key behind a parameter (w "p") or state field (w "s") of a unit type; null = design value. */
 export const opOf = (type, f, w = "p") => w === "s" ? STATE_OP[f] || null : (F[type] && F[type][f]) || null;
 
-const INST = ["tx"], CTL = ["pid", "hic", "sum", "gain", "ratio", "split", "diff", "sel", "ll", "trip", "esd", "logic"], PLANT = ["tank", "cstr", "drum", "feed", "product"];
+const INST = ["tx"], CTL = ["pid", "hic", "sum", "gain", "ratio", "split", "diff", "sel", "ll", "trip", "esd", "logic", "dead", "rlim", "wave", "onoff"], PLANT = ["tank", "cstr", "drum", "feed", "product"];
 export const addGroup = type => INST.includes(type) ? "inst" : CTL.includes(type) ? "ctl" : PLANT.includes(type) ? "plant" : "aux";
 
 const no = what => `${what} is not allowed in this scenario`;

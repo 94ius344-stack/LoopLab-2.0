@@ -58,7 +58,7 @@ export function info(cmp, u, depth) {
  if (u.type === "diff") { const a = info(cmp, srcOf(cmp, u, "a"), depth); return { lo: 0, hi: a.hi - a.lo, u: a.u, l: a.l + "D", d: a.d } }
  if (u.type === "ratio") return info(cmp, srcOf(cmp, u, "in"), depth);
  if (u.type === "sum") return info(cmp, srcOf(cmp, u, "a"), depth);
- if (u.type === "gain") return info(cmp, srcOf(cmp, u, "in"), depth);
+ if (u.type === "gain" || u.type === "dead" || u.type === "rlim") return info(cmp, srcOf(cmp, u, "in"), depth);
  return { lo: 0, hi: 100, u: "%", l: "X", d: 1 }
 }
 export const toPct = (i, v) => (v - i.lo) / (i.hi - i.lo) * 100, fromPct = (i, p) => i.lo + p / 100 * (i.hi - i.lo);

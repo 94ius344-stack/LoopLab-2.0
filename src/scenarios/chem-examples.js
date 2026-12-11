@@ -64,5 +64,22 @@ export const CHEM_SCN = [
    { l: "Reflux 15 %", f: fs => set(fs, "T-101", "rr", 15) },
    { l: "Reflux 40 % (more than the vapour)", f: fs => set(fs, "T-101", "rr", 40) },
    { l: "Condenser cooling 20 %", f: fs => set(fs, "T-101", "qc", 20) },
-   { l: "Tray SP 99 °C", f: fs => set(fs, "TIC-104", "sp", 99) }] } }
+   { l: "Tray SP 99 °C", f: fs => set(fs, "TIC-104", "sp", 99) }] } },
+ { id: "pfr", kind: "REACTION", title: "Tubular reactor with a hot spot",
+  build() {
+   const f = newSheet("Tubular reactor with a hot spot"); f.model = { hyd: "sqrt", pH: "eq", dyn: true, boil: true };
+   const fd = addUnit(f, "feed", 80, 300, { mode: "F", F: 0.05, T: 20, comp: "s2o3:0.2;h2o2:0.4" }, "Feed");
+   const r = addUnit(f, "pfr", 330, 300, { rx: "thio", N: 20, L: 12, d: 0.08, U: 1, cw: 50, Fcmax: 0.25, Tcw: 20 }, "R-101"), q = addUnit(f, "product", 600, 300, {}, "Product");
+   addStream(f, fd, "out", r, "in"); const s = addStream(f, r, "out", q, "in");
+   const tt = addUnit(f, "tx", 330, 160, { k: "TT", v: "T", lo: 0, hi: 100, h: 45, hh: 55 }, "TT-101"); att(tt, r);
+   const to = addUnit(f, "tx", 470, 200, { k: "TT", v: "T", lo: 0, hi: 100 }, "TT-102"); att(to, s);
+   const tc = addUnit(f, "pid", 200, 140, { sp: 40, kc: 3, ti: 120, action: "direct", op: 50 }, "TIC-101");
+   addSignal(f, tt, "out", tc, "pv"); addSignal(f, tc, "op", r, "cw");
+   f.trend = [tt.id, to.id]; return f },
+  lesson: { exps: [
+   { l: "Feed richer (0.3 mol/L)", f: fs => set(fs, "Feed", "comp", "s2o3:0.3;h2o2:0.6") },
+   { l: "Feed 0.08 L/s", f: fs => set(fs, "Feed", "F", 0.08) },
+   { l: "Feed warmer (35 °C)", f: fs => set(fs, "Feed", "T", 35) },
+   { l: "Cooling water warmer (30 °C)", f: fs => set(fs, "R-101", "Tcw", 30) },
+   { l: "Hot spot SP 35 °C", f: fs => set(fs, "TIC-101", "sp", 35) }] } }
 ];

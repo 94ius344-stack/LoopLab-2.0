@@ -16,11 +16,13 @@ import { equip } from "../equipment/registry.js";
 export function measure(cmp, u) {
  const id = u.p.tg; if (!id) return undefined; const v = u.p.v, ck = concKey(v);
  { const t = cmp.U[id]; if (t && t.type === "column") return equip("column").read(t, ck ? "c:" + ck : v, u.p.at || (v === "L" ? "bot" : "top"), cmp.model && cmp.model.pH) }   // where on the column: u.p.at
- if (ck) { const o = cmp.S[id] || cmp.U[id]; return !o || (cmp.U[id] && !["tank", "cstr"].includes(o.type) && TYPES[o.type].node !== "junc") ? undefined : o.s.cq && o.s.cq[ck] || 0 }
+ if (ck) { const o = cmp.S[id] || cmp.U[id]; return !o || (cmp.U[id] && !["tank", "cstr", "ctower"].includes(o.type) && TYPES[o.type].node !== "junc") ? undefined : o.s.cq && o.s.cq[ck] || 0 }
  const s = cmp.S[id]; if (s) { const z = s.s; return v === "F" ? z.F : v === "T" ? z.T : v === "P" ? z.P - PATM : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : undefined }
  const t = cmp.U[id]; if (!t) return undefined; const z = t.s;
  // tank pressure = hydrostatic head at the bottom: 0.0981 bar per metre of water
  if (t.type === "tank") { const L = levelOf(t); return v === "L" ? L : v === "T" ? z.T : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : v === "P" ? (t.p.closed ? t.p.Pb : 0) + (t.p.shape && t.p.shape !== "v" ? 0.0981 * depthOf(t) : 0.0981 * z.V / (t.p.area * 1000)) : undefined }   // P: at the bottom, gas blanket included
+ if (t.type === "pfr") return v === "T" ? z.Tmax : undefined;   // multipoint thermocouple along the tube: the hottest point
+ if (t.type === "ctower") return v === "L" ? z.lvl : v === "T" ? z.T : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : v === "P" ? 0.0981 * z.V / (t.p.area * 1000) : undefined;   // in the basin
  if (t.type === "cstr") return v === "L" ? z.V / vmax(t) * 100 : v === "T" ? z.T : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : v === "P" ? t.p.Pg : undefined;   // in the stirred liquid; P in the gas space
  if (t.type === "drum" || TYPES[t.type].node === "junc") return v === "P" ? z.P - PATM : v === "T" ? z.T : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : undefined;
  return undefined
@@ -64,13 +66,13 @@ export function autoRange(cmp, u) {
 }
 /** What a transmitter kind can be attached to. */
 export function targetsFor(fs, kind, v) {
-const out = []; const tanks = t => t.type === "tank" || t.type === "cstr" || t.type === "column", drums = t => t.type === "drum", juncs = t => TYPES[t.type].node === "junc";
+const out = []; const tanks = t => t.type === "tank" || t.type === "cstr" || t.type === "column" || t.type === "ctower", drums = t => t.type === "drum", juncs = t => TYPES[t.type].node === "junc";
  const addU = f => fs.units.filter(f).forEach(u => out.push({ kind: "unit", u }));
  const addS = () => fs.streams.forEach(s => out.push({ kind: "stream", s }));
  if (kind === "FT") addS();
  else if (kind === "LT") addU(tanks);
  else if (kind === "PT") { addU(drums); addU(tanks); addU(juncs); addS() }
- else if (kind === "TT") { addU(tanks); addU(drums); addS() }
+ else if (kind === "TT") { addU(tanks); addU(drums); addU(t => t.type === "pfr"); addS() }
  else if (kind === "AT") { addU(tanks); addS() }
  return out
 }

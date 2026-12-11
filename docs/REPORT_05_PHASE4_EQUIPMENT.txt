@@ -1,0 +1,94 @@
+LOOPLAB 2.0: REPORT 5 OF THE NIGHT WORK - PHASE 4, EQUIPMENT
+© 2026 Nour Mustafa. All rights reserved.
+Date: 11 December 2026. Version in progress: 2.0.0-beta.15.
+
+
+1. HOW THE LIST WAS CHOSEN
+
+LoopLab's library was compared with the kinds of equipment and blocks that process simulators (for example DWSIM and
+Aspen HYSYS Dynamics) and control block sets (Simulink, DCS function blocks) commonly offer. Six items that a
+process-control trainee meets in most courses were missing. All six were built with full models. The table with the
+reasons is in docs/EQUIPMENT_MODELS_BETA15.md.
+
+What LoopLab already does better than most of those tools for training: faults on any unit, events and assignments,
+the "why" explanations, exams, alarms, the free sandbox, and it runs offline with no licence.
+
+
+2. WHAT WAS BUILT
+
+Vessels group:
+- Tubular reactor (PFR). Sits in a line. Same 6 rate reactions as the stirred reactor, plus your own reactions.
+  Cooling-water shell in counter-current. Shows outlet, hot spot (temperature and where along the tube), conversion,
+  reaction heat, cooling duty, residence time and a profile table along the tube. A TT attached to it reads the
+  hottest point (multipoint thermocouple).
+- Cooling tower. Warm water in at the top, basin with level, outlet and make-up inlet, fan speed (signal or slider).
+  Shows range, approach to wet bulb, heat rejected, evaporation, drift, fan and air flow. Salts concentrate in the
+  basin as water evaporates. The fan stops when electrical power is lost.
+
+Control group:
+- Dead time: delays a signal by 0 to 500 s.
+- Rate limiter: limits how fast a signal rises and falls.
+- Signal generator: sine, square, triangle, step and pseudo-random binary sequence (PRBS) for tests.
+- On/off controller: thermostat-style control with set point and dead band in engineering units; counts switchings.
+
+Each has its own symbol, properties, checks (open inputs, missing set point), live label on the sheet, points for
+events and assignment objectives, and is saved in project files with limits on every number.
+
+New example: "Tubular reactor with a hot spot" (library, Reaction). Thiosulfate oxidised by hydrogen peroxide in a
+cooled tube; a hot-spot controller sets the cooling water. Five experiments: richer feed, more feed, warmer feed (the
+cooling water valve reaches 100 %: a lesson in valve sizing), warmer cooling water, lower set point. Checked by
+simulation: the loop holds 40 C in the base case and in all five experiments (largest peak 44.3 C).
+
+
+3. THE SCIENCE (details and sources in docs/EQUIPMENT_MODELS_BETA15.md)
+
+Tubular reactor: N cells in series (Levenspiel's tanks-in-series model), mass and energy balance per cell, Arrhenius
+kinetics from the existing reaction data, counter-current cooling, adaptive Runge-Kutta integration.
+Checks: with no reaction the three heat balances agree to 0.1 %; saponification conversion equals the exact
+tanks-in-series solution to 0.001 % (N = 5 and 40) and stays just below ideal plug flow; atom balances close to
+1e-6 mol/L; adiabatic temperature rise equals c X (-dH)/cp within 0.05 K.
+
+Cooling tower: effectiveness-NTU method for wet towers (Jaber and Webb 1989) with Merkel's enthalpy driving force and
+the tower characteristic KaV/L = c (L/G)^-n; moist-air properties and the ASHRAE psychrometric equation.
+Checks: saturation humidity and enthalpy against ASHRAE table values; energy balance of the fill to 1e-6 kW;
+evaporation 0.17 % per kelvin of range in the test case (rule of thumb 0.15 to 0.18 %); water and salt balances of the
+basin at steady state.
+
+Control blocks: exact delay, slopes, waveform values at chosen times, the PRBS is a maximum-length sequence (period
+127), the on/off controller holds a heated tank inside its band and switches less with a wider band.
+
+Limits are listed per model in the document (for example: no boiling inside the tube, no icing or plume in the tower).
+
+
+4. ENGINE CHANGE
+
+One new optional equipment hook, "through", for inline equipment with its own holdup (the tubular reactor). It is
+called after the pressure drop in the stream pass. Documented in docs/EQUIPMENT_INTERFACE.md. Moist-air functions are
+in a new file src/physics/psychrometrics.js. No existing equipment uses the new hook, so nothing else changes.
+
+
+5. COMPATIBILITY
+
+v1 regression fingerprint: all 17 earlier examples identical to the last digit; the file has one more entry, the new
+example. Projects without the new items open and run as before.
+
+
+6. HOW IT WAS CHECKED
+
+New test files: tests/pfr.test.js (6), tests/ctower.test.js (5), tests/signal-blocks.test.js (6).
+tests/equipment.test.js updated: the registry now has five modules; "through" added to the allowed hooks.
+No test removed and no expected value changed.
+
+By hand in the app (built-in browser): added a tubular reactor, a cooling tower and the four control blocks from the
+library; their symbols, labels and properties show; the checks list the open connections. No console errors.
+
+The example was run by script (60 minutes simulated per case), not by clicking through it in the app.
+
+Full test suite: see section 7.
+
+
+7. TEST RESULT
+Full suite: 633 tests, 633 pass, 0 fail (616 after phase 3 + 17 new). No test was removed.
+v1 fingerprint: the 17 earlier examples identical; one new entry (the tubular reactor example).
+After the suite, two display-only changes were made to the tubular reactor panel (flow with 3 decimals, shorter table header) and checked in the app.
+

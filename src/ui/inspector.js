@@ -28,6 +28,7 @@ import { whyReactor } from "../flowsheet/reactor-why.js";
 import { reactionM, reactionOptions, needsText } from "./chem-ui.js";
 import { reactionEditor } from "./reaction-editor.js";
 import { columnHTML } from "./column-ui.js";
+import { pfrHTML, ctowerHTML } from "./pfr-ui.js";
 import { renameInRules } from "../core/rules.js";
 import { scn, board, renameWhy, mine, setWhy, opWhy, editWhy, addWhy, crewHTML, crewTo, crewLine, boardHero, boardLevel } from "./access.js";
 import { opOf } from "../scenarios/policy.js";
@@ -85,10 +86,12 @@ export function heroHTML(){if(!ui.sel||!ui.fs)return"";
  case"tank":{const L=levelOf(u);return`<div class="hero">${H("LEVEL",fmt(L,1),"%")+H("TEMP",fv("T",z.T,1),un("T"))+(u.p.heater?SPH(u):"")+H("IN",fv("F",z.Fin,2),un("F"))+H("OUT",fv("F",z.Fout,2),un("F"))}</div>${bar(L,"pv")}${contents(u)}`}
  case"cstr":return cstrHTML(u);
  case"column":return columnHTML(u);
+ case"ctower":return ctowerHTML(u);
  case"drum":return`<div class="hero">${H("PRESS",z.rup?"RUPT":fv("P",z.P-PATM,2),un("P"))+H("IN",fv("F",z.Fin,2),un("F"))+H("OUT",fv("F",z.Fout,2),un("F"))}</div>${contents(u)}`;
  case"valve":return`<div class="hero">${H("OPEN",z.trip?"TRIP":fmt(z.open,0),"%")+H("FLOW",fv("F",z.F,2),un("F"))+H("ΔP",fv("dP",z.dP,2),un("dP"))}</div>${bar(z.open)}`;
  case"psv":h=H("STATE",z.burst?"BURST":z.open>0.5?"OPEN":"SHUT")+H("FLOW",fv("F",z.F,2),un("F"))+H("SET",fv("P",u.p.set,1),un("P"));break;
  case"pump":case"comp":h=H("STATE",z.trip?"TRIP":!u.p.on?"STOP":z.run===false?"STANDBY":"RUN")+H("FLOW",fv("F",z.F,2),un("F"))+H("SPEED",fmt(z.spd??100,0),"%");break;
+  case"pfr":return pfrHTML(u);
  case"hx":h=H("DUTY",fv("Q",Math.abs(z.Q||0),0),un("Q"))+H("TUBE OUT",fv("T",z.tO,1),un("T"))+H("SHELL OUT",fv("T",z.sO,1),un("T"));break;
  case"heater":case"furnace":h=H("DUTY",fv("Q",z.Q,0),un("Q"))+(o?H("OUT",fv("T",o.s.T,1),un("T")):"")+H("POWER",fmt(z.q||0,0),"%")+SPH(u)+(u.type==="furnace"&&u.p.fuel?H("FUEL",fv("F",z.fuel||0,2),un("F")):"");break;
  case"cooler":h=(o?H("OUT",fv("T",o.s.T,1),un("T")):"")+H("POWER",fmt(z.q||0,0),"%")+SPH(u);break;
@@ -100,7 +103,8 @@ export function heroHTML(){if(!ui.sel||!ui.fs)return"";
  case"logic":return`<div class="st0">${z.q?"ON":"OFF"}</div>`;
  case"trip":if(u.p.role==="ilk")return`<div class="st0">${z.tr?"ON":"OFF"}${u.p.byp?" · BYPASSED":""}</div>`;return`<div class="st0${z.tr?" t":""}">${z.tr?"TRIPPED":"NORMAL"}${u.p.byp?" · BYPASSED":""}</div>`;
  case"esd":return`<div class="st0${u.p.on?" t":""}">${u.p.on?"ESD ACTIVE":"ARMED"}</div>`;
- case"sum":case"gain":case"sel":case"ll":h=H("OUT",fmt(z.out&&z.out.out,1),"%");break;
+ case"sum":case"gain":case"sel":case"ll":case"dead":case"rlim":case"wave":h=H("OUT",fmt(z.out&&z.out.out,1),"%");break;
+ case"onoff":h=H("OUT",z.q?"ON":"OFF","")+H("SWITCHED",String(z.n||0),"×");break;
  case"ratio":h=H("RATIO",fmt(z.R,3))+H("OUT",fmt(z.out&&z.out.out,1),"%");break;
  case"split":h=H("A",fmt(z.out&&z.out.a,0),"%")+H("B",fmt(z.out&&z.out.b,0),"%");break;
  case"diff":{const inf=info(ui.cmp,u);h=H("Δ",fvD(inf.u,(z.out&&z.out.out||0)/100*(inf.hi-inf.lo),2),esc(unD(inf.u)));break}}
@@ -133,6 +137,8 @@ export function opHTML(u){/* operating controls: both modes */
  switch(u.type){
  case"feed":return`<div class="sub">OPERATING VALUES</div>`+(u.p.mode==="F"?NUM("Flow L/s","F",u,stepOf(u.p.F)):NUM("Supply barg","P",u,0.5))+NUM("Temp °C","T",u,5)+dsgHTML(u)+matHTML(u);
  case"product":return`<div class="sub">OPERATING VALUES</div>`+NUM("Back press. barg","P",u,0.5)+dsgHTML(u)+matHTML(u);
+ case"pfr":return has(u,"cw")?"":SL("Cooling water %","cw",u);
+ case"ctower":return has(u,"fan")?"":SL("Fan speed %","fan",u);
  case"column":return(has(u,"qr")?"":SL("Reboiler duty %","qr",u))+(has(u,"rr")?"":SL("Reflux %","rr",u))+(has(u,"qc")?"":SL("Condenser cooling %","qc",u));
  case"tank":return SW("Heater","heater",u)+(u.p.heater?CTL(u,"Tank temperature","Temperature set point °C"):"")+(u.p.heater&&!has(u,"q")&&!ctlOn(u)?SL("Heat %","q",u):"");
  case"cstr":return SW("Stirrer","on",u)+(has(u,"op")?"":SL("Stirrer speed %","spd",u))+(board()?"":`<div class="btns"><button data-act="whyr" aria-expanded="${whyOn}"${whyOn?` class="on"`:""}>Why?</button></div><div id="whyR">${whyOn?whyHTML(u):""}</div>`);
@@ -164,6 +170,8 @@ export function designHTML(u){/* build-only settings */
  case"pump":return MORE(u.p.st==="pd"?NUM("Rate L/s","Fpd",u,0.5):NUM("Head bar","head",u,0.5)+NUM("Max flow L/s","Fr",u,1)).replace("</details>",DNUM("Run-up time s","ramp",u,1)+"</details>");
  case"comp":return MORE(NUM("Head bar","head",u,0.5)+NUM("Max flow L/s","Fr",u,5)+DNUM("Run-up time s","ramp",u,1));
  case"hx":return MORE(NUM("UA kW/K","UA",u,1));
+ case"ctower":return`<div class="sub">AIR</div>`+NUM("Wet bulb °C","Twb",u,1)+NUM("Dry bulb °C","Tdb",u,1)+MORE(NUM("Air at full fan kg/s","Gmax",u,1)+NUM("Natural draft, fan off %","nat",u,5)+NUM("Tower constant c (KaV/L = c·(L/G)^−n)","c",u,0.1)+NUM("Exponent n","n",u,0.05)+NUM("Drift % of the water","drift",u,0.01)+NUM("Basin area m²","area",u,0.5)+NUM("Basin height m","height",u,0.1)+NUM("Start level %","L0",u,5)+NUM("Start temperature °C","T0",u,1));
+ case"pfr":return`<div class="sub">REACTION</div><label class="mf"><span>What reacts here</span><select data-k="rx"${lk(u,"rx")}>${reactionOptions(u).map(([a,b])=>`<option value="${a}"${u.p.rx===a?" selected":""}>${esc(b)}</option>`).join("")}</select></label>`+(reactionOf(u)?`<p class="note mu">${esc(needsText(reactionOf(u)))}${reactionOf(u).user?" Defined by the user, not checked by LoopLab.":""}</p><div class="btns">${BT("rxd","Reaction data…")}</div>`:"")+`<div class="sub">TUBE</div>`+NUM("Length m","L",u,1)+NUM("Inner diameter m","d",u,0.01)+NUM("Tubes","nt",u,1)+MORE(NUM("Cells","N",u,1)+NUM("U kW/m²K","U",u,0.1)+NUM("Flow coefficient G","G",u,1)+NUM("Cooling water max L/s","Fcmax",u,0.5)+NUM("Cooling water in °C","Tcw",u,1)+NUM("Shell volume L","Vs",u,5)+NUM("Start temperature °C","T0",u,5)+`<div class="btns">${BT("rxe",u.p.rxd?"Edit own reaction…":"Own reaction…","",!!setWhy(u,"rx"))}</div>`);
  case"heater":case"furnace":return MORE(NUM("Max kW","Qmax",u,100)+(u.type==="furnace"&&u.p.fuel?NUM("Fuel at full firing L/s","Ffull",u,0.1)+NUM("Burner pressure barg","Pburn",u,0.1):"")+DNUM("Liquid held L","vol",u,10));
  case"cooler":return MORE(NUM("Coolant °C","Tcw",u,5)+NUM("Effectiveness","eff",u,0.05));
  case"filter":return MORE(NUM("Size L/s·bar","G",u,5)+NUM("Fouling","foul",u,0.5));
@@ -181,7 +189,11 @@ export function designHTML(u){/* build-only settings */
  case"gain":return NUM("k","k",u,0.1)+NUM("Bias %","b",u,1);
  case"ratio":return MORE(NUM("R @ 0%","rlo",u,0.1)+NUM("R @ 100%","rhi",u,0.1));
  case"sel":return SEL("Pick","fn",u,[["HS","Higher"],["LS","Lower"]]);
- case"ll":return NUM("Gain","k",u,0.1)+NUM("Lead s","lead",u,1)+NUM("Lag s","lag",u,1)}
+ case"ll":return NUM("Gain","k",u,0.1)+NUM("Lead s","lead",u,1)+NUM("Lag s","lag",u,1);
+ case"dead":return NUM("Dead time s","td",u,1);
+ case"rlim":return NUM("Up, % per s","up",u,0.1)+NUM("Down, % per s","dn",u,0.1);
+ case"wave":return SEL("Shape","fn",u,[["sine","Sine"],["square","Square"],["tri","Triangle"],["step","Step"],["prbs","Random binary (PRBS)"]])+SW("On","on",u)+NUM("Bias %","b",u,1)+NUM("Amplitude %","A",u,1)+(u.p.fn==="step"?NUM("Step at s","t0",u,1):NUM(u.p.fn==="prbs"?"Shortest pulse s":"Period s","per",u,1));
+ case"onoff":return(tu=>NUM(`Set point${tu!=="%"?" "+unU(tu):""}`,"sp",u,stepOf(u.p.sp),false,qOfUnit(tu))+NUM(`Dead band${tu!=="%"?" "+unU(tu):""}`,"db",u,stepOf(u.p.db),false,qOfUnit(tu)))(info(ui.cmp,srcOf(ui.cmp,u,"pv")).u)+SEL("Output on when","act",u,[["rev","PV below the band (heating)"],["dir","PV above the band (cooling)"]])}
  return""}
 /** Settings an operator or engineer also changes while the plant runs: tuning and alarm limits. */
 export function runHTML(u){if(u.type==="pid")return MORE(NUM("Kc","kc",u,0.1)+NUM("Ti s","ti",u,stepOf(u.p.ti))+NUM("Td s","td",u,1)+SEL("Action","action",u,[["reverse","Reverse"],["direct","Direct"]])+SW("SP tracks PV in MAN","trk",{...u,p:{...u.p,trk:u.p.trk!==false}})).replace("More","Tuning");

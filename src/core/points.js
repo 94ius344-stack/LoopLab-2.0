@@ -21,13 +21,15 @@ const LIST = {
  hx: [P("Q", "Duty", "kW", 0), P("tO", "Tube outlet", "°C"), P("sO", "Shell outlet", "°C")], heater: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C")], furnace: [P("Q", "Duty", "kW", 0), P("To", "Outlet temperature", "°C"), P("Th", "Temperature in the tubes", "°C"), P("fuel", "Fuel flow", "L/s", 2), P("flame", "Flame (1 or 0)", "", 0)], cooler: [P("To", "Outlet temperature", "°C")],
  pid: [P("pv", "Measured value", ""), P("sp", "Set point", ""), P("err", "Deviation from set point", "% of span"), P("op", "Output", "%", 0), P("auto", "In AUTO or CAS (1 or 0)", "", 0)],
  column: [P("Tt", "Top tray temperature", "°C"), P("Tc", "Control tray temperature", "°C"), P("Tb", "Bottom temperature", "°C"), P("LD", "Reflux drum level", "%"), P("LB", "Bottom level", "%"), P("xD", "Alcohol in the distillate (ethanol + methanol)", "mol %", 2), P("xB", "Alcohol in the bottoms (ethanol + methanol)", "mol %", 3), P("Qr", "Reboiler duty", "kW", 0), P("Qc", "Condenser duty", "kW", 0), P("Vb", "Boil-up", "mol/s", 2), P("R", "Reflux", "L/s", 3), P("Fs", "Vapour load (F-factor)", "Pa^0.5", 2), P("vent", "Vented so far", "mol", 1)],
+ ctower: [P("lvl", "Basin level", "%"), P("T", "Basin temperature", "°C"), P("Tw", "Water leaving the fill", "°C"), P("range", "Range (in − out of the fill)", "K"), P("approach", "Approach to wet bulb", "K"), P("Q", "Heat rejected", "kW", 0), P("E", "Evaporation", "L/s", 3), P("evap", "Evaporated so far", "L", 0), P("fanp", "Fan speed", "%", 0), PH],
+ pfr: [P("Tout", "Outlet temperature", "°C"), P("Tmax", "Hot spot temperature", "°C"), P("zmax", "Hot spot position, % of the length", "%", 0), P("conv", "Conversion", "%"), P("Qr", "Heat made by the reaction", "kW", 1), P("Qc", "Heat taken by the cooling water", "kW", 1), P("Tcout", "Cooling water out", "°C"), P("tau", "Residence time", "s", 0)],
  trip: [P("act", "Activated (1 or 0)", "", 0)], esd: [P("act", "Activated (1 or 0)", "", 0)], logic: [P("act", "True (1 or 0)", "", 0)]
 };
 /** Points of a unit: [{k, l, u, d}]. A transmitter offers its reading, and the true value behind it. With the sheet, vessels and
     products offer every substance on it, also before the first run. */
 export function pointsOf(u, fs) {
  if (u.type === "tx") { const V = VARS[u.p.v] || VARS.F; return [P("v", `${V.n} reading`, V.u, V.d), P("tv", `${V.n}, true value`, V.u, V.d), P("alm", "In alarm (1 or 0)", "", 0)] }
- const L = LIST[u.type] || []; if (!["cstr", "tank", "product"].includes(u.type)) return L;
+ const L = LIST[u.type] || []; if (!["cstr", "tank", "product", "ctower"].includes(u.type)) return L;
  const R = reactionOf(u), K = fs ? speciesIn(fs) : R ? speciesOf(R) : u.s && u.s.cq ? Object.keys(u.s.cq) : []; return K.length ? [...L, ...K.map(k => P(concVar(k), `${SUBSTANCES[k].s} concentration`, "mol/L", 3))] : L
 }
 export const pointOf = (u, k) => pointsOf(u).find(p => p.k === k) || (["cstr", "tank", "product"].includes(u.type) && SUBSTANCES[concKey(k)] ? P(k, `${SUBSTANCES[concKey(k)].s} concentration`, "mol/L", 3) : undefined);
@@ -43,6 +45,7 @@ export function valueOf(cmp, u, k) {
    if (k === "P") return u.p.P; const F = sum(io.ins); if (k === "F") return io.ins.length ? F : undefined; if (!(F > 1e-6)) return undefined;
    const g = io.ins.find(x => x.F > 0); if (concKey(k)) return g.out.cq && g.out.cq[concKey(k)] || 0; return k === "T" ? g.out.T : k === "pH" ? pHOf(g.out.c) : g.out.x * 100 }
   case "cstr": if (k === "L") return num(s.V / vmax(u) * 100); if (k === "pH") return num(pHOf(s.c)); if (k === "run") return bit(s.spd > 1); if (concKey(k)) return s.cq && s.cq[concKey(k)] || 0; if (["conv", "yld", "sel", "pur"].includes(k)) { const R = reactionOf(u); return R ? num(quality(R, s.cq || {})[k]) : undefined } return num(s[k]);
+  case "ctower": if (concKey(k)) return s.cq && s.cq[concKey(k)] || 0; return k === "pH" ? num(pHOf(s.c)) : num(s[k]);
   case "tank": if (concKey(k)) return s.cq && s.cq[concKey(k)] || 0; return k === "L" ? num(levelOf(u)) : k === "V" ? num(s.V) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : k === "x" ? num(s.x * 100) : s.spill || 0;
   case "drum": case "mixer": case "splitter": return k === "P" ? num(s.P - PATM) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : num(s.x * 100);
   case "pump": case "comp": return k === "run" ? bit((s.out && s.out.rs) > 50) : num(k === "spd" ? s.spd : s.F || 0);

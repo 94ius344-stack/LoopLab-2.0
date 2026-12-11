@@ -84,7 +84,7 @@ export function propagate(segs, juncs, io, dt, model, sp = []) {
     if (it.st) { const z = it.st.s; z.F = g.F; if (dyn) pipeHold(it.st, g.F, pr, pm, pass, dt, boil ? P : undefined); else { z.T = pr.T; z.c = pr.c; z.x = pr.x; if (chem) z.cq = pr.cq; if (boil) { if (pr.vf > 0) { z.vf = pr.vf; z.te = pr.te } else { delete z.vf; delete z.te } } } z.P = P; P -= g.F / GPIPE }
     else {
      const e = it.el, m = equip(e.type); if (it.side === "j") { jacket(e.s, g.F, pr); return } e.s.F = g.F;
-     if (m && m.drop) { const d = m.drop(e, g.F, g); e.s.dP = d; P -= d }
+     if (m && m.drop) { const d = m.drop(e, g.F, g); e.s.dP = d; P -= d; if (m.through) m.through(e, g, pr, pass, dt, pm, sp) }
      else if (e.type === "psv") { const d = valveDrop(e, g.F, g); e.s.dP = d; P -= d }
      else if (e.type === "pump" || e.type === "comp") { if (pumpRunning(e) && e.p.st !== "pd") P += pumpRise(e, g.F) }
      else if (e.type === "filter") { const d = strainerDrop(e, g.F); e.s.dP = d; P -= d }

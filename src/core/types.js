@@ -14,6 +14,7 @@ export const TYPES = {
  cstr:{n:"Stirred reactor",cat:"proc",pre:"R",node:"cstr",box:[-50,-60,50,60],ports:[["in1",-30,-60,"p","in"],["in2",30,-60,"p","in"],["in3",-50,-40,"p","in"],["out1",0,60,"p","out"],["out2",-20,60,"p","out"],["jin",-50,40,"p","in"],["jout",50,-30,"p","out"],["op",50,-50,"s","in"],["ts",50,0,"s","in"],["rs",50,20,"s","out"]],pair:{jin:"jout"},p:{area:0.5,height:1.5,L0:67,T0:20,Pg:0,rx:"",UA:5,Vj:60,tmix:10,on:true,spd:100}},
  drum:{n:"Gas drum",cat:"proc",pre:"V",node:"drum",box:[-30,-50,30,50],ports:[["in1",-30,-25,"p","in"],["in2",-30,25,"p","in"],["out1",30,-25,"p","out"],["out2",30,25,"p","out"]],p:{C:50,P0:3,mawp:10}},
  column:{n:"Distillation column",cat:"proc",pre:"T",node:"column",box:[-40,-130,80,130],ports:[["feed",-40,0,"p","in"],["dist",80,-50,"p","out"],["bot",0,130,"p","out"],["qr",-40,100,"s","in"],["rr",80,-20,"s","in"],["qc",80,-110,"s","in"]],p:{N:10,nf:5,D:0.5,hw:0.05,ts:0.6,E:0.7,Pt:0,dp:0.007,Qmax:150,qr:50,Rmax:0.2,rr:20,Qcmax:300,qc:100,sub:5,Vd:200,hs:1.5,L0:50,D0:30,T0:20,comp0:"",ct:5}},
+ ctower:{n:"Cooling tower",cat:"proc",pre:"CT",node:"ctower",box:[-40,-60,40,60],ports:[["in",-20,-60,"p","in"],["mk",-40,30,"p","in"],["out",0,60,"p","out"],["out2",40,45,"p","out"],["fan",40,-50,"s","in"]],p:{area:6,height:1.2,L0:60,T0:25,Twb:21,Tdb:30,Gmax:15,fan:100,nat:10,c:1.3,n:0.6,drift:0.02}},
  mixer:{n:"Mixer",cat:"proc",pre:"MX",node:"junc",box:[-12,-12,12,12],ports:[["in1",-12,-7,"p","in"],["in2",-12,7,"p","in"],["in3",0,-12,"p","in"],["out",12,0,"p","out"]],p:{}},
  splitter:{n:"Splitter (tee)",cat:"proc",pre:"TE",node:"junc",box:[-12,-12,12,12],ports:[["in",-12,0,"p","in"],["out1",12,-7,"p","out"],["out2",12,7,"p","out"],["out3",0,12,"p","out"]],p:{}},
  valve:{n:"Valve",cat:"eq",pre:"HV",inline:true,box:[-14,-22,14,10],ports:[["in",-14,0,"p","in"],["out",14,0,"p","out"],["op",0,-22,"s","in"],["ts",0,10,"s","in"]],p:{Gmax:10,open:50,ch:"lin",fail:"FC"}},
@@ -21,6 +22,7 @@ export const TYPES = {
  pump:{n:"Pump",cat:"eq",pre:"P",inline:true,box:[-16,-16,16,18],ports:[["in",-16,0,"p","in"],["out",16,0,"p","out"],["ts",0,-16,"s","in"],["op",-16,-12,"s","in"],["run",-16,14,"s","in"],["rs",16,14,"s","out"]],p:{on:true,head:3,Fr:20,spd:100,st:"cent",Fpd:2}},
  comp:{n:"Compressor",cat:"eq",pre:"K",inline:true,box:[-18,-16,18,16],ports:[["in",-18,0,"p","in"],["out",18,0,"p","out"],["ts",0,-16,"s","in"],["op",-18,-12,"s","in"],["run",-18,12,"s","in"],["rs",18,12,"s","out"]],p:{on:true,head:6,Fr:40,spd:100}},
  hx:{n:"Heat exchanger",cat:"eq",pre:"E",inline:true,box:[-30,-16,30,16],ports:[["in",-30,0,"p","in"],["out",30,0,"p","out"],["sin",15,-16,"p","in"],["sout",-15,16,"p","out"]],pair:{in:"out",sin:"sout"},p:{UA:12}},
+ pfr:{n:"Tubular reactor (PFR)",cat:"eq",pre:"R",inline:true,box:[-50,-16,50,16],ports:[["in",-50,0,"p","in"],["out",50,0,"p","out"],["cw",30,-16,"s","in"]],p:{rx:"",N:20,L:12,d:0.08,nt:1,U:0.8,G:20,Vs:60,Fcmax:2,Tcw:25,cw:50,T0:20}},
  heater:{n:"Heater",cat:"eq",pre:"E",inline:true,box:[-20,-14,20,12],ports:[["in",-20,0,"p","in"],["out",20,0,"p","out"],["q",0,-14,"s","in"],["ts",0,12,"s","in"]],p:{Qmax:500,q:50,ctl:"q",Tsp:null}},
  furnace:{n:"Furnace",cat:"eq",pre:"H",inline:true,box:[-24,-34,24,30],ports:[["in",-24,18,"p","in"],["out",24,-12,"p","out"],["q",0,30,"s","in"],["ts",-24,0,"s","in"],["fuel",0,30,"p","in"],["fl",24,12,"s","out"]],sinks:["fuel"],p:{Qmax:3000,q:50,ctl:"q",Tsp:null,fuel:false,Ffull:1,Pburn:0.3}},
  cooler:{n:"Cooler",cat:"eq",pre:"E",inline:true,box:[-16,-16,16,16],ports:[["in",-16,0,"p","in"],["out",16,0,"p","out"],["q",0,-16,"s","in"]],p:{Tcw:25,eff:0.8,q:100,ctl:"q",Tsp:null}},
@@ -37,6 +39,10 @@ export const TYPES = {
  ratio:{n:"Ratio ×",cat:"ctl",pre:"FFY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,-7,"s","in"],["r",-14,7,"s","in"],["out",14,0,"s","out"]],p:{R:0.5,rlo:0,rhi:1}},
  split:{n:"Split range",cat:"ctl",pre:"PY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,0,"s","in"],["a",14,-7,"s","out"],["b",14,7,"s","out"]],p:{}},
  diff:{n:"Difference Δ",cat:"ctl",pre:"PDY",sig:true,box:[-14,-14,14,14],ports:[["a",-14,-7,"s","in"],["b",-14,7,"s","in"],["out",14,0,"s","out"]],p:{}},
+ dead:{n:"Dead time",cat:"ctl",pre:"FY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,0,"s","in"],["out",14,0,"s","out"]],p:{td:10}},
+ rlim:{n:"Rate limiter",cat:"ctl",pre:"FY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,0,"s","in"],["out",14,0,"s","out"]],p:{up:1,dn:1}},
+ wave:{n:"Signal generator",cat:"ctl",pre:"UY",sig:true,box:[-14,-14,14,14],ports:[["out",14,0,"s","out"]],p:{fn:"sine",A:10,per:60,b:50,t0:10,on:true}},
+ onoff:{n:"On/off controller",cat:"ctl",pre:"UC",sig:true,box:[-14,-14,14,14],ports:[["pv",-14,0,"s","in"],["out",14,0,"s","out"]],p:{sp:null,db:2,act:"rev"}},
  logic:{n:"Logic",cat:"ctl",pre:"UZ",sig:true,box:[-14,-14,14,14],ports:[["a",-14,-7,"s","in"],["b",-14,7,"s","in"],["out",14,0,"s","out"]],p:{fn:"AND",ton:0,toff:0}},
  /* drawing only: no process model. gen has ports, so pipes can be drawn to it; nothing flows through them */
  gen:{n:"Equipment without a model",cat:"draw",draw:true,pre:"EQ",box:[-40,-30,40,30],ports:[["in1",-40,-10,"p","in"],["in2",-40,10,"p","in"],["in3",0,-30,"p","in"],["out1",40,-10,"p","out"],["out2",40,10,"p","out"],["out3",0,30,"p","out"]],p:{txt:"Equipment"}},
@@ -66,7 +72,7 @@ export function boxFor(u) {
 /** Valve styles with no actuator (hand-operated or self-acting). */
 export const MANV = new Set(["gate", "ball", "plug", "diaphragm", "needle", "check", "orifice", "hand"]);
 /** Types that take the loop number in their tag (instruments and control blocks). */
-export const INSTR = new Set(["tx", "pid", "valve", "psv", "trip", "sel", "ll", "hic", "esd", "sum", "gain", "ratio", "split", "diff", "logic"]);
+export const INSTR = new Set(["tx", "pid", "valve", "psv", "trip", "sel", "ll", "hic", "esd", "sum", "gain", "ratio", "split", "diff", "logic", "dead", "rlim", "wave", "onoff"]);
 
 /* Operating values vs design values.
    v1 stores both in `unit.p`. Moving them would break every saved sheet, so instead this
@@ -76,6 +82,6 @@ export const INSTR = new Set(["tx", "pid", "valve", "psv", "trip", "sel", "ll", 
 export const OPERATING = {
   feed: ["F", "P", "T"], product: ["P"], tank: ["heater", "q", "ctl", "Tsp"], column: ["qr", "rr", "qc"], cstr: ["on", "spd"], valve: ["open"],
   pump: ["on", "spd"], comp: ["on", "spd"], heater: ["q", "ctl", "Tsp"], furnace: ["q", "ctl", "Tsp"], cooler: ["q", "ctl", "Tsp"],
-  pid: ["sp", "op", "mode"], hic: ["op"], trip: ["byp"], esd: ["on"], ratio: ["R"]
+  pid: ["sp", "op", "mode"], hic: ["op"], pfr: ["cw"], ctower: ["fan"], wave: ["on", "b"], onoff: ["sp"], trip: ["byp"], esd: ["on"], ratio: ["R"]
 };
 export const isOperating = (type, field) => !!(OPERATING[type] && OPERATING[type].includes(field));

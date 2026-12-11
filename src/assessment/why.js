@@ -19,7 +19,7 @@ const fin = v => typeof v === "number" && Number.isFinite(v), N = v => Math.abs(
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`, secs = s => s < 120 ? `${Math.round(s)} s` : `${+(s / 60).toFixed(1)} min`;
 const LEAD = 1800;                                   // s of the undisturbed run before the test that are kept
 const MOVERS = { valve: "open", pump: "spd", comp: "spd", heater: "q", furnace: "q", cooler: "q", tank: "q", cstr: "spd" };
-const PASS = ["sum", "gain", "ratio", "split", "sel", "ll", "diff"];
+const PASS = ["sum", "gain", "ratio", "split", "sel", "ll", "diff", "dead", "rlim"];
 
 /* ---------- how the sheet is wired ---------- */
 /** Transmitters behind input `port`, through calculation blocks. */
