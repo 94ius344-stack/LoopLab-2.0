@@ -14,10 +14,12 @@ import { assignmentById, ASSIGNMENTS } from "../scenarios/assignments.js";
 import { asgStatus } from "./assign.js";
 import { examCount, attemptHTML } from "./exams.js";
 import { openScenario, loadMine, exampleCopy } from "./sheets.js";
+import { labRows, labDone, openLab } from "./lab.js";
+import { LAB } from "../scenarios/lab.js";
 import { exampleThumb, baseThumb, asgThumb, savedThumb, fileThumb, dropThumb } from "./thumbs.js";
 
 const FIRST = ["level", "fb", "hx", "fffb", "cascade", "neutral"];      // shown on the start screen; the library has all
-let ltab = "lessons", lib = { subject: "", level: 0, q: "" };
+let ltab = "lab", lib = { subject: "", level: 0, q: "" };
 const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(t).toLocaleDateString() };
 const act = (id, icon, label, sub) => { const k = C.keyOf(id), st = C.state(id, ctx()); return `<button class="sa" data-cmd="${id}"${st.enabled ? "" : ` aria-disabled="true" title="${esc(st.reason)}"`}>${ico(icon)}<span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${k ? `<kbd>${k}</kbd>` : "<span></span>"}</button>` };
 const bar = (d, t) => `<div class="bar"><i style="width:${t ? d / t * 100 : 0}%"></i></div>`;
@@ -51,9 +53,9 @@ ${M.length ? `<h2>Saved projects<span class="sp"></span>${M.length > 4 ? `<butto
 <h2>Examples<span class="sp"></span><button data-lib>Browse all ${SCN.length}</button></h2><div class="pgrid">${FIRST.map(id => exCard(SCN.find(s => s.id === id))).join("")}</div></section>
 <section class="s3"><h2>Learning</h2>
 ${P.next || P.last ? act("learn.resume", "resume", "Resume learning", (P.next || P.last).title) : ""}
-<div class="prog"><span>Lessons</span><span class="n">${P.lessons.done} / ${P.lessons.total}</span>${bar(P.lessons.done, P.lessons.total)}<span>Assignments</span><span class="n">${P.asg.done} / ${P.asg.total}</span>${bar(P.asg.done, P.asg.total)}</div>
-<div class="ltabs"><button data-lt="lessons" class="${ltab === "lessons" ? "on" : ""}">Lessons</button><button data-lt="asg" class="${ltab === "asg" ? "on" : ""}">Assignments</button></div>
-<div class="llist">${learnRows(ltab)}</div></section></div>`
+<div class="prog"><span>Lab</span><span class="n">${labDone()} / ${LAB.length}</span>${bar(labDone(), LAB.length)}<span>Lessons</span><span class="n">${P.lessons.done} / ${P.lessons.total}</span>${bar(P.lessons.done, P.lessons.total)}<span>Assignments</span><span class="n">${P.asg.done} / ${P.asg.total}</span>${bar(P.asg.done, P.asg.total)}</div>
+<div class="ltabs"><button data-lt="lab" class="${ltab === "lab" ? "on" : ""}">Lab</button><button data-lt="lessons" class="${ltab === "lessons" ? "on" : ""}">Lessons</button><button data-lt="asg" class="${ltab === "asg" ? "on" : ""}">Assignments</button></div>
+<div class="llist">${ltab === "lab" ? labRows() + `<button class="lr more" data-cmd="learn.lab">Open the Lab</button>` : learnRows(ltab)}</div></section></div>`
 }
 
 /* ---------- library page ---------- */
@@ -86,6 +88,7 @@ $("home").addEventListener("click", e => {
  else if (b.dataset.scn || b.dataset.mine !== undefined) pick(b);
  else if (b.dataset.lib !== undefined) { lib = { subject: "", level: 0, q: "" }; openLibrary() }
  else if (b.dataset.lt) { ltab = b.dataset.lt; renderStart() }
+ else if (b.dataset.exp) openLab(b.dataset.exp);
  else if (b.dataset.rcv === "open") recoverNow();
  else if (b.dataset.rcv === "discard") { recovery.clear(); renderStart(); poke() }
 });

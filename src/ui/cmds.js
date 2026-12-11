@@ -29,6 +29,7 @@ import { zoomBy, fit } from "./input.js";
 import { newBlank, closeProject, importM, exportM, askDelete, confirmM, openScenario, toast, modal } from "./sheets.js";
 import { openProjectFile, saveProject, saveProjectAs, saveToLibrary, exportProject, guardUnsaved } from "./files.js";
 import { openTask, learnProgress, resetProgress, taskAction } from "./tasks.js";
+import { openLab } from "./lab.js";
 import { joinM, examsM, builder, examAction, gradeM, leaveExam } from "./exams.js";
 import { pinRef, exportCSV, takeSnap, rewindable } from "./panels.js";
 import { disturbM, faultM, inject, fix, fixAll, sandbox, faultable } from "./simtools.js";
@@ -190,6 +191,7 @@ add({ id: "an.siminfo", label: "Simulation info", group: "Analysis", icon: "info
 /* ---------- Learning ---------- */
 add({ id: "learn.resume", label: "Resume learning", group: "Learning", icon: "resume", desc: "Open the next lesson or assignment you have not finished.", run: () => { const p = learnProgress(), d = p.next || p.last; if (d) guardUnsaved(() => openTask(d.id), "opening it") }, when: x => (!x.exam || WHY.exam) && (learnProgress().next || learnProgress().last ? true : "All lessons and assignments are done") });
 add({ id: "learn.lessons", label: "Lessons", group: "Learning", icon: "lesson", run: () => learnList("lessons"), when: R.noExam });
+add({ id: "learn.lab", label: "Lab", group: "Learning", icon: "table", words: "experiments course practical exp", desc: "The twelve lab experiments in order, with the lessons and assignments of each and your progress.", run: () => openLab(), when: R.noExam });
 add({ id: "learn.asg", label: "Assignments", group: "Learning", icon: "wrench", words: "problems design test", desc: "Engineering problems with an open solution. LoopLab tests your design.", run: () => learnList("asg"), when: R.noExam });
 add({ id: "learn.task", label: "Task panel", group: "Learning", icon: "panel", run: () => shell.showPanel("task"), when: x => x.guided || "Open a lesson, assignment or exam first" });
 add({ id: "learn.debrief", label: "Debrief", group: "Learning", icon: "book", words: "result", desc: "What the lesson showed.", run: () => taskAction("debrief"), when: () => !!ui.task || "Open a lesson first" });

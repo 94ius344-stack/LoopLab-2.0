@@ -18,6 +18,8 @@ import { openAssignment, asgProgress, asgRows, resetAssignments } from "./assign
 export const lessonById = id => LESSONS.find(t => t.id === id);
 /** A lesson or a built-in assignment. */
 export const taskById = id => lessonById(id) || assignmentById(id);
+/** True when the lesson was completed on this computer. */
+export const lessonDone = id => !!loadProg()[id];
 const PKEY = "looplab.progress.v1";
 const loadProg = () => { try { return JSON.parse(localStorage.getItem(PKEY) || "{}") } catch (_) { return {} } };
 function saveProg(id) { const p = loadProg(); p[id] = { done: true, t: Date.now() }; try { localStorage.setItem(PKEY, JSON.stringify(p)) } catch (_) { /* storage blocked: progress not kept */ } }

@@ -343,3 +343,12 @@ html.compact .ih{padding:5px 6px 3px 10px}html.compact .ih .tg{font-size:13.5px;
 .inkbar .ikw{padding:0;width:30px;justify-content:center}.inkbar .ikw b{width:16px;border-radius:3px;background:currentColor}
 .inkbar .sep{width:1px;align-self:stretch;margin:3px 4px;background:var(--line)}
 .inkbar .done{margin-left:4px;border-color:var(--line-strong);color:var(--tx)}
+
+/* Lab (ui/lab.js) */
+.page nav button .xn{font:var(--fs-xs) var(--font-num);color:var(--tx-3);min-width:16px;text-align:right}.page nav button .xt{flex:1;text-align:left}
+.page nav button .xs{font:var(--fw-bold) var(--fs-xs) var(--font-num);color:var(--tx-3)}.page nav button .xs.done{color:var(--acc)}.page nav button .xs.going{color:var(--warn)}
+.labx{max-width:720px}.labx>.k{font:var(--fs-xs) var(--font-num);color:var(--tx-3);text-transform:uppercase;letter-spacing:.06em}.labx h2{margin:4px 0 8px;font-size:20px}
+.labx .aim{margin:0 0 14px;color:var(--tx-2)}.labx h3{margin:18px 0 6px;font-size:var(--fs-md)}.labx .prog{max-width:360px}
+.labx .llist{border:1px solid var(--line);border-radius:var(--r-sm,4px);background:var(--bg-panel)}.labx .lr small{display:block;color:var(--tx-3);font-size:var(--fs-xs);margin-top:1px}
+.labx .mut{color:var(--tx-3);font-size:var(--fs-sm);margin-top:12px}
+.llist .lr.more{justify-content:center;color:var(--acc);font-weight:var(--fw-bold);display:flex}
