@@ -4,12 +4,14 @@ import { clamp, vmax } from "../engine.js";
 /* ISA-style symbols. Colours come from CSS classes (css/style.css → tokens.css). The parts that show a state carry an id
    (pb-, vb-, fb-, fz-, hz-) and get data-st from canvas.js setS. Port positions are those of core/types.js: change a drawing, never a port. */
 import { materialOf, DESTS } from "../core/materials.js";
-import { scaleOf } from "../core/types.js";
+import { scaleOf, levelOf } from "../core/types.js";
 import { liquidPath } from "./fluid-look.js";
 const bub=(live,id)=>live?`<g id="bb-${id}" class="bubbles"></g>`:"";
 export const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export const numOf=tag=>{const m=/^([A-Za-z]+)-?(.*)$/.exec(tag||"");return m?[m[1],m[2]]:[String(tag||""),""]};
 const BODY="M-14 -9V9L14 -9V9Z";
+/** Liquid in a tank symbol of another shape: half width, bottom y, px per % of level. */
+export const tankLook=u=>{const s=u.p.shape;return s==="h"?{w:40,yb:28,k:0.56}:s==="s"?{w:40,yb:40,k:0.8}:s==="c"?{w:40,yb:60,k:1.2}:null};
 const HAND=`<path class="ln" d="M0 0V-14M-8 -14H8"/>`;
 const DIAPH=`<path class="ln" d="M0 0V-12"/><path class="eq" d="M-10 -12a10 8 0 0 1 20 0z"/>`;
 let clipN=0;
@@ -22,11 +24,14 @@ function symbolSvg(u,live,icon,sheet){const id=k=>live?` id="${k}-${u.id}"`:"";c
  const body=`<path${id("vb")} d="${BODY}" class="eq" stroke-linejoin="round"/>`;
  switch(u.type){
  case"feed":case"product":{const lbl=icon?(P.ico||(u.type==="feed"?"IN":"OUT")):u.tag;return`<path class="eq" transform="scale(${f},1)" d="M-30 -12H16L30 0L16 12H-30Z"/><text class="${icon?"ico":"lbl fl"}" x="${-6*f}" y="3.5" text-anchor="middle">${esc(lbl)}</text>`+(()=>{const m=icon?"":u.type==="feed"?materialOf(u).s:P.dest?DESTS[P.dest]||"":"";return m?`<text class="mut mat" y="25" text-anchor="middle">${esc(m)}</text>`+val(38):val(26)})()}
- case"tank":{const L=clamp(u.s&&u.s.V!==undefined?u.s.V/vmax(u)*100:P.L0,0,100)*(P.style==="reactor"?1.18:1.08);
+ case"tank":{const L=clamp(u.s&&u.s.V!==undefined?levelOf(u):P.L0,0,100)*(P.style==="reactor"?1.18:1.08);
+  if(P.style!=="reactor"&&P.shape&&P.shape!=="v"){const k=tankLook(u),sh=P.shape==="h"?"M-12 -28H12A28 28 0 0 1 12 28H-12A28 28 0 0 1 -12 -28Z":P.shape==="s"?"M-40 0A40 40 0 1 1 40 0A40 40 0 1 1 -40 0Z":"M-40 -60H40V0L0 60L-40 0Z",cid="cl-"+(live?u.id:"x"+(++clipN)),Lk=clamp(u.s&&u.s.V!==undefined?levelOf(u):P.L0,0,100)*k.k;
+   const noz=P.shape==="h"?"M-20 -60V-26M20 -60V-26M-40 -30V-14M40 -30V-14M0 60V28M40 40H24V22M-20 60V27M20 60V27M-30 22L-34 46M30 22L34 46":P.shape==="s"?"M-20 -60V-35M20 -60V-35M-40 -30H-30M40 -30H30M0 60V40M40 40H25M-20 60V35M20 60V35M-28 28L-36 58M28 28L36 58":"M-20 -60V-56M20 -60V-56M0 60V56M40 40H20M-20 60V30M20 60V30";
+   return`<clipPath id="${cid}"><path d="${sh}"/></clipPath><path class="eq" d="${sh}"/><g clip-path="url(#${cid})"><path${id("lq")} d="${liquidPath(-k.w,k.w,k.yb,Lk)}" class="fluid fsurf"/>${bub(live,u.id)}</g><path class="eq2" d="${sh}"/><path class="ln" d="${noz}"/>`+(P.closed?`<path class="ln" d="M0 ${P.shape==="h"?-28:P.shape==="s"?-40:-60}v-10M-6 ${P.shape==="h"?-38:P.shape==="s"?-50:-70}H6" stroke-width=".9"/>`:"")+(P.heater?`<path${id("hz")} class="ln" d="M-24 ${k.yb-8}l8-8 8 8 8-8 8 8 8-8 8 8"/>`:"")+lab(74)+val(87)}
   if(P.style==="reactor"){const sh="M-40 -42A40 18 0 0 1 40 -42V42A40 18 0 0 1 -40 42Z",cid="cl-"+(live?u.id:"x"+(++clipN));
    return`<clipPath id="${cid}"><path d="${sh}"/></clipPath><path class="eq" d="${sh}"/><g clip-path="url(#${cid})"><path${id("lq")} d="${liquidPath(-40,40,59,L)}" class="fluid fsurf"/>${bub(live,u.id)}</g><path class="eq2" d="${sh}"/>`+
    (P.heater?`<path${id("hz")} class="ln" d="M-46 -30V46M46 -30V46" stroke-width="3"/>`:"")+`<path class="ln" d="M0 -70V22M-14 22h28M-14 16v12M14 16v12"/><rect x="-7" y="-78" width="14" height="9" rx="2" class="eq"/>`+lab(76)+val(89)}
-  return`<path class="eq" d="M-40 -50L0 -60L40 -50V60H-40Z"/><path${id("lq")} d="${liquidPath(-39.2,39.2,59,L)}" class="fluid fsurf"/>${bub(live,u.id)}<path class="eq2" d="M-40 -50L0 -60L40 -50V60H-40Z"/><path class="eq2" d="M-40 -50H40" stroke-width=".8" opacity=".6"/><path class="ln" d="M-20 -60V-54M20 -60V-54M-26 60V64M26 60V64"/>`+(P.heater?`<path${id("hz")} class="ln" d="M-32 50l8-8 8 8 8-8 8 8 8-8 8 8 8-8"/>`:"")+lab(74)+val(87)}
+  return`<path class="eq" d="M-40 -50L0 -60L40 -50V60H-40Z"/><path${id("lq")} d="${liquidPath(-39.2,39.2,59,L)}" class="fluid fsurf"/>${bub(live,u.id)}<path class="eq2" d="M-40 -50L0 -60L40 -50V60H-40Z"/><path class="eq2" d="M-40 -50H40" stroke-width=".8" opacity=".6"/><path class="ln" d="M-20 -60V-54M20 -60V-54M-26 60V64M26 60V64"/>`+(P.closed?`<path class="ln" d="M0 -60V-70M-6 -70H6" stroke-width=".9"/>`:"")+(P.heater?`<path${id("hz")} class="ln" d="M-32 50l8-8 8 8 8-8 8 8 8-8 8 8 8-8"/>`:"")+lab(74)+val(87)}
  case"cstr":{const L=clamp(u.s&&u.s.V!==undefined?u.s.V/vmax(u)*100:P.L0,0,100)*1.14,sh="M-40 -42A40 18 0 0 1 40 -42V38A40 16 0 0 1 -40 38Z",cid="cl-"+(live?u.id:"x"+(++clipN));
   return`<clipPath id="${cid}"><path d="${sh}"/></clipPath><path class="eq" d="M-40 -32H-50V40A50 20 0 0 0 50 40V-32H40"/><path class="eq" d="${sh}"/><g clip-path="url(#${cid})"><path${id("lq")} d="${liquidPath(-40,40,54,L)}" class="fluid fsurf"/>${bub(live,u.id)}</g><path class="eq2" d="${sh}"/><path class="ln" d="M-30 -60V-54M30 -60V-54M-50 -40H-40"/><path class="ln" d="M0 -70V22M-14 22h28M-14 16v12M14 16v12"/><rect${id("pb")} x="-7" y="-78" width="14" height="9" rx="2" class="eq"/>`+lab(76)+val(89)}
  case"column":{const LB=clamp(u.s&&u.s.LB!==undefined?u.s.LB:P.L0,0,100),LD=clamp(u.s&&u.s.LD!==undefined?u.s.LD:P.D0,0,100),sh="M-20 -104A20 14 0 0 1 20 -104V96A20 14 0 0 1 -20 96Z",cid="cl-"+(live?u.id:"x"+(++clipN));

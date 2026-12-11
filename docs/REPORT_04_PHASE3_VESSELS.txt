@@ -1,0 +1,75 @@
+LOOPLAB 2.0: REPORT 4 OF THE NIGHT WORK - PHASE 3, VESSELS
+© 2026 Nour Mustafa. All rights reserved.
+Date: 11 December 2026. Version in progress: 2.0.0-beta.15.
+
+
+1. WHAT WAS BUILT
+
+Four new vessels in the Vessels group of the equipment library:
+- Horizontal tank (horizontal cylinder; settings: diameter, length).
+- Spherical tank (settings: diameter).
+- Cone-bottom tank (settings: area, height, cone height).
+- Closed tank, gas blanket (an upright tank whose gas space is held at a set pressure).
+
+They are not new equipment types. They are the existing tank with two new settings, Shape and "Closed, gas blanket",
+so every tank feature works in all of them: heater with temperature control, boiling, overflow, leak fault,
+chemistry and reactions, free nozzles, alarms, events, objectives. Any existing tank can be changed to another shape
+or closed in its properties panel. The reactor look keeps its own drawing and stays upright.
+
+Each shape has its own symbol with liquid drawn at the true liquid height. A closed tank shows the blanket gas line on
+its roof. The properties panel shows the right size fields per shape (diameter and length for a horizontal tank,
+diameter for a sphere, area, height and cone height for a cone bottom).
+
+
+2. THE SCIENCE (details in docs/VESSEL_SHAPES.md)
+
+Volume as a function of liquid height from exact geometry: circular segment times length (horizontal cylinder),
+spherical cap (sphere), cone volume (h/hc)^3 under a cylinder (cone bottom).
+
+Level is the liquid height as a percentage of the vessel height, as a level transmitter reads it. So in a horizontal
+or spherical tank the level moves fast near the bottom and slowly at half height, where the surface is widest. A level
+loop tuned at 50 % behaves differently at 10 %: a real effect that trainees meet on site.
+
+The outlet pressure and a bottom pressure transmitter follow the liquid height (0.0981 bar per metre of water).
+
+Closed tank: the blanket pressure (-0.5 to 10 barg) adds to every nozzle, so the tank pushes liquid out harder; the
+contents boil at the boiling point at that pressure (82.0 C at -0.5 barg, 120.5 C at 1 barg, 184.3 C at 10 barg;
+within about 0.3 K of the steam tables). The latent heat follows the temperature.
+
+Not modelled: the blanket regulator itself (pressure held exactly), dished heads of horizontal tanks, vapour pressure
+of substances other than water in a closed tank.
+
+
+3. COMPATIBILITY
+
+The upright open tank, which every existing project uses, is computed with exactly the old expressions. The v1
+regression fingerprint is identical after this phase (all 17 examples, to the last digit). Saved projects without a
+shape open as upright tanks; an unknown shape in a file becomes upright.
+
+Also fixed in this phase: the distillation column's operating values (reboiler duty, reflux, condenser cooling) were
+missing from the list of operating fields, so the recorder and undo treated them as design values. Added.
+
+
+4. HOW IT WAS CHECKED
+
+New file tests/vessels.test.js, 6 tests:
+- full volume and half volume of each shape against the formulas worked by hand;
+- level to volume and back for every shape at 0, 3, 20, 50, 77 and 100 %; widest surface of a horizontal tank at
+  half height; a horizontal tank fills more than twice as fast (in level) near the bottom;
+- the upright tank gives exactly the v1 numbers;
+- a horizontal tank draining through a valve: outlet pressure equals the head of its liquid height; pressure
+  transmitter reads the same;
+- closed tank at 0.5 barg: more than 1.5 times the outflow of an open tank, nozzle pressure 0.5 bar higher; a heated closed
+  tank at 1 barg boils at the boiling point for 2.01 bar a; an open tank still boils at 100 C;
+- a saved and reopened project keeps shape, blanket and pressure.
+
+By hand in the app (built-in browser): the four new library items add the right symbols; the properties panel shows
+Shape, "Closed, gas blanket" and the blanket pressure. No console errors.
+
+Full test suite: see section 5.
+
+
+5. TEST RESULT
+Full suite: 616 tests, 616 pass, 0 fail (610 after phase 2 + 6 new). No test was removed.
+v1 fingerprint: identical to the one after phase 2.
+

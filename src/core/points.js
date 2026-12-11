@@ -7,6 +7,7 @@ import { PATM, VARS, pHOf, concVar, concKey } from "./constants.js";
 import { SUBSTANCES } from "./substances.js";
 import { reactionOf, speciesOf, quality } from "./reactions.js";
 import { byTag, vmax } from "./model.js";
+import { levelOf } from "./types.js";
 import { srcOf, info, fromPct, speciesIn } from "./compile.js";
 import { equip } from "../equipment/registry.js";
 
@@ -42,7 +43,7 @@ export function valueOf(cmp, u, k) {
    if (k === "P") return u.p.P; const F = sum(io.ins); if (k === "F") return io.ins.length ? F : undefined; if (!(F > 1e-6)) return undefined;
    const g = io.ins.find(x => x.F > 0); if (concKey(k)) return g.out.cq && g.out.cq[concKey(k)] || 0; return k === "T" ? g.out.T : k === "pH" ? pHOf(g.out.c) : g.out.x * 100 }
   case "cstr": if (k === "L") return num(s.V / vmax(u) * 100); if (k === "pH") return num(pHOf(s.c)); if (k === "run") return bit(s.spd > 1); if (concKey(k)) return s.cq && s.cq[concKey(k)] || 0; if (["conv", "yld", "sel", "pur"].includes(k)) { const R = reactionOf(u); return R ? num(quality(R, s.cq || {})[k]) : undefined } return num(s[k]);
-  case "tank": if (concKey(k)) return s.cq && s.cq[concKey(k)] || 0; return k === "L" ? num(s.V / vmax(u) * 100) : k === "V" ? num(s.V) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : k === "x" ? num(s.x * 100) : s.spill || 0;
+  case "tank": if (concKey(k)) return s.cq && s.cq[concKey(k)] || 0; return k === "L" ? num(levelOf(u)) : k === "V" ? num(s.V) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : k === "x" ? num(s.x * 100) : s.spill || 0;
   case "drum": case "mixer": case "splitter": return k === "P" ? num(s.P - PATM) : k === "T" ? num(s.T) : k === "pH" ? num(pHOf(s.c)) : num(s.x * 100);
   case "pump": case "comp": return k === "run" ? bit((s.out && s.out.rs) > 50) : num(k === "spd" ? s.spd : s.F || 0);
   case "furnace": if (k === "fuel") return u.p.fuel ? num(s.fuel || 0) : undefined; if (k === "flame") return bit((s.out && s.out.fl) > 50); if (k === "To") { const o = cmp.outS[u.id + ":out"]; return o ? num(o.s.T) : undefined } return num(k === "Th" ? s.Th : s.Q);

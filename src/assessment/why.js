@@ -10,6 +10,7 @@
 import { compile, srcOf, info, fromPct } from "../core/compile.js";
 import { run } from "../core/simulation.js";
 import { byTag, vmax } from "../core/model.js";
+import { levelOf } from "../core/types.js";
 import { FAULTS } from "../core/faults.js";
 import { PATM } from "../core/constants.js";
 import { pointOf, valueOf, valueAt, unitOf } from "../core/points.js";
@@ -51,7 +52,7 @@ export function startWhy(fs, cmp, objectives, lock = []) {
   tx: fs.units.filter(u => u.type === "tx"), movers: [...new Set(pids.flatMap(p => p.out.movers))], pumps: fs.units.filter(u => u.type === "pump" || u.type === "comp"), vessels: fs.units.filter(u => u.type === "tank" || u.type === "drum" || u.type === "cstr"),
   obj: objectives.map(o => o.type !== "req" ? [] : o.tag[0] === "@" ? fs.units.filter(u => u.type === o.tag.slice(1)) : [byTag(fs, o.tag)].filter(Boolean)) }
 }
-const vesselV = u => u.type !== "drum" ? u.s.V / vmax(u) * 100 : u.s.P - PATM;
+const vesselV = u => u.type === "tank" ? levelOf(u) : u.type !== "drum" ? u.s.V / vmax(u) * 100 : u.s.P - PATM;
 /** After every step, before and during the test. */
 export function tickWhy(W) {
  if (++W.n % 10) return; const r = { t: W.n * W.dt, c: {}, m: {}, x: {}, p: {}, v: {}, o: null, w: null }, { cmp } = W;

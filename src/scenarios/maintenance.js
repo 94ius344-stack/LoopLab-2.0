@@ -6,6 +6,7 @@
    assignment at a time; the unit keeps behaving as it did until the crew has finished. */
 import { VARS, PATM } from "../core/constants.js";
 import { vmax, initState } from "../core/model.js";
+import { levelOf } from "../core/types.js";
 import { sig } from "../core/compile.js";
 import { repair, uaFactor, coolFactor } from "../core/faults.js";
 
@@ -50,7 +51,7 @@ export function fieldReport(fs, cmp, u) {
   case "filter": return `Pressure drop ${n(z.dP, 2)} bar at ${n(z.F, 2)} L/s; element about ${n((z.k ?? 1) * 100, 0)} % clear`;
   case "cooler": return coolFactor(u) < 1 ? "Cooling water return line is almost still" : `Cooling water is flowing, supply at ${n(u.p.Tcw, 0)} °C`;
   case "hx": { const k = uaFactor(u); return `Duty ${n(Math.abs(z.Q || 0), 0)} kW; heat transfer is about ${n(k * 100, 0)} % of the clean value` }
-  case "tank": return `Sight glass ${n(z.V / vmax(u) * 100, 0)} %, contents ${n(z.T, 0)} °C${z.over ? "; overflowing" : ""}${f === "vleak" ? "; liquid on the ground under the shell" : ""}`;
+  case "tank": return `Sight glass ${n(levelOf(u), 0)} %, contents ${n(z.T, 0)} °C${z.over ? "; overflowing" : ""}${f === "vleak" ? "; liquid on the ground under the shell" : ""}`;
   case "cstr": return `Sight glass ${n(z.V / vmax(u) * 100, 0)} %, contents ${n(z.T, 0)} °C, jacket ${n(z.Tj, 0)} °C; ${f === "sfail" ? "stirrer stands still, the motor breaker is open" : z.spd > 1 ? `stirrer turns at ${n(z.spd, 0)} %` : "stirrer stands still"}${f === "jfoul" ? "; deposits in the jacket return line" : ""}${z.over ? "; overflowing" : ""}`;
   case "heater": return z.fail ? "The element has burnt out" : (f === "hfail" ? "No current in the element" : `Element working, demand ${n(z.q, 0)} %`) + coilText(z);
   case "furnace": return z.fail ? "A tube has ruptured: the coil burns in the firebox" : (f === "flame" ? "No flame at the burner" : `Flame steady, firing ${n(z.q, 0)} %`) + coilText(z);

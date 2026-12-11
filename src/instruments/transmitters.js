@@ -2,7 +2,7 @@
    LoopLab — Process Control Training & Simulation. */
 /* Transmitters: what they measure, their alarm logic and 4–20 mA-style % output, auto-ranging and attachment. */
 import { PATM, KINDS, clamp, pHOf, niceCeil, concKey } from "../core/constants.js";
-import { TYPES } from "../core/types.js";
+import { TYPES, levelOf, depthOf } from "../core/types.js";
 import { vmax } from "../core/model.js";
 import { info, srcOf } from "../core/compile.js";
 import { route, nearestOnPoly, boxOf } from "../flowsheet/geometry.js";
@@ -20,7 +20,7 @@ export function measure(cmp, u) {
  const s = cmp.S[id]; if (s) { const z = s.s; return v === "F" ? z.F : v === "T" ? z.T : v === "P" ? z.P - PATM : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : undefined }
  const t = cmp.U[id]; if (!t) return undefined; const z = t.s;
  // tank pressure = hydrostatic head at the bottom: 0.0981 bar per metre of water
- if (t.type === "tank") { const L = z.V / vmax(t) * 100; return v === "L" ? L : v === "T" ? z.T : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : v === "P" ? 0.0981 * z.V / (t.p.area * 1000) : undefined }
+ if (t.type === "tank") { const L = levelOf(t); return v === "L" ? L : v === "T" ? z.T : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : v === "P" ? (t.p.closed ? t.p.Pb : 0) + (t.p.shape && t.p.shape !== "v" ? 0.0981 * depthOf(t) : 0.0981 * z.V / (t.p.area * 1000)) : undefined }   // P: at the bottom, gas blanket included
  if (t.type === "cstr") return v === "L" ? z.V / vmax(t) * 100 : v === "T" ? z.T : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : v === "P" ? t.p.Pg : undefined;   // in the stirred liquid; P in the gas space
  if (t.type === "drum" || TYPES[t.type].node === "junc") return v === "P" ? z.P - PATM : v === "T" ? z.T : v === "pH" ? pHOf(z.c) : v === "x" ? z.x * 100 : undefined;
  return undefined

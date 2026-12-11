@@ -5,10 +5,12 @@
    box:   symbol bounding box relative to the unit origin
    p:     default parameters */
 
+import { fullOf, levelAt, depthAt } from "./vessel-shape.js";
+
 export const TYPES = {
  feed:{n:"Material stream",cat:"proc",pre:"FD",box:[-30,-13,30,13],ports:[["out",30,0,"p","out"]],p:{mode:"P",P:3,F:5,T:20,pH:7,x:0,cp:4.18}},
  product:{n:"Product stream",cat:"proc",pre:"PR",box:[-30,-13,30,13],ports:[["in",-30,0,"p","in"]],p:{P:0}},
- tank:{n:"Tank",cat:"proc",pre:"TK",node:"tank",box:[-40,-60,40,60],ports:[["in1",-20,-60,"p","in"],["in2",20,-60,"p","in"],["in3",-40,-30,"p","in"],["in4",40,-30,"p","in"],["in5",-40,0,"p","in"],["in6",40,0,"p","in"],["out1",0,60,"p","out"],["out2",40,40,"p","out"],["out3",-20,60,"p","out"],["out4",20,60,"p","out"],["q",-40,40,"s","in"]],p:{area:1,height:2,L0:50,T0:20,pH0:7,x0:0,heater:false,Qmax:3000,q:0,ctl:"q",Tsp:null}},
+ tank:{n:"Tank",cat:"proc",pre:"TK",node:"tank",box:[-40,-60,40,60],ports:[["in1",-20,-60,"p","in"],["in2",20,-60,"p","in"],["in3",-40,-30,"p","in"],["in4",40,-30,"p","in"],["in5",-40,0,"p","in"],["in6",40,0,"p","in"],["out1",0,60,"p","out"],["out2",40,40,"p","out"],["out3",-20,60,"p","out"],["out4",20,60,"p","out"],["q",-40,40,"s","in"]],p:{area:1,height:2,L0:50,T0:20,pH0:7,x0:0,heater:false,Qmax:3000,q:0,ctl:"q",Tsp:null,shape:"v",len:3,hc:0.5,closed:false,Pb:0}},
  cstr:{n:"Stirred reactor",cat:"proc",pre:"R",node:"cstr",box:[-50,-60,50,60],ports:[["in1",-30,-60,"p","in"],["in2",30,-60,"p","in"],["in3",-50,-40,"p","in"],["out1",0,60,"p","out"],["out2",-20,60,"p","out"],["jin",-50,40,"p","in"],["jout",50,-30,"p","out"],["op",50,-50,"s","in"],["ts",50,0,"s","in"],["rs",50,20,"s","out"]],pair:{jin:"jout"},p:{area:0.5,height:1.5,L0:67,T0:20,Pg:0,rx:"",UA:5,Vj:60,tmix:10,on:true,spd:100}},
  drum:{n:"Gas drum",cat:"proc",pre:"V",node:"drum",box:[-30,-50,30,50],ports:[["in1",-30,-25,"p","in"],["in2",-30,25,"p","in"],["out1",30,-25,"p","out"],["out2",30,25,"p","out"]],p:{C:50,P0:3,mawp:10}},
  column:{n:"Distillation column",cat:"proc",pre:"T",node:"column",box:[-40,-130,80,130],ports:[["feed",-40,0,"p","in"],["dist",80,-50,"p","out"],["bot",0,130,"p","out"],["qr",-40,100,"s","in"],["rr",80,-20,"s","in"],["qc",80,-110,"s","in"]],p:{N:10,nf:5,D:0.5,hw:0.05,ts:0.6,E:0.7,Pt:0,dp:0.007,Qmax:150,qr:50,Rmax:0.2,rr:20,Qcmax:300,qc:100,sub:5,Vd:200,hs:1.5,L0:50,D0:30,T0:20,comp0:"",ct:5}},
@@ -42,8 +44,12 @@ export const TYPES = {
  area:{n:"Area",cat:"draw",draw:true,pre:"AREA",box:[-120,-80,120,80],ports:[],p:{txt:"",w:240,h:160}},
  arrow:{n:"Arrow",cat:"draw",draw:true,pre:"ARW",box:[-50,-8,50,8],ports:[],p:{txt:"",w:100,rot:0}}
 };
-/** Tank or reactor volume when full, litres (area m² × height m × 1000). */
-export function vmax(u) { return u.p.area * u.p.height * 1000 }
+/** Tank or reactor volume when full, litres (area m² × height m × 1000; a tank of another shape: core/vessel-shape.js). */
+export function vmax(u) { return u.type === "tank" ? fullOf(u.p) : u.p.area * u.p.height * 1000 }
+/** Level of a tank or reactor, % of its height (for an upright cylinder: of its volume, as in v1). */
+export const levelOf = (u, V = u.s.V) => u.type === "tank" ? levelAt(u.p, V) : V / vmax(u) * 100;
+/** Liquid height in a tank, m. */
+export const depthOf = (u, V = u.s.V) => depthAt(u.p, V);
 /** Symbol sizes a user can pick (Properties › Symbol size). Drawing only: the model never reads it. */
 export const SIZES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 /** Drawing scale of a unit's symbol. Text, areas and arrows have a size of their own and stay at 1. */
@@ -68,7 +74,7 @@ export const INSTR = new Set(["tx", "pid", "valve", "psv", "trip", "sel", "ll", 
    else in `p` is design configuration. The recorder, undo and exams use this table.
    Note: the PID also writes sp (tracking / cascade), op and mode (shedding) itself. */
 export const OPERATING = {
-  feed: ["F", "P", "T"], product: ["P"], tank: ["heater", "q", "ctl", "Tsp"], cstr: ["on", "spd"], valve: ["open"],
+  feed: ["F", "P", "T"], product: ["P"], tank: ["heater", "q", "ctl", "Tsp"], column: ["qr", "rr", "qc"], cstr: ["on", "spd"], valve: ["open"],
   pump: ["on", "spd"], comp: ["on", "spd"], heater: ["q", "ctl", "Tsp"], furnace: ["q", "ctl", "Tsp"], cooler: ["q", "ctl", "Tsp"],
   pid: ["sp", "op", "mode"], hic: ["op"], trip: ["byp"], esd: ["on"], ratio: ["R"]
 };

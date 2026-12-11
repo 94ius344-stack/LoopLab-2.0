@@ -4,7 +4,8 @@
 import { worst, almBadge } from "./alarm-ui.js";
 import { TYPES, VARS, PATM, clamp, pHOf, unitBy, vmax, ports, boxOf, route, nearestOnPoly, srcOf, info, fromPct, boxFor, hasNozzles } from "../engine.js";
 import { wants, openPorts, portLabel } from "../flowsheet/wiring.js";
-import { unitSvg, esc } from "./symbols.js";
+import { unitSvg, esc, tankLook } from "./symbols.js";
+import { levelOf } from "../core/types.js";
 import { ui, $, fmt, pd, building, mobile, settings } from "./state.js";
 import { fq, fv, un, fvU, unU } from "./units.js";
 import { board, editable, linkWhy, boardLevel, boardText, command } from "./access.js";
@@ -75,7 +76,7 @@ export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=board();if(ui.fs.v
   switch(u.type){
   case"feed":t=(u.p.mode==="F"?`${fq("F",sumF(io&&io.outs),2)}`:`${fq("P",u.p.P,1)}`)+` · ${fq("T",u.p.T,0)}`;break;
   case"product":t=`${fq("F",sumF(io&&io.ins),2)}`;break;
-  case"tank":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100;liquid(u,io,clamp(L,0,100)*(u.p.style==="reactor"?1.18:1.08),u.p.style==="reactor"?40:39.2,59);
+  case"tank":{const L=R?boardLevel(u)??0:levelOf(u),k=u.p.style!=="reactor"&&tankLook(u);if(k)liquid(u,io,clamp(L,0,100)*k.k,k.w,k.yb);else liquid(u,io,clamp(L,0,100)*(u.p.style==="reactor"?1.18:1.08),u.p.style==="reactor"?40:39.2,59);
    const ph=pHOf(z.c);t=`${fmt(L,0)}% · ${fq("T",z.T,0)}`+(Math.abs(ph-7)>0.05?` · pH ${fmt(ph,1)}`:"");const hz=document.getElementById("hz-"+u.id);if(hz)setS("hz-"+u.id,z.q>1?"hot":"");break}
   case"cstr":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100;liquid(u,io,clamp(L,0,100)*1.14,40,54);setS("pb-"+u.id,z.trip?"trip":(z.spd||0)>1?"on":"");t=`${fmt(L,0)}% · ${fq("T",z.T,1)}`+(z.trip?" · TRIP":!building()&&!((z.spd||0)>1)?" · stirrer off":"");break}
   case"column":{if(!z.st)break;liquid(u,io,clamp(z.LB,0,100)*0.3,20,110);const ld=document.getElementById("ld-"+u.id);if(ld){const h=16*clamp(z.LD,0,100)/100;ld.setAttribute("y",(-42-h).toFixed(1));ld.setAttribute("height",h.toFixed(1))}
