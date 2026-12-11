@@ -10,6 +10,7 @@ import { ITEMS, SECTIONS, SHOWN } from "./library.js";
 import { $ } from "./state.js";
 import { esc } from "./symbols.js";
 import { ico } from "./icons.js";
+import { brand } from "./logo.js";
 import { C, poke } from "./registry.js";
 
 export const APP_VERSION = "2.0.0-beta.12";
@@ -111,7 +112,7 @@ function keysRef() {
 <tr><td>Zoom the canvas</td><td class="g">View</td><td><kbd>Ctrl+wheel</kbd></td></tr><tr><td>Add to selection</td><td class="g">Edit</td><td><kbd>Ctrl+click</kbd> <kbd>Shift+click</kbd></td></tr><tr><td>Box select</td><td class="g">Edit</td><td><kbd>Shift+drag</kbd></td></tr></table>`
 }
 export function aboutHTML() {
- return `<div class="about"><h2>LoopLab</h2><p class="lead">Process Control Training &amp; Simulation · version ${APP_VERSION}</p>
+ return `<div class="about"><h2>${brand()}</h2><p class="lead">Process Control Training &amp; Simulation · version ${APP_VERSION}</p>
 <table class="kv2"><tr><th>Developer</th><td>Nour Mustafa</td></tr><tr><th>GitHub</th><td><a href="${GH}" target="_blank" rel="noopener">${GH.replace("https://", "")}</a></td></tr>
 <tr><th>LinkedIn</th><td><a href="${LI}" target="_blank" rel="noopener">${LI.replace("https://www.", "")}</a></td></tr><tr><th>Email</th><td class="mu">Not provided</td></tr></table>
 <h3>Copyright and licence</h3><p>© 2026 Nour Mustafa. All rights reserved. LoopLab is proprietary software; no open-source licence is granted.</p>

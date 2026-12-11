@@ -1,30 +1,36 @@
 # Copyright (c) 2026 Nour Mustafa. All rights reserved.
-# Draws the LoopLab icon (dark tile, blue control loop: ring with an arrow head and a set-point dot)
-# and writes a multi-size .ico with PNG images inside.
+# Draws the LoopLab icon (navy tile, two instrument bubbles: the "oo" of the LoopLab logo, see brand/)
+# and writes a multi-size .ico with PNG images inside. Sizes under 48 px drop the dashed signal line
+# and use a thicker ring, as brand/looplab-icon-small.svg does.
 param([string]$Out = "$PSScriptRoot\LoopLab.ico")
 Add-Type -AssemblyName System.Drawing
 function Draw-Icon([int]$s) {
   $b = New-Object System.Drawing.Bitmap $s, $s
   $g = [System.Drawing.Graphics]::FromImage($b)
   $g.SmoothingMode = 'AntiAlias'; $g.Clear([System.Drawing.Color]::Transparent)
-  $r = [Math]::Max(2, $s * 0.2); $p = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $k = $s / 96.0
+  # rounded tile, corner radius 22 of 96
+  $r = 22 * $k; $p = New-Object System.Drawing.Drawing2D.GraphicsPath
   $d = $r * 2; $w = $s - 1
   $p.AddArc(0, 0, $d, $d, 180, 90); $p.AddArc($w - $d, 0, $d, $d, 270, 90); $p.AddArc($w - $d, $w - $d, $d, $d, 0, 90); $p.AddArc(0, $w - $d, $d, $d, 90, 90); $p.CloseFigure()
-  $g.FillPath((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 17, 22, 29))), $p)
-  $blue = [System.Drawing.Color]::FromArgb(255, 56, 139, 253)
-  $pen = New-Object System.Drawing.Pen $blue, ([Math]::Max(1.5, $s * 0.09))
-  $m = $s * 0.24; $e = $s - 2 * $m
-  $g.DrawArc($pen, $m, $m, $e, $e, -60, 300)
-  # arrow head at the end of the arc (angle -60 deg, travelling clockwise)
-  $cx = $s / 2; $cy = $s / 2; $R = $e / 2; $a = -60 * [Math]::PI / 180
-  $tx = $cx + $R * [Math]::Cos($a); $ty = $cy + $R * [Math]::Sin($a); $h = $s * 0.16
-  $pts = @(
-    (New-Object System.Drawing.PointF ([float]($tx + $h * 0.9)), ([float]($ty - $h * 0.1))),
-    (New-Object System.Drawing.PointF ([float]($tx - $h * 0.5)), ([float]($ty - $h * 0.7))),
-    (New-Object System.Drawing.PointF ([float]($tx - $h * 0.2)), ([float]($ty + $h * 0.8))))
-  $g.FillPolygon((New-Object System.Drawing.SolidBrush $blue), [System.Drawing.PointF[]]$pts)
-  $dot = $s * 0.14
-  $g.FillEllipse((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 230, 237, 243))), $cx - $dot / 2, $cy - $dot / 2, $dot, $dot)
+  $g.FillPath((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 18, 38, 58))), $p)
+  $white = [System.Drawing.Color]::FromArgb(255, 242, 245, 247)
+  $teal = [System.Drawing.Color]::FromArgb(255, 44, 196, 176)
+  $small = $s -lt 48
+  if ($small) { $sc = 0.5; $sw = 16 } else { $sc = 0.52; $sw = 10 }
+  # logo units: rings at x 85 and 165, y 72, radius 23; the pair is centred on (125, 72)
+  $R = 23 * $sc * $k; $pw = $sw * $sc * $k; $cy = 48 * $k
+  foreach ($c in @(@(85, $white), @(165, $teal))) {
+    $cx = (48 + ($c[0] - 125) * $sc) * $k
+    $pen = New-Object System.Drawing.Pen $c[1], ([float]$pw)
+    $g.DrawEllipse($pen, [float]($cx - $R), [float]($cy - $R), [float](2 * $R), [float](2 * $R))
+  }
+  if (-not $small) {
+    $pen = New-Object System.Drawing.Pen $teal, ([float]($pw / 2))
+    $pen.DashPattern = [float[]]@(1.2, 0.8)   # 6 on, 4 off, in units of the pen width (5 logo units)
+    $x0 = (48 - 8 * $sc) * $k; $x1 = (48 + 8 * $sc) * $k
+    $g.DrawLine($pen, [float]$x0, [float]$cy, [float]$x1, [float]$cy)
+  }
   $g.Dispose(); $ms = New-Object System.IO.MemoryStream; $b.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $b.Dispose()
   return ,$ms.ToArray()
 }

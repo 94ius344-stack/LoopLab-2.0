@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -12 502 164" role="img" aria-label="LoopLab"><!-- LoopLab logo. (c) 2026 Nour Mustafa. All rights reserved. --><g stroke-width="10" fill="none" stroke="#000000" stroke-linejoin="miter" stroke-linecap="butt">
+<path d="M5 16V95.0H45"/>
+<circle cx="85" cy="72" r="23"/>
+<circle cx="165" cy="72" r="23" stroke="#000000"/>
+<path d="M117 72H133" stroke="#000000" stroke-width="5.0" stroke-dasharray="6 4"/>
+<circle cx="233" cy="72" r="23"/><path d="M210 44V128"/>
+<path d="M278 16V95.0H318"/>
+<circle cx="358" cy="72" r="23"/><path d="M381 44V100"/>
+<path d="M403 16V100"/><circle cx="426" cy="72" r="23"/>
+</g></svg>
