@@ -41,6 +41,8 @@ export const TYPES = {
  area:{n:"Area",cat:"draw",draw:true,pre:"AREA",box:[-120,-80,120,80],ports:[],p:{txt:"",w:240,h:160}},
  arrow:{n:"Arrow",cat:"draw",draw:true,pre:"ARW",box:[-50,-8,50,8],ports:[],p:{txt:"",w:100,rot:0}}
 };
+/** Tank or reactor volume when full, litres (area m² × height m × 1000). */
+export function vmax(u) { return u.p.area * u.p.height * 1000 }
 /** Symbol sizes a user can pick (Properties › Symbol size). Drawing only: the model never reads it. */
 export const SIZES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 /** Drawing scale of a unit's symbol. Text, areas and arrows have a size of their own and stay at 1. */

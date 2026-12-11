@@ -13,20 +13,20 @@
    balanceFlows corrects the one case the pressures cannot: a machine that would draw more than its suction receives.
    fixed-flow feeds are a nominal 40 bar(a) source with a flow cap; the junction search is bounded at 45 bar(a). */
 import { PATM, GPIPE } from "../core/constants.js";
-import { vchar, reliefOpening, strainerInv } from "./valves.js";
+import { reliefOpening, strainerInv } from "./valves.js";
 import { pumpTerms, pumpRunning } from "./pumps.js";
 import { failed } from "../core/faults.js";
+import { equip } from "../equipment/registry.js";
 
 /** Pressure at the start of a segment, bar(a). Tank outlets see hydrostatic head (out2 sits at 80 % depth). */
 export function PA(g) {
- const u = g.a.u;
+ const u = g.a.u, m = equip(u.type); if (m && m.pOut) return m.pOut(u, g);
  if (u.type === "feed") return u.p.mode === "F" ? 40 : u.p.P + PATM;
  if (u.type === "cstr") return PATM + u.p.Pg + 0.0981 * u.s.V / (u.p.area * 1000);
- if (u.type === "tank") return PATM + 0.0981 * u.s.V / (u.p.area * 1000) * (g.a.port === "out2" ? 0.8 : 1);
  return u.s.P
 }
 /** Pressure at the end of a segment, bar(a). Tanks are open (atmospheric inlet). */
-export function PB(g) { const u = g.b.u; if (g.b.port === "fuel") return (u.p.Pburn ?? 0.3) + PATM; if (u.type === "product") return u.p.P + PATM; if (u.type === "tank") return PATM; if (u.type === "cstr") return PATM + u.p.Pg; return u.s.P }
+export function PB(g) { const u = g.b.u, m = equip(u.type); if (g.b.port === "fuel") return (u.p.Pburn ?? 0.3) + PATM; if (m && m.pIn) return m.pIn(u, g); if (u.type === "product") return u.p.P + PATM; if (u.type === "cstr") return PATM + u.p.Pg; return u.s.P }
 
 /** Flow the pressures would drive, before the flow cap. */
 export function rawFlow(g, Pa, Pb) {
@@ -47,8 +47,8 @@ export function conductances(segs, dt, dyn) {
   let inv = 0, qa = 0, qg = 0, H = 0, zero = !g.b || (g.a.u.type === "feed" && (g.a.u.s.cut === true || (!!g.a.u.fault && failed(g.a.u, "supply")))); g.cap = Infinity; g.starved = false;
   const restrict = G => { if (G <= 1e-6) { zero = true; return } if (!sq) inv += 1 / G; else if (gas) qg += 1 / (G * G); else qa += 1 / (G * G) };
   for (const it of g.items) {
-   if (it.st) { inv += 1 / GPIPE; continue } const e = it.el;
-   if (e.type === "valve") restrict(e.p.Gmax * vchar(e));
+   if (it.st) { inv += 1 / GPIPE; continue } const e = it.el, m = equip(e.type);
+   if (m && m.restrict) restrict(m.restrict(e, g));
    else if (e.type === "psv") restrict(e.p.Gmax * reliefOpening(e, PA(g) - PATM, (g.b ? PB(g) : PATM) - PATM));
    else if (e.type === "pump" || e.type === "comp") { const r = pumpTerms(e, g); if (r.zero) zero = true; else { H += r.H; inv += r.inv; if (r.cap !== undefined) g.cap = Math.min(g.cap ?? Infinity, r.cap) } }
    else if (e.type === "filter") inv += strainerInv(e, dt);

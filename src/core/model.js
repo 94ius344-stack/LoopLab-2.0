@@ -1,10 +1,9 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Flowsheet data model: sheets, units, streams, signals, runtime state, tags. */
-import { parseComp, baseOf } from "./substances.js";
-import { pHOfE } from "./models.js";
-import { PATM, cOf } from "./constants.js";
-import { TYPES, INSTR } from "./types.js";
+import { PATM } from "./constants.js";
+import { TYPES, INSTR, vmax } from "./types.js";
+import { equip } from "../equipment/registry.js";
 import { resetRules } from "./rules.js";
 import { initReactor } from "../physics/reactor.js";
 
@@ -16,13 +15,12 @@ export function addStream(fs, a, ap, b, bp) { const s = { id: nid(fs, "s"), a: [
 export function addSignal(fs, a, ap, b, bp) { fs.signals = fs.signals.filter(g => !(g.b[0] === b.id && g.b[1] === bp)); const g = { id: nid(fs, "g"), a: [a.id, ap], b: [b.id, bp] }; fs.signals.push(g); return g }
 export function unitBy(fs, id) { return fs.units.find(u => u.id === id) }
 export function byTag(fs, tag) { return fs.units.find(u => u.tag === tag) }
-/** Tank or reactor volume when full, litres (area m² × height m × 1000). */
-export function vmax(u) { return u.p.area * u.p.height * 1000 }
+export { vmax };
 
 /** Create missing runtime state; `force` resets it (start of run, repair, reset). */
 export function initState(u, force) {
- const s = u.s || (u.s = {}), T = u.type;
- if (T === "tank" && (force || s.V === undefined)) { s.V = u.p.L0 / 100 * vmax(u); s.T = u.p.T0; s.c = cOf(u.p.pH0); s.x = u.p.x0; if (u.p.comp0) { s.cq = { ...parseComp(u.p.comp0) }; const e = baseOf(s.cq); if (e !== undefined) s.c = cOf(pHOfE(e)) } else delete s.cq }
+ const s = u.s || (u.s = {}), T = u.type, m = equip(T);
+ if (m && m.init) m.init(u, s, force);
  if (T === "cstr" && (force || s.V === undefined)) initReactor(u);
  if (T === "drum" && (force || s.P === undefined)) { s.P = u.p.P0 + PATM; s.T = 20; s.c = 0; s.x = 0 }
  if (TYPES[T].node === "junc" && (force || s.P === undefined)) { s.P = PATM + 0.5; s.T = 20; s.c = 0; s.x = 0 }
@@ -32,9 +30,9 @@ export function initState(u, force) {
  if (force && T === "psv") { s.burst = false; s.lift = false }
  if (force && T === "filter") s.k = 1;
  if (force && T === "drum") s.rup = false;
- if (force && T === "tank") { s.spill = 0; s.leak = 0; s.evap = 0 }
  if (force && T === "drum") s.vent = 0;
- if (force) { if (T === "valve") delete s.open; if (T === "pump" || T === "comp") delete s.spd; if (T === "heater" || T === "furnace") delete s.Th; if (T === "logic") { s.ton = s.toff = 0; s.q = false } }
+ if (force && m && m.reset) m.reset(u, s);
+ if (force) { if (T === "pump" || T === "comp") delete s.spd; if (T === "heater" || T === "furnace") delete s.Th; if (T === "logic") { s.ton = s.toff = 0; s.q = false } }
  if (!s.out) s.out = {};
 }
 /** Start of a run: events are undone, every unit and pipe starts afresh. */

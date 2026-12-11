@@ -16,15 +16,14 @@ import { conductances, solveJunctions, segmentFlows } from "../physics/flow-solv
 import { propagate } from "../physics/streams.js";
 import { integrateVessels, guards, repairs } from "../physics/vessels.js";
 export { repairs };
-import { prepass, valveFault, pumpTripped, failed } from "./faults.js";
+import { prepass, pumpTripped, failed } from "./faults.js";
 import { utilOff } from "./rules.js";
-import { MANV } from "./types.js";
 import { DYN } from "./models.js";
 import { balanceFlows } from "../physics/flow-solver.js";
 import { pumpRunning } from "../physics/pumps.js";
 
-/** Moves from v toward target by at most rate per second. */
-const toward = (v, target, rate, dt) => v === undefined || !isFinite(v) ? target : v + clamp(target - v, -rate * dt, rate * dt);
+import { toward } from "../equipment/common.js";
+import { equip } from "../equipment/registry.js";
 
 /** Final elements: apply signal inputs, trip demand (ts > 50 % ⇒ safe state), faults and utilities. With the dynamic
     equipment model valves travel and machines run up and down; otherwise they follow at once. */
@@ -35,9 +34,11 @@ function auto(fs, u) {
 }
 function actuate(fs, cmp, dt) {
  const dyn = !!cmp.model.dyn, noAir = utilOff(fs, "air"), noPower = utilOff(fs, "power"), noCw = utilOff(fs, "cw");
+ const c = { fs, cmp, dt, dyn, noAir, noPower, noCw, sig: (u, port) => sig(cmp, u, port), auto: u => auto(fs, u) };
  for (const u of fs.units) {
   const ts = sig(cmp, u, "ts"); u.s.trip = ts !== undefined && ts > 50;
-  if (u.type === "valve") { const v = sig(cmp, u, "op"); let o = clamp(v === undefined ? u.p.open : v, 0, 100); if (u.p.st === "xv") o = o > 50 ? 100 : 0; if (u.p.st === "check" || u.p.st === "orifice") o = 100; const act = !MANV.has(u.p.st), cmd = u.s.trip || (act && (noAir || failed(u, "air"))) ? (u.p.fail === "FO" ? 100 : 0) : o, to = u.fault && u.s.fon ? valveFault(u, cmd) : cmd; u.s.open = dyn ? toward(u.s.open, to, 100 / Math.max(0.1, u.p.stroke ?? DYN.stroke), dt) : to }
+  const m = equip(u.type);
+  if (m && m.actuate) m.actuate(u, c);
   else if (u.type === "pump" || u.type === "comp") {
    if (pumpTripped(u) || noPower) u.s.trip = true; const v = sig(cmp, u, "op"), r = sig(cmp, u, "run"), cmd = clamp(v === undefined ? (u.p.spd ?? 100) : v, 0, 100);
    if (r === undefined) delete u.s.run; else u.s.run = r > 50;                     // a wired run command starts and stops it; "on" then means available
@@ -55,7 +56,6 @@ function actuate(fs, cmp, dt) {
    if (noPower || failed(u, "sfail")) u.s.trip = true; const v = sig(cmp, u, "op"), to = u.p.on && !u.s.trip ? clamp(v === undefined ? u.p.spd : v, 0, 100) : 0;
    u.s.spd = dyn ? toward(u.s.spd, to, 100 / DYN.ramp, dt) : to; u.s.out = { rs: u.s.spd > 1 ? 100 : 0 }; u.s.jF = 0
   }
-  else if (u.type === "tank") { const d = u.p.heater ? auto(fs, u) : undefined, v = !u.p.heater ? undefined : d !== undefined ? d : sig(cmp, u, "q"); u.s.q = u.p.heater ? clamp(v === undefined ? u.p.q : v, 0, 100) : 0 }
  }
 }
 

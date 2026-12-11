@@ -2,6 +2,13 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Foundation phase (in progress, no change in behaviour)
+
+- Equipment modules (docs/EQUIPMENT_INTERFACE.md): everything the engine does for one equipment type moves into one module in src/equipment/. The valve and the tank are moved. Every result is identical: the LoopLab 1.0 baseline, all tests, the 45 accuracy-study values and the state of every example after 600 s.
+- Tanks and gas drums share one mixing step (physics/holdup.js) instead of one copy each.
+- Accuracy study (docs/ACCURACY_STUDY.pdf, scripts/accuracy-report.mjs) and the strategic review (docs/STRATEGIC_ARCHITECTURE_ROADMAP.txt).
+- package.json: the copyright line had a broken dash.
+
 ### Test release 2.0.0-beta.12 (2026-12-11)
 
 - Symbol size (Properties › Symbol size, or Larger / Smaller symbol in the right-click menu): 50 to 200 % per symbol. The symbol, its ports and its pipes scale; the model does not read it, so the plant behaves the same. Text, areas and arrows keep their own size settings. Saved with the project (`sc`).

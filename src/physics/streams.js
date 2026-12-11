@@ -10,6 +10,7 @@ import { applyHeat } from "./heat-transfer.js";
 import { toMix, fromMix, DYN } from "../core/models.js";
 import { compOf, feedPH } from "../core/substances.js";
 import { neutralise } from "../core/reactions.js";
+import { equip } from "../equipment/registry.js";
 
 /* Heat capacity travels with the liquid: feeds set it, vessels and junctions mix it (volume-weighted, 1 kg/L). */
 /* A feed whose composition holds a strong acid or base takes its pH from that composition, so pH and concentrations agree. */
@@ -36,8 +37,9 @@ function pipeHold(st, F, pr, pm, pass, dt) {
 function pressureAfter(g, k) {
  let P = PB(g);
  for (let i = g.items.length - 1; i > k; i--) {
-  const it = g.items[i]; if (it.st) { P += g.F / GPIPE; continue } const e = it.el;
-  if (e.type === "valve" || e.type === "psv") P += valveDrop(e, g.F, g);
+  const it = g.items[i]; if (it.st) { P += g.F / GPIPE; continue } const e = it.el, m = equip(e.type);
+  if (m && m.drop) P += m.drop(e, g.F, g);
+  else if (e.type === "psv") P += valveDrop(e, g.F, g);
   else if (e.type === "filter") P += strainerDrop(e, g.F);
   else if ((e.type === "pump" || e.type === "comp") && pumpRunning(e) && e.p.st !== "pd") P -= pumpRise(e, g.F)
  }
@@ -59,8 +61,9 @@ export function propagate(segs, juncs, io, dt, model, sp = []) {
    g.items.forEach((it, idx) => {
     if (it.st) { const z = it.st.s; z.F = g.F; if (dyn) pipeHold(it.st, g.F, pr, pm, pass, dt); else { z.T = pr.T; z.c = pr.c; z.x = pr.x; if (chem) z.cq = pr.cq } z.P = P; P -= g.F / GPIPE }
     else {
-     const e = it.el; if (it.side === "j") { jacket(e.s, g.F, pr); return } e.s.F = g.F;
-     if (e.type === "valve" || e.type === "psv") { const d = valveDrop(e, g.F, g); e.s.dP = d; P -= d }
+     const e = it.el, m = equip(e.type); if (it.side === "j") { jacket(e.s, g.F, pr); return } e.s.F = g.F;
+     if (m && m.drop) { const d = m.drop(e, g.F, g); e.s.dP = d; P -= d }
+     else if (e.type === "psv") { const d = valveDrop(e, g.F, g); e.s.dP = d; P -= d }
      else if (e.type === "pump" || e.type === "comp") { if (pumpRunning(e) && e.p.st !== "pd") P += pumpRise(e, g.F) }
      else if (e.type === "filter") { const d = strainerDrop(e, g.F); e.s.dP = d; P -= d }
      else applyHeat(e, it, g, pr, pass, dt, dyn);
