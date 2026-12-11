@@ -17,6 +17,7 @@ import { reliefOpening, strainerInv } from "./valves.js";
 import { pumpTerms, pumpRunning } from "./pumps.js";
 import { failed } from "../core/faults.js";
 import { equip } from "../equipment/registry.js";
+import { flowShare } from "./coil.js";
 
 /** Pressure at the start of a segment, bar(a). Tank outlets see hydrostatic head (out2 sits at 80 % depth). */
 export function PA(g) {
@@ -52,6 +53,7 @@ export function conductances(segs, dt, dyn) {
    else if (e.type === "psv") restrict(e.p.Gmax * reliefOpening(e, PA(g) - PATM, (g.b ? PB(g) : PATM) - PATM));
    else if (e.type === "pump" || e.type === "comp") { const r = pumpTerms(e, g); if (r.zero) zero = true; else { H += r.H; inv += r.inv; if (r.cap !== undefined) g.cap = Math.min(g.cap ?? Infinity, r.cap) } }
    else if (e.type === "filter") inv += strainerInv(e, dt);
+   else if ((e.type === "heater" || e.type === "furnace") && (e.s.coke || e.s.fail)) { if (e.type === "furnace" && e.s.fail) zero = true; else inv += 1 / (GPIPE * flowShare(e.s)) }   // boiling model: coke chokes the coil, a ruptured tube passes nothing on
    else inv += 1 / GPIPE
   }
   const a = g.a.u; if (!dyn && (a.type === "tank" || a.type === "cstr") && a.s.V <= 0.5) zero = true;

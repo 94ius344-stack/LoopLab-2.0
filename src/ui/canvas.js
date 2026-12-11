@@ -76,7 +76,7 @@ export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=board();if(ui.fs.v
   case"psv":setS("vb-"+u.id,z.burst?"trip":z.open>0.5?"ilk":"");t=z.burst?"BURST":z.open>0.5?(u.p.st==="prv"||u.p.st==="bpr"?`${fmt(z.open,0)}%`:"OPEN"):`${fmt(u.p.set,1)} barg`;break;
   case"pump":case"comp":{const on=!!(z.out&&z.out.rs>50);setS("pb-"+u.id,z.trip?"trip":on&&(!!R||(z.F||0)>0.01)?"on":u.p.on&&z.run===false?"stby":"");t=z.trip?"TRIP":!u.p.on?"STOP":z.run===false?"STANDBY":`${fmt(z.F,2)} L/s`+((z.spd??100)<99.5?` · ${fmt(z.spd,0)}%`:"");break}
   case"hx":t=`${fmt(Math.abs(z.Q||0),0)} kW`;break;
-  case"heater":case"furnace":{setS((u.type==="furnace"?"fz-":"hz-")+u.id,!z.trip&&z.q>1?"hot":"");if(u.type==="furnace")setS("fb-"+u.id,z.trip?"trip":"");const o=outS(u);t=z.trip?"TRIP":z.raw?"NO FLAME":`${fmt(z.Q,0)} kW`+(o?` · ${fmt(o.s.T,0)}°C`:"");break}
+  case"heater":case"furnace":{setS((u.type==="furnace"?"fz-":"hz-")+u.id,!z.trip&&z.q>1?"hot":"");if(u.type==="furnace")setS("fb-"+u.id,z.trip?"trip":"");const o=outS(u);t=z.fail?(u.type==="furnace"?"TUBE RUPTURED":"BURNT OUT"):z.trip?"TRIP":z.raw?"NO FLAME":`${fmt(z.Q,0)} kW`+(o?` · ${fmt(o.s.T,0)}°C`:"")+(z.vf>0.001?` · ${fmt(z.vf*100,0)}% steam`:"")+(z.coke>0.02?` · ${fmt(z.coke*100,0)}% coked`:"");if(z.fail)setS((u.type==="furnace"?"fb-":"hz-")+u.id,"trip");break}
   case"cooler":{const o=outS(u);t=o?`${fmt(o.s.T,0)}°C`:"";break}
   case"filter":t=`ΔP ${fmt(z.dP,2)}`;break;
   case"tx":{const V=VARS[u.p.v];t=z.bad||z.v===undefined?"BAD":`${fmt(z.v,V.d)} ${V.u}`;break}

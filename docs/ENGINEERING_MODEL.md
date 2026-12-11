@@ -164,12 +164,31 @@ The choice is stored in the project file.
 | Cooler | T → T − (T − T_cw)·eff·duty |
 | Tank heater | dT/dt = Q/(cp·V) |
 
+### Boiling and coking (`fs.model.boil`, `physics/water.js`, `physics/coil.js`)
+
+Default for new projects since 2.0.0-beta.13 (Simulation › Model options › Heaters and furnaces). Examples, lessons, exams and older projects keep the model they were saved with ("Heat only", the table above). Teaching approximations, not a design model.
+
+What a heater or furnace heats is worked out from the sources that reach it: water and aqueous solutions boil, hydrocarbons coke, anything else (gases, solvents, fluids named by the user) is heated with the old law.
+
+| Topic | Model |
+|---|---|
+| Boiling point | Antoine equation for water at the line pressure (within 0.2 % of IAPWS-IF97 from 1 to 5 bar(a)) |
+| Latent heat | Watson: L = 2257·((647.1 − T)/(647.1 − 373.15))^0.38 kJ/kg (5 bar(a): 2084 against 2107 in the steam tables) |
+| Heater / furnace | works on the heat content of the stream, te = T + vf·L/cp. Outlet te = te_in + Q·(1 − 0.6·coke)/(cp·F); then flashed at the line pressure: below the boiling point liquid; between, T = boiling point and steam fraction vf = cp·(te − Ts)/L; above, superheated steam with cp 2.0. No 400 / 600 °C cap |
+| Dynamic coil | V·w·cp·dte/dt = F·cp·(te_in − te) + Q·share; w is the share of the coil still filled with liquid. With no flow held water boils away and a dry coil heats fast |
+| Steam downstream | pipes, tees, coolers and exchangers work on te and flash again at their own pressure; vessels take te in, so steam condenses into a colder tank and the tank boils off what is too much (at 100 °C). The mass flow is unchanged: water that boils leaves as steam, it does not vanish |
+| Coke | oil coil above 400 °C: d(coke)/dt = (1/3600 s)·2^((T − 400)/20). Heat reaching the oil × (1 − 0.6·coke); coil conductance × (1 − coke)²; tube wall = T + 150 °C·coke·firing |
+| Failure | tube wall above 700 °C (furnace) ruptures the tube: no process flow passes, the duty is lost, the leak and the fire are not modelled. Above 650 °C (heater) the element burns out. It stays failed until the crew decokes or replaces it (Field crew) or the run is restarted |
+| Alarms | BOILING (1), COKING (1; 2 above 30 %), OVERHEATED (2, wall within 50 °C of the limit), TUBE RUPTURED / ELEMENT BURNT OUT (3) |
+
+The coke and failure numbers are chosen so the consequence shows within minutes and in the right order; they are not measured values for any furnace.
+
 ### Not modelled
 
 - Heat losses to ambient.
-- Phase change other than tank boiling.
+- Phase change other than tank boiling and, with the boiling model, water in heaters, furnaces and the lines after them. Steam volume, two-phase pressure drop and vapour in pumps are not modelled (density stays 1 kg/L).
 - Temperature-dependent properties.
-- Fouling, except the exchanger "UA" fault.
+- Fouling, except the exchanger "UA" fault and coke in the boiling model.
 
 ## 5. Composition and pH  (`core/constants.js`, `core/models.js`, `core/chemicals.js`)
 

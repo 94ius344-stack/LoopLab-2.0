@@ -2,6 +2,13 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Boiling and coking (new projects)
+
+- Water in a heater or furnace boils at the boiling point of the line pressure and leaves as steam (BOILING). Before, water left as liquid at up to 400 °C. Steam condenses again where it is cooled or meets a colder tank.
+- A furnace or heater coil with oil above 400 °C cokes (COKING): less heat reaches the oil, the coil chokes, the tube wall runs hotter. A tube wall above 700 °C ruptures (TUBE RUPTURED); a heater element above 650 °C burns out. It stays failed until the crew decokes or replaces it. Before, the coil stopped at 600 °C and only OVERHEATED was shown, so a missing safeguard had no consequence.
+- New projects use it; Simulation › Model options › Heaters and furnaces switches it for any project. Examples, lessons, exams and saved projects keep their model, so every earlier result is identical (all tests, the 45 accuracy-study values and every example after 600 s).
+- docs/ENGINEERING_MODEL.md §4 "Boiling and coking"; tests/boiling.test.js.
+
 ### Foundation phase (in progress, no change in behaviour)
 
 - Equipment modules (docs/EQUIPMENT_INTERFACE.md): everything the engine does for one equipment type moves into one module in src/equipment/. The valve and the tank are moved. Every result is identical: the LoopLab 1.0 baseline, all tests, the 45 accuracy-study values and the state of every example after 600 s.

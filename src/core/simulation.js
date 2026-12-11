@@ -24,6 +24,16 @@ import { pumpRunning } from "../physics/pumps.js";
 
 import { toward } from "../equipment/common.js";
 import { equip } from "../equipment/registry.js";
+import { materialOf, sourcesOf } from "./materials.js";
+import { kindOf, kindOfMix } from "../physics/coil.js";
+
+/** Boiling model: what each heater and furnace heats ("boil", "coke" or ""), from the fluids of the sources that reach it.
+    Kept per compiled sheet and worked out again when a source changes its fluid. */
+function coilKinds(fs, cmp) {
+ const key = fs.units.filter(u => u.type === "feed").map(u => `${u.id}:${u.p.chem || ""}:${u.p.mat || ""}:${u.p.ico || ""}`).join("|");
+ if (!cmp.kinds || cmp.kinds.key !== key) { const m = new Map(); for (const u of fs.units) if (u.type === "heater" || u.type === "furnace") m.set(u, kindOfMix(sourcesOf(fs, u.id).map(f => kindOf(materialOf(f), f.p)))); cmp.kinds = { key, m } }
+ for (const [u, k] of cmp.kinds.m) u.s.kind = k
+}
 
 /** Final elements: apply signal inputs, trip demand (ts > 50 % ⇒ safe state), faults and utilities. With the dynamic
     equipment model valves travel and machines run up and down; otherwise they follow at once. */
@@ -63,6 +73,7 @@ export function step(fs, cmp, dt) {
  prepass(fs);
  for (const u of cmp.order) evalSig(cmp, u, dt);
  actuate(fs, cmp, dt);
+ if (cmp.model.boil) coilKinds(fs, cmp);
  const { segs, juncs, io } = cmp;
  conductances(segs, dt, !!cmp.model.dyn);
  solveJunctions(juncs, io);

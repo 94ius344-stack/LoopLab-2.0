@@ -31,8 +31,9 @@ export const STILL = 1800, FILM = 0.5, FILM0 = 0.1;
 export const TOL = { T: 1e-4, c: 1e-7, rel: 1e-5 };
 const POOLS = ["in1", "in2", "in3"], Z = 4, B = 5;             // zones; V K H E X, then the substances
 
-/** Boiling point of water at P bar(a), °C (Antoine, 1 to 374 °C). */
-export function boilAt(P) { const L = Math.log10(Math.max(0.05, P) * 750.062); return P > 1.01325 ? 1810.94 / (8.14019 - L) - 244.485 : 1730.63 / (8.07131 - L) - 233.426 }
+/** Boiling point of water at P bar(a), °C: physics/water.js. */
+import { boilAt, teq } from "./water.js";
+export { boilAt };
 /** Heat transfer of the jacket now, kW/K: stirrer speed n (0 to 1), wetted share w, clean share. */
 export const uaNow = (UA, n, w, clean = 1) => UA * clean * w / (1 - FILM + FILM / Math.max(FILM0, Math.pow(clamp(n, 0, 1), 2 / 3)));
 export const mixRate = (tmix, n) => clamp(n, 0, 1) / Math.max(0.5, tmix) + 1 / STILL;
@@ -58,7 +59,7 @@ export function stepReactor(u, io, sp, dt, pm) {
  let Fin = 0, Fout = 0; const T0 = s.T;
  for (const g of io.ins) {
   const z = 1 + Math.max(0, POOLS.indexOf(g.b.port)), o = z * n, F = g.F, cp = g.out.cp || 4.18; Fin += F;
-  src[o] += F; src[o + 1] += F * cp; src[o + 2] += F * cp * g.out.T; src[o + 3] += F * toMix(pm, g.out.c); src[o + 4] += F * g.out.x; const q = g.out.cq; if (q) for (let i = 0; i < m; i++) src[o + B + i] += F * (q[sp[i]] || 0)
+  src[o] += F; src[o + 1] += F * cp; src[o + 2] += F * cp * teq(g.out); src[o + 3] += F * toMix(pm, g.out.c); src[o + 4] += F * g.out.x; const q = g.out.cq; if (q) for (let i = 0; i < m; i++) src[o + B + i] += F * (q[sp[i]] || 0)
  }
  for (const g of io.outs) Fout += g.F;
  let V0 = 0; for (let z = 0; z < Z; z++) V0 += y[z * n]; const f = V0 > 1e-9 ? Math.min(Fout, V0 / dt) / V0 : 0; for (let i = 0; i < N; i++) src[i] -= f * y[i];

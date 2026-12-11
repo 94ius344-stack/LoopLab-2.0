@@ -32,7 +32,7 @@ export function initState(u, force) {
  if (force && T === "drum") s.rup = false;
  if (force && T === "drum") s.vent = 0;
  if (force && m && m.reset) m.reset(u, s);
- if (force) { if (T === "pump" || T === "comp") delete s.spd; if (T === "heater" || T === "furnace") delete s.Th; if (T === "logic") { s.ton = s.toff = 0; s.q = false } }
+ if (force) { if (T === "pump" || T === "comp") delete s.spd; if (T === "heater" || T === "furnace") for (const k of ["Th", "He", "w", "vf", "Tw", "coke", "fail"]) delete s[k]; if (T === "logic") { s.ton = s.toff = 0; s.q = false } }
  if (!s.out) s.out = {};
 }
 /** Start of a run: events are undone, every unit and pipe starts afresh. */

@@ -31,7 +31,9 @@ export const ACTIONS = {
  supply: { on: "feed", l: "Restore the supply", done: "supply line checked and opened", fixes: ["supply"] },
  card: { on: "pid", l: "Replace the controller card", done: "controller card replaced", fixes: ["chold", "cfail"] },
  vessel: { on: "drum", l: "Repair the vessel", done: "vessel repaired", fixes: [], when: u => !!u.s.rup },
- disc: { on: "psv", l: "Replace the rupture disc", done: "disc replaced", fixes: [], when: u => !!u.s.burst }
+ disc: { on: "psv", l: "Replace the rupture disc", done: "disc replaced", fixes: [], when: u => !!u.s.burst },
+ decoke: { on: "furnace", l: "Decoke and repair the coil", done: "coil decoked, tubes replaced where needed", fixes: [], when: u => !!(u.s.fail || u.s.coke > 0.02) },
+ coil: { on: "heater", l: "Replace the element and clean the coil", done: "element replaced, coil cleaned", fixes: [], when: u => !!(u.s.fail || u.s.coke > 0.02) }
 };
 export const jobsFor = u => Object.entries(ACTIONS).filter(([, a]) => a.on === u.type && (!a.when || a.when(u))).map(([k, a]) => ({ k, l: a.l }));
 const CHECKABLE = ["tx", "valve", "pump", "comp", "filter", "cooler", "hx", "tank", "cstr", "drum", "psv", "heater", "furnace", "feed", "pid"];
@@ -50,8 +52,8 @@ export function fieldReport(fs, cmp, u) {
   case "hx": { const k = uaFactor(u); return `Duty ${n(Math.abs(z.Q || 0), 0)} kW; heat transfer is about ${n(k * 100, 0)} % of the clean value` }
   case "tank": return `Sight glass ${n(z.V / vmax(u) * 100, 0)} %, contents ${n(z.T, 0)} °C${z.over ? "; overflowing" : ""}${f === "vleak" ? "; liquid on the ground under the shell" : ""}`;
   case "cstr": return `Sight glass ${n(z.V / vmax(u) * 100, 0)} %, contents ${n(z.T, 0)} °C, jacket ${n(z.Tj, 0)} °C; ${f === "sfail" ? "stirrer stands still, the motor breaker is open" : z.spd > 1 ? `stirrer turns at ${n(z.spd, 0)} %` : "stirrer stands still"}${f === "jfoul" ? "; deposits in the jacket return line" : ""}${z.over ? "; overflowing" : ""}`;
-  case "heater": return f === "hfail" ? "No current in the element" : `Element working, demand ${n(z.q, 0)} %`;
-  case "furnace": return f === "flame" ? "No flame at the burner" : `Flame steady, firing ${n(z.q, 0)} %`;
+  case "heater": return z.fail ? "The element has burnt out" : (f === "hfail" ? "No current in the element" : `Element working, demand ${n(z.q, 0)} %`) + coilText(z);
+  case "furnace": return z.fail ? "A tube has ruptured: the coil burns in the firebox" : (f === "flame" ? "No flame at the burner" : `Flame steady, firing ${n(z.q, 0)} %`) + coilText(z);
   case "feed": return f === "supply" ? "Supply line has no pressure" : "Supply line is pressurised";
   case "pid": return f ? "Output terminal does not follow the controller" : `Output terminal at ${n(z.out && z.out.op, 0)} %`;
   case "drum": return z.rup ? "Shell is open: the vessel has ruptured" : `Local gauge ${n(z.P - PATM, 2)} barg`;
@@ -59,11 +61,13 @@ export function fieldReport(fs, cmp, u) {
  }
  return "Nothing to see"
 }
+const coilText = z => (z.Tw > 450 ? `; tube skin ${n(z.Tw, 0)} °C` : "") + (z.coke > 0.02 ? `; coil about ${n(z.coke * 100, 0)} % coked` : "") + (z.vf > 0.001 ? `; boiling, ${n(z.vf * 100, 0)} % steam at the outlet` : "");
 /** Does the job. Returns {fixed: fault class or null, needed}. */
 export function doJob(u, a) {
  const A = ACTIONS[a], f = u.fault && u.s.fon ? u.fault.k : null;
  if (a === "vessel") { const needed = !!u.s.rup; if (needed) initState(u, true); return { fixed: null, needed } }
  if (a === "disc") { const needed = !!u.s.burst; u.s.burst = false; return { fixed: null, needed } }
+ if (a === "decoke" || a === "coil") { const needed = !!(u.s.fail || u.s.coke > 0.02); for (const k of ["coke", "fail", "hot", "Tw", "He", "Th", "w", "vf"]) delete u.s[k]; return { fixed: null, needed } }
  if (f && A.fixes.includes(f)) { repair(u); return { fixed: f, needed: true } }
  if (a === "strainer") { const needed = (u.s.k ?? 1) < 0.9; u.s.k = 1; return { fixed: null, needed } }
  return { fixed: null, needed: false }

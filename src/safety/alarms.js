@@ -1,7 +1,8 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Active process alarms and safety events. sev: 1 low (H/L, bypass, boiling, bad PV, dry run),
-   2 high (HH/LL, trip, overflow, relief lifting/burst, flame out, fuel without flame), 3 critical (vessel rupture).
+   2 high (HH/LL, trip, overflow, relief lifting/burst, flame out, fuel without flame), 3 critical (vessel rupture,
+   furnace tube ruptured, heater element burnt out). Coking (boiling model): 1, and 2 once the coil is 30 % coked.
    This is the bare list of conditions that scenarios are scored on. What the operator sees of it (acknowledge, shelve,
    history) is in alarm-system.js. */
 export function alarms(fs) {
@@ -23,6 +24,9 @@ export function alarms(fs) {
   if (u.type === "furnace" && s.raw) a.push({ id: u.id, sev: 2, m: `${u.tag} FUEL WITHOUT FLAME` });
   else if (u.type === "furnace" && u.fault && u.fault.k === "flame" && s.fon) a.push({ id: u.id, sev: 2, m: `${u.tag} FLAME OUT` });
   if ((u.type === "heater" || u.type === "furnace") && s.hot) a.push({ id: u.id, sev: 2, m: `${u.tag} OVERHEATED` });
+  if ((u.type === "heater" || u.type === "furnace") && s.fail) a.push({ id: u.id, sev: 3, m: `${u.tag} ${u.type === "furnace" ? "TUBE RUPTURED" : "ELEMENT BURNT OUT"}` });
+  if ((u.type === "heater" || u.type === "furnace") && s.coke > 0.02 && !s.fail) a.push({ id: u.id, sev: s.coke > 0.3 ? 2 : 1, m: `${u.tag} COKING` });
+  if ((u.type === "heater" || u.type === "furnace") && s.vf > 0.001 && !s.fail) a.push({ id: u.id, sev: 1, m: `${u.tag} BOILING` });
   if ((u.type === "pump" || u.type === "comp") && s.dry) a.push({ id: u.id, sev: 1, m: `${u.tag} DRY RUN` })
  }
  return a.sort((x, y) => y.sev - x.sev)

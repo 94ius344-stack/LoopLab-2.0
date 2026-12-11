@@ -25,7 +25,8 @@ const WORD = { H: "high", HH: "very high", L: "low", LL: "very low" };
 const EQ = {
  RUPTURED: ["Vessel ruptured", 1], OVERHEATED: ["Overheated", 1], OVERFLOW: ["Tank overflows", 1], FULL: ["Reactor is full and overflows", 1], "STIRRER STOPPED": ["Stirrer stopped by a fault or trip", 2], BURST: ["Rupture disc burst", 2], LIFTING: ["Relief valve open", 2],
  TRIP: ["Safety trip active", 2], TRIPPED: ["Stopped by a fault", 2], INTERLOCK: ["Interlock active", 3], BYPASSED: ["Trip bypassed", 3], BOILING: ["Liquid boils", 3],
- "BAD PV": ["No valid reading", 3], "OUT OF RANGE": ["Reading out of range", 3], "DRY RUN": ["Runs without liquid", 2]
+ "BAD PV": ["No valid reading", 3], "OUT OF RANGE": ["Reading out of range", 3], "DRY RUN": ["Runs without liquid", 2],
+ "TUBE RUPTURED": ["Furnace tube ruptured", 1], "ELEMENT BURNT OUT": ["Heater element burnt out", 1], COKING: ["Coil is coking", 2]
 };
 /** The alarm conditions of this moment, each with a key that stays the same while it lasts. */
 export function conditions(fs) {
