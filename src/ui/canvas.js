@@ -8,6 +8,7 @@ import { unitSvg, esc } from "./symbols.js";
 import { ui, $, fmt, pd, building, mobile, settings } from "./state.js";
 import { board, editable, linkWhy, boardLevel, boardText, command } from "./access.js";
 import { inkSvg } from "./ink.js";
+import { advanceLook, vesselColor, waveAmp, wavePhase, liquidPath, bubbles } from "./fluid-look.js";
 
 /* ---------- rendering ---------- */
 export function preview(f){let h="";
@@ -62,15 +63,20 @@ export const setS=(id,s)=>{const e=document.getElementById(id);if(e&&e.getAttrib
 export const setF=(id,on)=>setS(id,on?"on":"");
 export const sumF=l=>(l||[]).reduce((a,g)=>a+g.F,0);
 export const outS=(u,p)=>ui.fs.streams.find(s=>s.a[0]===u.id&&s.a[1]===(p||"out"));
-export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=board();if(ui.fs.view==="draw"){$("clk").textContent="";return}
+/** Liquid in a vessel symbol: depth hh, its real colour (ui/fluid-look.js) and a surface that moves while the plant runs.
+    On the board (DCS view) the level is the measured one and the colour stays that of the fluid. */
+function liquid(u,io,hh,w,yb){const lq=document.getElementById("lq-"+u.id);if(!lq)return;const run=ui.running&&!building(),Fin=sumF(io&&io.ins),amp=run?waveAmp(u,Fin):0,ph=wavePhase(ui.fs,run),c=vesselColor(ui.fs,u);
+ lq.setAttribute("d",liquidPath(-w,w,yb,hh,amp,ph));if(lq.style.fill!==c.fill){lq.style.fill=c.fill;lq.style.stroke=c.line}
+ const bb=document.getElementById("bb-"+u.id);if(bb){const b=run&&u.s.boil?bubbles(-w,w,yb,hh,ph):[];bb.innerHTML=b.map(([x,y,r])=>`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/>`).join("")}}
+export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=board();if(ui.fs.view==="draw"){$("clk").textContent="";return}advanceLook(ui.fs);
  const dry=!building()&&!R;for(const s of ui.fs.streams){setT("sv-"+s.id,!R&&s.s.F>0.005?fmt(s.s.F,2)+" L/s":"");const g=document.querySelector(`[data-s="${s.id}"]`);if(g)g.setAttribute("data-st",dry&&!(s.s.F>0.005)?"dry":"")}
  for(const u of ui.fs.units){const z=u.s,io=ui.cmp.io[u.id];let t="";
   switch(u.type){
   case"feed":t=(u.p.mode==="F"?`${fmt(sumF(io&&io.outs),2)} L/s`:`${fmt(u.p.P,1)} barg`)+` · ${fmt(u.p.T,0)}°C`;break;
   case"product":t=`${fmt(sumF(io&&io.ins),2)} L/s`;break;
-  case"tank":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100,lq=document.getElementById("lq-"+u.id);if(lq){const hh=clamp(L,0,100)*(u.p.style==="reactor"?1.18:1.08);lq.setAttribute("y",59-hh);lq.setAttribute("height",hh)}
+  case"tank":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100;liquid(u,io,clamp(L,0,100)*(u.p.style==="reactor"?1.18:1.08),u.p.style==="reactor"?40:39.2,59);
    const ph=pHOf(z.c);t=`${fmt(L,0)}% · ${fmt(z.T,0)}°C`+(Math.abs(ph-7)>0.05?` · pH ${fmt(ph,1)}`:"");const hz=document.getElementById("hz-"+u.id);if(hz)setS("hz-"+u.id,z.q>1?"hot":"");break}
-  case"cstr":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100,lq=document.getElementById("lq-"+u.id);if(lq){const hh=clamp(L,0,100)*1.14;lq.setAttribute("y",54-hh);lq.setAttribute("height",hh)}setS("pb-"+u.id,z.trip?"trip":(z.spd||0)>1?"on":"");t=`${fmt(L,0)}% · ${fmt(z.T,1)}°C`+(z.trip?" · TRIP":!building()&&!((z.spd||0)>1)?" · stirrer off":"");break}
+  case"cstr":{const L=R?boardLevel(u)??0:z.V/vmax(u)*100;liquid(u,io,clamp(L,0,100)*1.14,40,54);setS("pb-"+u.id,z.trip?"trip":(z.spd||0)>1?"on":"");t=`${fmt(L,0)}% · ${fmt(z.T,1)}°C`+(z.trip?" · TRIP":!building()&&!((z.spd||0)>1)?" · stirrer off":"");break}
   case"drum":t=z.rup?"RUPTURED":`${fmt(z.P-PATM,2)} barg`;break;
   case"valve":setS("vb-"+u.id,z.trip?"trip":(u.p.st==="check"?(z.F||0)>0.005:(R?command(u):z.open)>0.5)?"on":"");/* a check valve is open while liquid passes */t=z.trip?"TRIP":u.p.st==="check"||u.p.st==="orifice"?`${fmt(z.F,2)} L/s`:`${fmt(z.open,0)}%`;break;
   case"psv":setS("vb-"+u.id,z.burst?"trip":z.open>0.5?"ilk":"");t=z.burst?"BURST":z.open>0.5?(u.p.st==="prv"||u.p.st==="bpr"?`${fmt(z.open,0)}%`:"OPEN"):`${fmt(u.p.set,1)} barg`;break;

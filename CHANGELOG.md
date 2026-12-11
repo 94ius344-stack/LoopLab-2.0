@@ -2,6 +2,12 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Liquid colour and surface in vessels
+
+- The liquid in a tank or reactor has the real colour of the fluid: crude near black, light oil amber, 40 % ferric chloride red-brown, lime slurry milky white, 12 % hypochlorite pale yellow-green, wastewater turbid. Colourless liquids (water, the 10 % acids and bases, salt solutions, solvents) look like water. Before, every liquid was the same blue.
+- What flows in mixes into the colour by volume, weighted by how strongly each fluid colours (ui/fluid-look.js): a third of crude makes a tank of water dark.
+- The surface moves with the inflow, the stirrer and boiling (bubbles) while the plant runs, and lies flat when it stops. Display only: the model does not read it, so every result is unchanged.
+
 ### Boiling and coking (new projects)
 
 - Water in a heater or furnace boils at the boiling point of the line pressure and leaves as steam (BOILING). Before, water left as liquid at up to 400 °C. Steam condenses again where it is cooled or meets a colder tank.

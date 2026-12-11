@@ -5,6 +5,8 @@ import { clamp, vmax } from "../engine.js";
    (pb-, vb-, fb-, fz-, hz-) and get data-st from canvas.js setS. Port positions are those of core/types.js: change a drawing, never a port. */
 import { materialOf, DESTS } from "../core/materials.js";
 import { scaleOf } from "../core/types.js";
+import { liquidPath } from "./fluid-look.js";
+const bub=(live,id)=>live?`<g id="bb-${id}" class="bubbles"></g>`:"";
 export const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export const numOf=tag=>{const m=/^([A-Za-z]+)-?(.*)$/.exec(tag||"");return m?[m[1],m[2]]:[String(tag||""),""]};
 const BODY="M-14 -9V9L14 -9V9Z";
@@ -22,11 +24,11 @@ function symbolSvg(u,live,icon,sheet){const id=k=>live?` id="${k}-${u.id}"`:"";c
  case"feed":case"product":{const lbl=icon?(P.ico||(u.type==="feed"?"IN":"OUT")):u.tag;return`<path class="eq" transform="scale(${f},1)" d="M-30 -12H16L30 0L16 12H-30Z"/><text class="${icon?"ico":"lbl fl"}" x="${-6*f}" y="3.5" text-anchor="middle">${esc(lbl)}</text>`+(()=>{const m=icon?"":u.type==="feed"?materialOf(u).s:P.dest?DESTS[P.dest]||"":"";return m?`<text class="mut mat" y="25" text-anchor="middle">${esc(m)}</text>`+val(38):val(26)})()}
  case"tank":{const L=clamp(u.s&&u.s.V!==undefined?u.s.V/vmax(u)*100:P.L0,0,100)*(P.style==="reactor"?1.18:1.08);
   if(P.style==="reactor"){const sh="M-40 -42A40 18 0 0 1 40 -42V42A40 18 0 0 1 -40 42Z",cid="cl-"+(live?u.id:"x"+(++clipN));
-   return`<clipPath id="${cid}"><path d="${sh}"/></clipPath><path class="eq" d="${sh}"/><rect${id("lq")} clip-path="url(#${cid})" x="-40" y="${59-L}" width="80" height="${L}" class="fluid fsurf"/><path class="eq2" d="${sh}"/>`+
+   return`<clipPath id="${cid}"><path d="${sh}"/></clipPath><path class="eq" d="${sh}"/><g clip-path="url(#${cid})"><path${id("lq")} d="${liquidPath(-40,40,59,L)}" class="fluid fsurf"/>${bub(live,u.id)}</g><path class="eq2" d="${sh}"/>`+
    (P.heater?`<path${id("hz")} class="ln" d="M-46 -30V46M46 -30V46" stroke-width="3"/>`:"")+`<path class="ln" d="M0 -70V22M-14 22h28M-14 16v12M14 16v12"/><rect x="-7" y="-78" width="14" height="9" rx="2" class="eq"/>`+lab(76)+val(89)}
-  return`<path class="eq" d="M-40 -50L0 -60L40 -50V60H-40Z"/><rect${id("lq")} x="-39.2" y="${59-L}" width="78.4" height="${L}" class="fluid fsurf"/><path class="eq2" d="M-40 -50L0 -60L40 -50V60H-40Z"/><path class="eq2" d="M-40 -50H40" stroke-width=".8" opacity=".6"/><path class="ln" d="M-20 -60V-54M20 -60V-54M-26 60V64M26 60V64"/>`+(P.heater?`<path${id("hz")} class="ln" d="M-32 50l8-8 8 8 8-8 8 8 8-8 8 8 8-8"/>`:"")+lab(74)+val(87)}
+  return`<path class="eq" d="M-40 -50L0 -60L40 -50V60H-40Z"/><path${id("lq")} d="${liquidPath(-39.2,39.2,59,L)}" class="fluid fsurf"/>${bub(live,u.id)}<path class="eq2" d="M-40 -50L0 -60L40 -50V60H-40Z"/><path class="eq2" d="M-40 -50H40" stroke-width=".8" opacity=".6"/><path class="ln" d="M-20 -60V-54M20 -60V-54M-26 60V64M26 60V64"/>`+(P.heater?`<path${id("hz")} class="ln" d="M-32 50l8-8 8 8 8-8 8 8 8-8 8 8 8-8"/>`:"")+lab(74)+val(87)}
  case"cstr":{const L=clamp(u.s&&u.s.V!==undefined?u.s.V/vmax(u)*100:P.L0,0,100)*1.14,sh="M-40 -42A40 18 0 0 1 40 -42V38A40 16 0 0 1 -40 38Z",cid="cl-"+(live?u.id:"x"+(++clipN));
-  return`<clipPath id="${cid}"><path d="${sh}"/></clipPath><path class="eq" d="M-40 -32H-50V40A50 20 0 0 0 50 40V-32H40"/><path class="eq" d="${sh}"/><rect${id("lq")} clip-path="url(#${cid})" x="-40" y="${54-L}" width="80" height="${L}" class="fluid fsurf"/><path class="eq2" d="${sh}"/><path class="ln" d="M-30 -60V-54M30 -60V-54M-50 -40H-40"/><path class="ln" d="M0 -70V22M-14 22h28M-14 16v12M14 16v12"/><rect${id("pb")} x="-7" y="-78" width="14" height="9" rx="2" class="eq"/>`+lab(76)+val(89)}
+  return`<clipPath id="${cid}"><path d="${sh}"/></clipPath><path class="eq" d="M-40 -32H-50V40A50 20 0 0 0 50 40V-32H40"/><path class="eq" d="${sh}"/><g clip-path="url(#${cid})"><path${id("lq")} d="${liquidPath(-40,40,54,L)}" class="fluid fsurf"/>${bub(live,u.id)}</g><path class="eq2" d="${sh}"/><path class="ln" d="M-30 -60V-54M30 -60V-54M-50 -40H-40"/><path class="ln" d="M0 -70V22M-14 22h28M-14 16v12M14 16v12"/><rect${id("pb")} x="-7" y="-78" width="14" height="9" rx="2" class="eq"/>`+lab(76)+val(89)}
  case"drum":
   if(P.style==="h")return`<path class="ln" d="M-30 -25H-24M-30 25H-24M30 -25H24M30 25H24"/><rect class="eq" x="-24" y="-28" width="48" height="56" rx="20"/>`+lab(42)+val(55);
   if(P.style==="s")return`<path class="ln" d="M-30 -25H-20M-30 25H-20M30 -25H20M30 25H20M-18 18L-24 50M18 18L24 50"/><circle class="eq" r="28"/>`+lab(64)+val(77);

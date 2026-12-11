@@ -279,6 +279,7 @@ details{margin-top:12px;padding-top:4px;border-top:1px solid var(--line)}summary
    red is tripped, orange fires or heats. Stopped and closed keep the plain outline. */
 .lq0{stop-color:var(--fluid-top)}.lq1{stop-color:var(--fluid)}
 #cv .fluid{fill:url(#lqg)}.fsurf{stroke:var(--fluid-line);stroke-width:1.2}
+#cv .bubbles circle{fill:rgba(255,255,255,.55);stroke:none}
 #cv [data-st=on].eq,#cv [data-st=on] .eq{fill:var(--run-bg);stroke:var(--run)}
 #cv [data-st=on] .impt,#cv [data-st=on] .fk{fill:var(--run);stroke:var(--run-bg)}
 #cv [data-st=on] .ln{stroke:var(--run)}
