@@ -16,7 +16,9 @@ export function palIcon(it){const u=iconUnit(it),b=TYPES[u.type].box,pad=4,top=u
    ui.palTab is the group that commands (Build › Equipment, build.sec.N) open; it is always open and scrolled into view. */
 const open=new Set([0]);let q="";
 const name=i=>{const h=SECTIONS[i][0];return h.charAt(0)+h.slice(1).toLowerCase()};
-const tile=k=>`<button class="it" data-it="${k}" title="${esc(ITEMS[k].l)}: click to add, or drag onto the sheet">${palIcon(k)}<span>${esc(ITEMS[k].l)}</span></button>`;
+/* tag prefix as on the sheet (ISA 5.1): TK, FV, PT …; none for streams and drawing objects */
+const pre=k=>{const I=ITEMS[k],p={...TYPES[I.t].p,...(I.p||{})};if(I.t==="feed"||I.t==="product"||TYPES[I.t].draw)return"";return I.t==="tx"?p.k||"":p.pre||(I.t==="tank"&&p.style==="reactor"?"R":TYPES[I.t].pre)||""};
+const tile=k=>`<button class="it" data-it="${k}" title="${esc(ITEMS[k].l)}: click to add, or drag onto the sheet"><i class="sym">${palIcon(k)}</i><span class="nm">${esc(ITEMS[k].l)}</span>${pre(k)?`<em class="pf">${esc(pre(k))}</em>`:""}</button>`;
 const find=s=>{const w=s.toLowerCase().split(/\s+/).filter(Boolean);return SHOWN.map(i=>[i,SECTIONS[i][1].filter(k=>{const t=`${ITEMS[k].l} ${name(i)} ${TYPES[ITEMS[k].t].n||""}`.toLowerCase();return w.every(x=>t.includes(x))})]).filter(([,L])=>L.length)};
 function drawItems(){const el=$("its");
  if(q.trim()){const R=find(q);el.innerHTML=R.length?R.map(([i,L])=>`<div class="pg"><div class="pg-c">${name(i)}</div><div class="pg-b">${L.map(tile).join("")}</div></div>`).join(""):`<p class="pg-none">Nothing matches “${esc(q.trim())}”.</p>`;return}
@@ -29,7 +31,7 @@ export function renderPal(jump=true){
  if(jump&&q){q="";$("palq").value=""}
  const top=$("its").scrollTop;drawItems();
  if(jump){const h=$("its").querySelector(`[data-sec="${ui.palTab}"]`);if(h)$("its").scrollTop=h.parentElement.offsetTop-$("its").offsetTop}else $("its").scrollTop=top}
-$("its").addEventListener("click",e=>{const b=e.target.closest("[data-sec]");if(!b)return;const i=+b.dataset.sec;if(open.has(i)){open.delete(i);if(ui.palTab===i)ui.palTab=[...open][0]??i}else{open.add(i);ui.palTab=i}renderPal(false)});
+$("its").addEventListener("click",e=>{const b=e.target.closest("[data-sec]");if(!b)return;const i=+b.dataset.sec;if(open.has(i)){open.delete(i);if(ui.palTab===i)ui.palTab=[...open][0]??i}else{open.add(i);ui.palTab=i}renderPal(false);if(open.has(i)){const g=$("its").querySelector(`[data-sec="${i}"]`);if(g){const E=$("its"),b=g.parentElement.getBoundingClientRect(),v=E.getBoundingClientRect();if(b.bottom>v.bottom)E.scrollTop+=Math.min(b.top-v.top,b.bottom-v.bottom)}}});
 export let pdrag=null;
 $("its").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-it]");if(!b||!ui.fs)return;pdrag={it:b.dataset.it,b,x:e.clientX,y:e.clientY,id:e.pointerId,on:false};if(e.pointerType==="mouse")try{b.setPointerCapture(e.pointerId)}catch(_){}});
 $("its").addEventListener("pointermove",e=>{if(!pdrag||pdrag.id!==e.pointerId)return;const dx=e.clientX-pdrag.x,dy=e.clientY-pdrag.y;
