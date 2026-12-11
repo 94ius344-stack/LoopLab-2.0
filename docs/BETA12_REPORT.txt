@@ -1,0 +1,217 @@
+LOOPLAB 2.0.0-beta.12 — REPORT
+© 2026 Nour Mustafa. All rights reserved.
+Date: 11 December 2026. Covers the work of this session only, from beta.11 (commit 1301c65) to a71400f.
+8 commits, 37 files changed. Nothing was pushed to GitHub.
+
+
+1. FINDINGS ON BETA.11
+
+Read from the source code, then confirmed by running the app.
+
+Sound:
+- The engine (explicit Euler, 0.1 s) and the reactor (Bogacki–Shampine 3(2), bulk plus 3 pools) hold their balances.
+- The 70 runs of the built-in examples gave the same results as v1.
+- The reaction data name their sources and balance atom by atom.
+
+Defects found:
+- Tank amounts drifted. A tank divided its dissolved amounts by the old volume. 500 mol sodium became 499.994 mol.
+- A substance that was only in a tank's start contents (comp0) vanished after the first step. speciesIn() did not read comp0.
+- A mixer mixed temperature by volume even when the inflows had different heat capacities.
+- Mixer and tee Properties were empty in Run mode. A student could not see what left a mixer.
+- Invalid numbers (NaN, negative amounts) were reset silently by the guards. The run went on with no message.
+
+Gaps:
+- Acid and base did not react. pH was a typed number per stream. Mixing caustic and acid gave a volume-average pH with no heat.
+- Solubility was not checked anywhere.
+- A teacher could not give a reactor a reaction of their own.
+
+
+2. CHANGES AND WHY
+
+- Acid-base neutralisation where acid meets base: junctions, tanks and reactor zones. This closes the biggest physical gap. Before, a neutralisation plant showed a pH the chemistry does not allow.
+- pH from the composition when a stream carries acid or base. A typed pH could contradict the composition.
+- Heat-weighted mixing at junctions. Volume mixing is wrong when cp differs. With equal cp the result equals v1, so old plants are unchanged.
+- Exact tank amounts (Vq = max(V + (Fin − Fout)·dt, Fin·dt, 1e-9)). Fixes the drift above.
+- Guards report repairs and the run stops. A silent repair hides a bad model setting.
+- A checked own reaction for the reactor (Advanced). The brief asked for a teacher mechanism. It is checked by LoopLab and marked as not checked by LoopLab.
+- Mixer and tee show flow, temperature, pH, concentrations and neutralisation heat in Run mode.
+- Equipment panel redesigned as a stencil list. The user found the old cards unprofessional.
+- Sketch: free pen drawing on the sheet. The user asked for it before the exe.
+- The equipment search says where fluids are chosen. In QA a search for "HCl" found nothing and gave no hint.
+- Dilute caustic labelled Irritant, like the dilute acids at the same 0.1 mol/L. The labels were inconsistent.
+
+
+3. NEW CAPABILITIES
+
+IMPLEMENTED
+- HCl + NaOH → NaCl + H₂O and H₂SO₄ + 2 NaOH → Na₂SO₄ + 2 H₂O. Instant, complete, wherever they meet.
+- Neutralisation heat −55.815 kJ per mol water, released into the liquid. The mixer panel shows it in kW and K.
+- Library fluids: Dilute hydrochloric acid (0.1 mol/L) and Dilute sulfuric acid (0.05 mol/L).
+- pH from the composition. The pH field is locked with the note "From the composition".
+- Solubility note for NaCl above 35.96 g/100 g water (25 °C), in Checks and Properties.
+- Own reaction editor:
+  - 1 or 2 reactants, 1 to 3 products, orders 0 to 3, k0, Ea, ΔH, temperature range and source;
+  - live verdict;
+  - refusal for unknown substances, unbalanced atoms, out-of-range values, a missing source and rates too fast for 0.1 s;
+  - saved and reopened; the reaction is checked again on opening, and tampered files are cleaned.
+- Run stops with tag, quantity and time when a value becomes invalid.
+- Mixer and tee view in Run mode.
+- Equipment panel stencil list: symbol, name, tag prefix, pinned group headers, opened group scrolls into view.
+- Sketch:
+  - pen and eraser, 4 colours that follow the theme, 2 widths;
+  - undo, clear, show or hide;
+  - works in Build and Run mode, and is saved with the project;
+  - takes no clicks, and the engine and checks never read it.
+
+PARTIALLY IMPLEMENTED
+- Solubility: one substance (NaCl) at one temperature (25 °C). The app gives a note only; nothing precipitates.
+- Heat of neutralisation: from formation enthalpies. Heat of dilution is left out (about 1 kJ/mol difference to measured values).
+- Sulfuric acid: counted as fully dissociated. The second step is not complete in reality.
+
+RESEARCHED BUT NOT IMPLEMENTED
+- Weak acids and bases (acetic acid, ammonia, carbonate) with buffering. Needs dissociation constants and an equilibrium solver per step. The library fluids for them still carry only a pH value.
+- Temperature-dependent solubility and precipitation as a solid phase.
+- Heat of dilution.
+
+NOT SUPPORTED
+- Gas evolution (CO₂ from carbonate and acid, O₂ from peroxide).
+- Density other than 1 kg/L.
+- Reaction outside the reactor, other than the acid-base pair.
+- Freehand sketch on a phone with two-finger zoom while the pen is on. One finger draws; zoom uses the buttons.
+
+
+4. SOURCES AND LICENSING
+
+- CODATA Key Values for Thermodynamics (Cox, Wagman, Medvedev, 1989): ΔfH of H₂O(l) −285.830 and OH⁻(aq) −230.015 kJ/mol. Published reference values; only numbers are used.
+- NaCl solubility 35.96 g/100 g water at 25 °C: PMC11079913, table 1, an open-access article in PubMed Central. Only the number is used.
+- A textbook neutralisation value (about −57 kJ/mol) was used for comparison only. No value was taken from it.
+- PubChem CIDs 313 (HCl) and 1118 (H₂SO₄): identifiers only. Molar masses are calculated from IUPAC atomic weights, as for the other substances.
+- No code, text or images were copied from any source. No new dependency was added. The app stays offline.
+- Sources appear in the reaction data, the Advanced editor and docs/SOURCES_AND_CHEMICALS.md. They are not in lessons or assignments, as asked.
+
+
+5. REMAINING LIMITATIONS
+
+Also written in KNOWN_LIMITATIONS.md and docs/CHEMISTRY_MODEL.md.
+
+- Heat of dilution is not modelled.
+- H₂SO₄ is counted as fully dissociated, so the pH of dilute sulfuric acid is slightly low.
+- Density is 1 kg/L everywhere.
+- Solubility is known for NaCl at 25 °C only, and gives a note only.
+- Weak acids and bases behave like strong ones by their pH value and do not neutralise by composition.
+- In a tank, temperature, the generic tracer and the displayed concentrations use a first-order step with the volume floored at 20 L. Only the dissolved amounts are exact.
+- An own reaction is checked for balance, ranges and calculation speed. Its rate constants and heat are the user's responsibility.
+- The reactor model is checked against its own equations and independent calculations, not against plant measurements.
+
+
+6. TESTS ADDED (26)
+
+- tests/acid-base.test.js (12):
+  - atom balance of both reactions;
+  - neutralise amounts and heat;
+  - baseOf and molality;
+  - neutral and excess-acid mixer;
+  - feed pH from the composition;
+  - cp-weighted mixing;
+  - tank titration with Na and Cl balance, heat and end point;
+  - reactor without a reaction;
+  - solubility notes;
+  - library pH;
+  - salt-only sheet unchanged.
+- tests/user-reaction.test.js (6):
+  - refusals;
+  - equivalence with the built-in saponification;
+  - identical run results;
+  - save, open and tampering, including __proto__;
+  - Checks messages;
+  - unbalanced reported before the name.
+- tests/guards.test.js (3):
+  - a repair is reported with tag, quantity and time;
+  - no built-in plant needs a repair in 600 s;
+  - the interface stops the run.
+- tests/sketch.test.js (5):
+  - save and open;
+  - bad strokes cleaned or limited;
+  - plants run identically with a sketch;
+  - path and eraser geometry;
+  - no pointer events and ribbon placement.
+
+
+7. TOTAL TEST RESULTS
+
+- npm test: 465 tests, 465 pass, 0 fail. Beta.11 had 439; 26 were added; none were removed or weakened.
+- Old against new engine, step by step, 70 runs of the built-in examples and their experiments: 70 identical, 0 different. Run after the acid-base change; later commits did not touch the engine.
+- All 24 assignments, given and solved (48 runs): 0 repairs needed.
+- Walkthrough of the reactor assignments: same values as before. a-rcool given peak 82.51 °C, solved peak 60.75 °C.
+
+
+8. WHAT I TESTED MYSELF IN THE APP
+
+In the browser on a local server, by clicking and dragging as a user would.
+
+- Built a plant by hand:
+  - FEED-101 Dilute HCl and FEED-102 Dilute caustic, each 2 L/s;
+  - MX-101 → TK-101 → HV-101 → PROD-101, wired by dragging ports.
+  - Mixer gave 25.668 °C, pH 7, NaCl 0.05 mol/L. My hand calculation gave the same.
+- Caustic at 1 L/s: pH 1.48, 5.6 kW, 0.45 K. These match hand values.
+- Reopened that plant with Paste project text; the connections were intact. The recovery banner worked.
+- Own reaction in the Cooled Reactor example:
+  - the unbalanced equation was refused with an atom message;
+  - the balanced one showed Ready with k = 0.0133 at 20 °C (hand check 0.0132);
+  - it ran to 50.9 °C and 162 kW, against 50.9 °C and 161 kW for the built-in reaction.
+- Forced an invalid reactor value: the run stopped with "Values became invalid and were reset: R-101 reactor contents, at 0:17 min…".
+- Equipment panel in dark and light theme:
+  - opening a group near the bottom scrolls it into view;
+  - the search hint appears for "dilute hcl" and not for "xyzq".
+- Sketch:
+  - drew across a tank in Build mode; the tank did not move and its ports stayed hidden;
+  - Ctrl+Z and Ctrl+Y undid and redid the stroke;
+  - the eraser removed it, and Esc closed the bar;
+  - drew in Run mode while the run went on; the sketch undo worked there;
+  - Show sketch, Clear and Undo worked, in light and dark theme.
+
+Covered by unit tests only, not by hand in the app:
+- compact mode of the new panel;
+- reopening a saved own-reaction plant from a file;
+- sketch save and reopen (I checked it in the page through the same sanitize code the Open command uses, not through the Open dialog);
+- touch drawing.
+
+
+9. DEFECTS FIXED (each reproduced, root cause found, fixed and covered by a test)
+
+- Tank amount drift: divided by the old volume. Exact volume used now. Test: tank titration Na and Cl balance.
+- comp0-only substances lost: speciesIn ignored comp0. Fixed. Test: salt-only and titration tests.
+- Volume-weighted temperature with unequal cp: heat-weighted now. Test: cp mixing.
+- Silent repairs: now reported and the run stops. Tests: guards.
+- Atom balance message hidden behind the name check: found by hand, order fixed. Test: unbalanced reported first.
+- Empty mixer panel in Run mode: found by hand. Fixed with the mixer view.
+- Stale text "reactions take place only in the Reactor" in Help and materials.js: corrected.
+- No hint when the equipment search names a fluid: found by hand, hint added.
+- Inconsistent hazard labels for the 0.1 mol/L fluids: made consistent.
+- Opened group off-screen in the equipment panel: found by hand, now scrolls into view.
+- Sketch colour dots drawn wrongly: my class name clashed with an existing switch style. Found by hand, renamed.
+
+
+10. REMAINING BUGS AND OPEN POINTS
+
+- dist\LoopLab\LoopLab.exe was not replaced, because a LoopLab.exe started at 04:18 is still running. I did not start it, so I did not stop it. dist\LoopLab-2.0.0-beta.12.zip holds the new exe (built 05:48). Close the running LoopLab and run the build again to refresh the folder.
+- Checks warns "Thiosulfate oxidation could also take place here" next to a user's own copy of that reaction. Correct, but noisy.
+- From earlier sessions, still open:
+  - LT-103 text overlaps the reactor "Running" label;
+  - long product tags overlap symbol edges;
+  - deleting a mixture has no confirmation or undo.
+- On a narrow window the Build ribbon is longer now (Sketch group). It still fits at 1440 px; at 1200 px the Arrange group is cut, as it was before.
+
+
+11. IS THE APP GENUINELY BETTER?
+
+Yes, in specific ways:
+- An acid-caustic plant now gives the pH and temperature that chemistry and a hand calculation give. Before, it gave a volume-average pH with no heat.
+- Tanks no longer lose material.
+- A bad value now stops the run with a reason instead of being hidden.
+- A teacher can add a reaction without editing code, and LoopLab refuses one that breaks balance or the step size.
+- The equipment panel is cleaner, and the sheet can take notes.
+
+The tests passing is not the evidence for this. The evidence is the hand calculations in section 8 and the 70 identical old-engine runs.
+
+It is still a trainer, not a design tool. The limits in section 5 hold. Weak acids, precipitation and heat of dilution are not modelled. No number from LoopLab should be used to size a real plant.
