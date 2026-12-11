@@ -1,0 +1,83 @@
+LOOPLAB 2.0: REPORT 8 OF THE NIGHT WORK - FINAL CHECK AND SUMMARY
+© 2026 Nour Mustafa. All rights reserved.
+Date: 11 December 2026. Version: 2.0.0-beta.15.
+
+
+1. WHAT WAS DONE TONIGHT (one report per part)
+
+Report 1  Research: what other process simulators and trainers offer, and what LoopLab should add.
+Report 2  Chemistry: an equilibrium pH model for weak acids and buffers, 28 new substances (19 to 47),
+          instant reactions 2 to 21, rate reactions 3 to 6.
+Report 3  Distillation column: tray-by-tray model with UNIFAC equilibrium, new example.
+Report 4  Vessels: horizontal, spherical and cone-bottom tanks, closed tanks with a gas blanket.
+Report 5  Equipment: tubular reactor, cooling tower, dead time, rate limiter, signal generator, on/off
+          controller, new example.
+Report 6  LoopLab.exe: loading screen with the wordmark, a dot running round the "oo", and your notice
+          faint at the bottom left.
+Report 7  Installer: per-user setup, Start menu and desktop shortcut, entry in Settings > Apps, uninstaller.
+Report 8  This report.
+
+Local commits, one per part (not pushed):
+  004dea6 chemistry, f09d77a column, 14d36c4 vessels, 975053e equipment, b9b0897 launcher,
+  cdcb620 installer, and the version commit with this report.
+
+
+2. VERSION 2.0.0-beta.15
+
+- src/ui/help.js and package.json: 2.0.0-beta.15.
+- CHANGELOG.md: a beta.15 section lists every part above.
+- Built in dist\ (the beta.14 zip is still there, untouched):
+    dist\LoopLab\                          the folder (LoopLab.exe, README.txt, FONT-LICENCE.txt, manuals)
+    dist\LoopLab-2.0.0-beta.15.zip         5515 KB
+      SHA-256 F0DFD472992C40E0A9350F0808780AB51EC0C92009F1D601476AE6E213A581CC
+    dist\LoopLab-Setup-2.0.0-beta.15.exe   6341 KB
+      SHA-256 BD39D2F0EB69B9DB18EC2234933644CEDDE2484DDC593991C0BA385409FF2005
+- The release\ folder and the GitHub Release still hold beta.14. Nothing was pushed or published.
+
+
+3. FINAL CHECKS
+
+Tests: full suite 633 tests, 633 pass, 0 fail (586 before tonight; 47 new; none removed).
+
+v1 regression fingerprint (every example and lesson run and compared with the saved results):
+- the 16 examples from before tonight and the column example: IDENTICAL to their results before;
+- the accuracy (v1 regression) part: IDENTICAL to before tonight;
+- one new entry, the tubular reactor example.
+
+In the running app (browser, this PC):
+- the version shows 2.0.0-beta.15;
+- a new project uses the Equilibrium pH model;
+- a tank started with 0.1 mol/L acetic acid and 0.1 mol/L sodium acetate shows pH 4.75 (pKa of acetic acid at
+  25 °C is 4.76), and Properties shows "Acetic acid / acetate 50 % / 50 %";
+- no errors in the browser console.
+The column, the shaped vessels, the tubular reactor, the cooling tower and the signal blocks were checked in the
+app at the end of their own phases (reports 3 to 5).
+
+The final LoopLab.exe in dist\LoopLab: loading screen after 0.26 s, closed at 2.1 s when the page had drawn,
+server answered, and the program stopped when its window was closed. Version in the file properties:
+2.0.0-beta.15.
+The installer: install, update, refusal while LoopLab is open, and uninstall were run for real on this PC with
+the trial build of the same code (report 7). After the test nothing of it is left on this PC except your saved
+work, which was there before.
+
+
+4. WHAT YOU SHOULD KNOW
+
+- The user manuals (PDF) still describe beta.14. They do not cover tonight's features and do not mention the
+  installer. They need a new edition with new screenshots; I did not do that tonight.
+- Not tested: Windows 10 (no Windows 10 machine here), the installer clicked through by hand, uninstall started
+  from Settings > Apps. The windowed parts were checked as rendered images.
+- Windows SmartScreen will warn about both LoopLab.exe and the installer ("Windows protected your PC"), because
+  they have no code-signing certificate. Only a certificate removes that warning.
+- The protection of the copyright notice deters casual editing; it is not cryptographic protection (unchanged).
+- The marketing\ folder in the project is not committed. I did not touch it.
+- To close the test windows, a script stopped the Edge processes of the LoopLab profile. If Edge offers to
+  "Restore pages" the next time LoopLab opens, that is the reason.
+
+
+5. NEXT STEPS FOR YOU
+
+1. Try dist\LoopLab-Setup-2.0.0-beta.15.exe, or dist\LoopLab\LoopLab.exe without installing.
+2. If you are happy with it: push the commits and publish the release (the release\ folder and the GitHub
+   Release page are yours to update).
+3. Decide whether the manuals should get a beta.15 edition.

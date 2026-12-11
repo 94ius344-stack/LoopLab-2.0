@@ -2,6 +2,42 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### Test release 2.0.0-beta.15 (2026-12-11)
+
+Reports for each part: docs/REPORT_01_RESEARCH.txt to docs/REPORT_08_FINAL.txt.
+
+Chemistry (docs/CHEMISTRY_MODEL.md)
+
+- New pH model "Equilibrium (weak acids and buffers)", the default for new projects: a charge balance over eight acid systems (hydrogen sulfate, phosphoric, oxalic, citric, acetic, carbonic, boric acid, ammonium) with pK and heats from Goldberg et al. (2002), Kw(T) from IAPWS, van 't Hoff temperature dependence. Neutralisation heats follow from the same data.
+- 28 new substances (19 to 47), identities checked on PubChem. Methanol for the column.
+- Instant reactions 2 to 21; rate reactions 3 to 6: ethylene oxide hydration (to EG, DEG, TEG), acetic anhydride hydrolysis, propylene oxide hydration. Water can take part in a rate law.
+- Properties show the share of each acid form in a vessel. Older projects, lessons and exams keep their pH model and results.
+- tests/equilibrium.test.js.
+
+Distillation column (docs/COLUMN_MODEL.md)
+
+- New unit with trays, reboiler, condenser and reflux drum in one symbol: every tray a stage with its own holdup, energy balance and modified Raoult equilibrium (UNIFAC, Antoine). Hydraulics with Francis weir, flooding and back-up warnings.
+- Transmitters on the drum, top tray, control tray or sump. New example "Ethanol-water distillation column".
+
+Vessels (docs/VESSEL_SHAPES.md)
+
+- Horizontal, spherical and cone-bottom tanks with exact level-volume geometry; closed tanks with a gas blanket (pressure seen by transmitters and outlet, boiling point at blanket pressure). Upright open tanks are unchanged.
+- tests/vessels.test.js.
+
+Equipment (docs/EQUIPMENT_MODELS_BETA15.md)
+
+- Tubular reactor (plug flow, cells in series, counter-current cooling jacket, hot spot): any LoopLab reaction. New example "Tubular reactor with a hot spot".
+- Cooling tower: basin, fan, evaporation, drift and blowdown concentration; Merkel fill with psychrometrics.
+- Signal blocks: dead time, rate limiter, signal generator (sine, square, triangle, step, PRBS), on/off controller with dead band.
+- tests/pfr.test.js, tests/ctower.test.js, tests/signal-blocks.test.js.
+
+Desktop program and installer
+
+- LoopLab.exe shows a loading screen at once: the wordmark with a dot running round the "oo", and the copyright notice. It fades out when the app has drawn its first frame.
+- New installer LoopLab-Setup-<version>.exe: installs for the current Windows user without administrator rights, Start menu and optional desktop shortcut, entry in Settings > Apps, uninstaller that keeps saved work. The zip is still built.
+
+Not updated in this release: the user manuals still describe 2.0.0-beta.14.
+
 ### Test release 2.0.0-beta.14 (2026-12-11)
 
 - User manuals in English and Arabic (docs/manual, PDF with screenshots, marked DEMO). The Arabic one is written in Arabic, not translated. Both are in the zip next to LoopLab.exe.
