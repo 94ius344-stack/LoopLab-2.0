@@ -8,6 +8,7 @@
    4 stream properties and display pressures
    5 vessel holdups
    6 guards, advance time */
+import { extCtl } from "./autoctl.js";
 import { clamp } from "./constants.js";
 import { compile, sig } from "./compile.js";
 import { evalSig } from "../control/signal-blocks.js";
@@ -27,6 +28,11 @@ const toward = (v, target, rate, dt) => v === undefined || !isFinite(v) ? target
 
 /** Final elements: apply signal inputs, trip demand (ts > 50 % ⇒ safe state), faults and utilities. With the dynamic
     equipment model valves travel and machines run up and down; otherwise they follow at once. */
+/** Built-in temperature control (core/autoctl.js): the demand to use, or undefined. A controller wired to the unit locks it off. */
+function auto(fs, u) {
+ if (u.p.ctl !== "T") { delete u.s.ext; delete u.s.dem; delete u.s.I; return undefined }
+ const x = extCtl(fs, u); if (x) { u.s.ext = x; delete u.s.dem; delete u.s.I; return undefined } delete u.s.ext; return u.s.dem;
+}
 function actuate(fs, cmp, dt) {
  const dyn = !!cmp.model.dyn, noAir = utilOff(fs, "air"), noPower = utilOff(fs, "power"), noCw = utilOff(fs, "cw");
  for (const u of fs.units) {
@@ -39,17 +45,17 @@ function actuate(fs, cmp, dt) {
    u.s.out = { rs: pumpRunning(u) ? 100 : 0 }
   }
   else if (u.type === "furnace" && u.p.fuel) {      // Fuel on: the fuel that arrives sets the firing; without fuel it cannot fire
-   const flame = !u.s.trip && !failed(u, "flame"), F = cmp.io[u.id].ins.filter(g => g.b.port === "fuel").reduce((a, g) => a + g.F, 0);
+   auto(fs, u); const flame = !u.s.trip && !failed(u, "flame"); u.s.hold = !flame; const F = cmp.io[u.id].ins.filter(g => g.b.port === "fuel").reduce((a, g) => a + g.F, 0);
    u.s.fuel = F; u.s.q = flame ? clamp(F / Math.max(1e-6, u.p.Ffull ?? 1) * 100, 0, 100) : 0; u.s.raw = !flame && F > 0.01 * (u.p.Ffull ?? 1);
    u.s.out = { fl: flame ? 100 : 0 }
   }
-  else if (u.type === "heater" || u.type === "cooler" || u.type === "furnace") { const v = u.type === "furnace" && u.p.ctl === "T" && u.s.dem !== undefined ? u.s.dem : sig(cmp, u, "q"); const off = u.s.trip || failed(u, "hfail") || failed(u, "flame") || (u.type === "heater" && u.p.st !== "steam" && noPower) || (u.type === "cooler" && (u.p.st === "air" ? noPower : noCw)); u.s.q = off ? 0 : clamp(v === undefined ? u.p.q : v, 0, 100); if (u.type === "furnace") { delete u.s.fuel; delete u.s.raw; u.s.out = { fl: off ? 0 : 100 } } }
+  else if (u.type === "heater" || u.type === "cooler" || u.type === "furnace") { const d = auto(fs, u), v = d !== undefined ? d : sig(cmp, u, "q"); const off = u.s.trip || failed(u, "hfail") || failed(u, "flame") || (u.type === "heater" && u.p.st !== "steam" && noPower) || (u.type === "cooler" && (u.p.st === "air" ? noPower : noCw)); u.s.hold = off; u.s.q = off ? 0 : clamp(v === undefined ? u.p.q : v, 0, 100); if (u.type === "furnace") { delete u.s.fuel; delete u.s.raw; u.s.out = { fl: off ? 0 : 100 } } }
   else if (u.type === "feed") { if (cmp.cws.has(u.id)) u.s.cut = noCw }            // sheets with a reactor: its cooling water comes from a source
   else if (u.type === "cstr") {   // stirrer: run switch, speed, trip, motor fault, power
    if (noPower || failed(u, "sfail")) u.s.trip = true; const v = sig(cmp, u, "op"), to = u.p.on && !u.s.trip ? clamp(v === undefined ? u.p.spd : v, 0, 100) : 0;
    u.s.spd = dyn ? toward(u.s.spd, to, 100 / DYN.ramp, dt) : to; u.s.out = { rs: u.s.spd > 1 ? 100 : 0 }; u.s.jF = 0
   }
-  else if (u.type === "tank") { const v = u.p.heater ? sig(cmp, u, "q") : undefined; u.s.q = u.p.heater ? clamp(v === undefined ? u.p.q : v, 0, 100) : 0 }
+  else if (u.type === "tank") { const d = u.p.heater ? auto(fs, u) : undefined, v = !u.p.heater ? undefined : d !== undefined ? d : sig(cmp, u, "q"); u.s.q = u.p.heater ? clamp(v === undefined ? u.p.q : v, 0, 100) : 0 }
  }
 }
 

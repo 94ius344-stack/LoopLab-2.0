@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Structural checks. l: "err" blocks Simulate, "warn" asks, "info" is shown only. */
+import { extCtl, AUTO_TYPES } from "../core/autoctl.js";
 import { TYPES } from "../core/types.js";
 import { chemIssues } from "./chem-check.js";
 
@@ -18,8 +19,7 @@ export function validate(fs, cmp) {
   if (u.type === "furnace" && u.p.fuel && !has("fuel")) E("warn", "Fuel is on but no fuel line is connected: it cannot fire");
   if (u.type === "furnace" && !u.p.fuel && has("fuel")) E("warn", "a fuel line is connected but Fuel is off: the line is closed");
   if (u.type === "furnace" && u.p.fuel && hs("q")) E("warn", "Fuel is on: the fuel flow sets the firing, the duty signal is not used");
-  if (u.type === "furnace" && u.p.ctl === "T" && (u.p.Tsp === null || u.p.Tsp === undefined)) E("warn", "outlet temperature control: enter the set point; until then it fires at its duty setting");
-  if (u.type === "furnace" && u.p.ctl === "T" && !u.p.fuel && hs("q")) E("warn", "outlet temperature control is on: the duty signal is not used");
+  if (AUTO_TYPES.includes(u.type) && u.p.ctl === "T") { const x = extCtl(fs, u); if (x) E("warn", `${x} controls it, so its own temperature control is off`); else if (u.p.Tsp === null || u.p.Tsp === undefined) E("warn", "temperature control: enter the set point; until then it runs at its duty setting") }
   if (u.type === "cstr" && has("jin") !== has("jout")) E("err", `jacket ${has("jin") ? "outlet" : "inlet"} open`);
   if (u.type === "tank" || u.type === "drum" || u.type === "cstr") {
    const jk = T.pair ? ["jin", "jout"] : [], i = T.ports.some(p => p[4] === "in" && p[3] === "p" && !jk.includes(p[0]) && has(p[0])), o = T.ports.some(p => p[4] === "out" && p[3] === "p" && !jk.includes(p[0]) && has(p[0]));

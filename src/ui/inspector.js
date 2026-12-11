@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Nour Mustafa. All rights reserved.
    LoopLab — Process Control Training & Simulation. */
 /* Right-hand panel: faceplate, operating controls, design settings. */
+import { extCtl } from "../core/autoctl.js";
 import { alarmTable } from "./alarm-ui.js";
 import { TYPES, MANV, VARS, KINDS, PATM, clamp, pHOf, niceCeil, unitBy, vmax, initState, route, nearestOnPoly, sig, srcOf, info, fromPct, step, targetsFor } from "../engine.js";
 import { esc } from "./symbols.js";
@@ -78,15 +79,15 @@ export function heroHTML(){if(!ui.sel||!ui.fs)return"";
  switch(u.type){
  case"feed":h=H("FLOW",fmt(sumF(io.outs),2),"L/s")+H("TEMP",fmt(u.p.T,0),"°C")+(o?H("PRESS",fmt(o.s.P-PATM,2),"barg"):"")+(materialOf(u).noPH?"":H("pH",fmt(feedPH(u),1),""));break;
  case"product":{const s=ui.fs.streams.find(x=>x.b[0]===u.id);return`<div class="hero">${H("FLOW",fmt(sumF(io.ins),2),"L/s")+(s?H("TEMP",fmt(s.s.T,1),"°C"):"")}</div>`+concTable(s&&s.s.cq,"CONCENTRATIONS")}
- case"tank":{const L=z.V/vmax(u)*100;return`<div class="hero">${H("LEVEL",fmt(L,1),"%")+H("TEMP",fmt(z.T,1),"°C")+H("IN",fmt(z.Fin,2),"L/s")+H("OUT",fmt(z.Fout,2),"L/s")}</div>${bar(L,"pv")}${contents(u)}`}
+ case"tank":{const L=z.V/vmax(u)*100;return`<div class="hero">${H("LEVEL",fmt(L,1),"%")+H("TEMP",fmt(z.T,1),"°C")+(u.p.heater?SPH(u):"")+H("IN",fmt(z.Fin,2),"L/s")+H("OUT",fmt(z.Fout,2),"L/s")}</div>${bar(L,"pv")}${contents(u)}`}
  case"cstr":return cstrHTML(u);
  case"drum":return`<div class="hero">${H("PRESS",z.rup?"RUPT":fmt(z.P-PATM,2),"barg")+H("IN",fmt(z.Fin,2),"L/s")+H("OUT",fmt(z.Fout,2),"L/s")}</div>${contents(u)}`;
  case"valve":return`<div class="hero">${H("OPEN",z.trip?"TRIP":fmt(z.open,0),"%")+H("FLOW",fmt(z.F,2),"L/s")+H("ΔP",fmt(z.dP,2),"bar")}</div>${bar(z.open)}`;
  case"psv":h=H("STATE",z.burst?"BURST":z.open>0.5?"OPEN":"SHUT")+H("FLOW",fmt(z.F,2),"L/s")+H("SET",fmt(u.p.set,1),"barg");break;
  case"pump":case"comp":h=H("STATE",z.trip?"TRIP":!u.p.on?"STOP":z.run===false?"STANDBY":"RUN")+H("FLOW",fmt(z.F,2),"L/s")+H("SPEED",fmt(z.spd??100,0),"%");break;
  case"hx":h=H("DUTY",fmt(Math.abs(z.Q||0),0),"kW")+H("TUBE OUT",fmt(z.tO,1),"°C")+H("SHELL OUT",fmt(z.sO,1),"°C");break;
- case"heater":case"furnace":h=H("DUTY",fmt(z.Q,0),"kW")+(o?H("OUT",fmt(o.s.T,1),"°C"):"")+(u.type==="furnace"?H("POWER",fmt(z.q||0,0),"%")+(u.p.ctl==="T"&&u.p.Tsp!=null?H("SP",fmt(u.p.Tsp,1),"°C"):""):"")+(u.type==="furnace"&&u.p.fuel?H("FUEL",fmt(z.fuel||0,2),"L/s"):"");break;
- case"cooler":h=o?H("OUT",fmt(o.s.T,1),"°C"):"";break;
+ case"heater":case"furnace":h=H("DUTY",fmt(z.Q,0),"kW")+(o?H("OUT",fmt(o.s.T,1),"°C"):"")+H("POWER",fmt(z.q||0,0),"%")+SPH(u)+(u.type==="furnace"&&u.p.fuel?H("FUEL",fmt(z.fuel||0,2),"L/s"):"");break;
+ case"cooler":h=(o?H("OUT",fmt(o.s.T,1),"°C"):"")+H("POWER",fmt(z.q||0,0),"%")+SPH(u);break;
  case"filter":h=H("ΔP",fmt(z.dP,2),"bar")+H("CLEAN",fmt((z.k??1)*100,0),"%");break;
  case"tx":{const V=VARS[u.p.v],pc=z.out&&z.out.out;return`<div class="hero">${H(V.n.toUpperCase(),z.bad?"BAD":fmt(z.v,V.d),V.u,"pv")+H("ALARM",z.alm||"—")}</div>${bar(pc,"pv")}`}
  case"pid":{const inf=info(ui.cmp,srcOf(ui.cmp,u,"pv"));const pv=z.pv===undefined?undefined:fromPct(inf,z.pv);
@@ -107,6 +108,10 @@ export const NUM=(l,k,u,st,dis0)=>{const t=lk(u,k),dis=dis0||!!t;return`<div cla
 export const OPT=(l,k,u)=>`<div class="row"><label>${l}</label><input class="num" inputmode="decimal" data-k="${k}" data-opt="1" placeholder="off" value="${u.p[k]===null||u.p[k]===undefined?"":u.p[k]}"${lk(u,k)}></div>`;
 export const SL=(l,k,u)=>`<div class="row"><label>${l}</label><div class="sl"><input type="range" min="0" max="100" step="1" data-k="${k}" value="${clamp(+u.p[k]||0,0,100)}"${lk(u,k)}><b>${fmt(u.p[k],0)}</b></div></div>`;
 export const SW=(l,k,u)=>`<div class="row"><label>${l}</label><button class="sw${u.p[k]?" on":""}" data-sw="${k}" aria-label="${l}"${lk(u,k)}></button></div>`;
+/** Built-in temperature control (core/autoctl.js): locked to Duty while a controller drives the unit. */
+const ctlOn=u=>u.p.ctl==="T"&&!extCtl(ui.fs,u);
+const SPH=u=>ctlOn(u)&&u.p.Tsp!=null?H("SP",fmt(u.p.Tsp,1),"°C"):"";
+const CTL=(u,l,spl)=>{const x=extCtl(ui.fs,u);if(x)return`<div class="row"><label>Control</label><select disabled aria-label="Control"><option>Duty · by ${esc(x)}</option></select></div>`;return SEL("Control","ctl",u,[["q","Duty"],["T",l]])+(u.p.ctl==="T"?NUM(spl,"Tsp",u,5):"")};
 export const SEL=(l,k,u,opts)=>`<div class="row"><label>${l}</label><select data-k="${k}"${lk(u,k)}>${opts.map(([a,b])=>`<option value="${a}"${String(u.p[k])===String(a)?" selected":""}>${b}</option>`).join("")}</select></div>`;
 /* dissolved substances a tank starts with: water, or what it holds now */
 function startHTML(u){const q=u.s&&u.s.cq,has=q&&Object.values(q).some(v=>v>1e-9),w=setWhy(u,"comp0");if(!u.p.comp0&&!has)return"";return`<p class="note mu">At start: ${esc(compText(compOf({p:{comp:u.p.comp0}}))||"water")}.</p><div class="btns">${has?BT("c0","Start with the present contents","",!!w):""}${u.p.comp0?BT("c0x","Start with water","",!!w):""}</div>`}
@@ -120,14 +125,14 @@ export function opHTML(u){/* operating controls: both modes */
  switch(u.type){
  case"feed":return`<div class="sub">OPERATING VALUES</div>`+(u.p.mode==="F"?NUM("Flow L/s","F",u,stepOf(u.p.F)):NUM("Supply barg","P",u,0.5))+NUM("Temp °C","T",u,5)+dsgHTML(u)+matHTML(u);
  case"product":return`<div class="sub">OPERATING VALUES</div>`+NUM("Back press. barg","P",u,0.5)+dsgHTML(u)+matHTML(u);
- case"tank":return SW("Heater","heater",u)+(u.p.heater&&!has(u,"q")?SL("Heat %","q",u):"");
+ case"tank":return SW("Heater","heater",u)+(u.p.heater?CTL(u,"Tank temperature","Temperature set point °C"):"")+(u.p.heater&&!has(u,"q")&&!ctlOn(u)?SL("Heat %","q",u):"");
  case"cstr":return SW("Stirrer","on",u)+(has(u,"op")?"":SL("Stirrer speed %","spd",u))+(board()?"":`<div class="btns"><button data-act="whyr" aria-expanded="${whyOn}"${whyOn?` class="on"`:""}>Why?</button></div><div id="whyR">${whyOn?whyHTML(u):""}</div>`);
  case"drum":return u.s.rup&&!scn()?`<div class="btns">${BT("repair","Repair vessel","bad")}</div>`:"";
  case"valve":if(u.p.st==="check"||u.p.st==="orifice")return"";if(u.p.st==="xv"&&!has(u,"op"))return`<div class="segw">${BT("xvc","CLOSE",u.p.open<50?"on":"")}${BT("xvo","OPEN",u.p.open>=50?"on":"")}</div>`;return has(u,"op")?"":SL("Open %","open",u);
  case"psv":return u.s.burst&&!scn()?`<div class="btns">${BT("rdnew","Replace disk")}</div>`:"";
  case"pump":case"comp":return SW("Run","on",u)+(u.p.st!=="pd"&&!has(u,"op")?SL("Speed %","spd",u):"");
- case"heater":case"furnace":return(u.type==="furnace"?SW("Fuel","fuel",u)+SEL("Control","ctl",u,[["q","Duty"],["T","Outlet temperature"]])+(u.p.ctl==="T"?NUM("Outlet set point °C","Tsp",u,5):""):"")+(has(u,"q")||(u.type==="furnace"&&(u.p.fuel||u.p.ctl==="T"))?"":SL("Duty %","q",u));
- case"cooler":return has(u,"q")?"":SL("Cooling %","q",u);
+ case"heater":case"furnace":return(u.type==="furnace"?SW("Fuel","fuel",u):"")+CTL(u,"Outlet temperature","Outlet set point °C")+(has(u,"q")||ctlOn(u)||(u.type==="furnace"&&u.p.fuel)?"":SL("Duty %","q",u));
+ case"cooler":return CTL(u,"Outlet temperature","Outlet set point °C")+(has(u,"q")||ctlOn(u)?"":SL("Cooling %","q",u));
  case"filter":return scn()?"":`<div class="btns">${BT("clean","Clean")}</div>`;
  case"tx":return`<div class="btns">${BT("trend",(ui.fs.trend||[]).includes(u.id)?"Un-trend":"Trend")}</div>`;
  case"pid":{const inf=info(ui.cmp,srcOf(ui.cmp,u,"pv"));const st=+niceCeil((inf.hi-inf.lo)/50).toPrecision(2),r=u.s.tune;

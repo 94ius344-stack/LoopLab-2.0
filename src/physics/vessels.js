@@ -4,6 +4,7 @@
    Tank: dV/dt = Fin − Fout; perfectly mixed T, c, x, cp (density 1 kg/L); optional heater; overflow spills; boils at 100 °C
    (excess sensible heat evaporates water, latent heat 2257 kJ/kg).
    Drum: dP/dt = (Fin − Fout)/C; ruptures above 1.5 × MAWP. Known limitation: not a gas law. */
+import { autoTank } from "../core/autoctl.js";
 import { PATM, clamp } from "../core/constants.js";
 import { vmax } from "../core/model.js";
 import { TYPES } from "../core/types.js";
@@ -32,7 +33,7 @@ export function integrateVessels(fs, io, dt, model, sp = []) {
   if (chem) { const q = {}, Vq = u.type === "tank" ? Math.max(s.V + (Fin - Fout) * dt, Fin * dt, 1e-9) : V; for (const k of sp) { const c = s.cq && s.cq[k] || 0; let a = 0; for (const g of io[u.id].ins) a += g.F * (g.out.cq && g.out.cq[k] || 0); q[k] = c + (a - Fin * c) / Vq * dt } const h = neutralise(q); if (h) s.T += h / (s.cp || 4.18); s.cq = q }
   if (u.type === "tank") {
    const cp = s.cp || 4.18;
-   if (u.p.heater) s.T += u.p.Qmax * s.q / 100 / (cp * V) * dt; s.boil = s.T > 100; if (s.boil) { const V0 = s.V; s.V = Math.max(0, s.V - (s.T - 100) * cp * V / 2257); s.evap = (s.evap || 0) + V0 - s.V; s.T = 100; if (chem && s.V > 20) for (const k of sp) s.cq[k] *= V0 / s.V }
+   if (u.p.heater) { s.T += u.p.Qmax * s.q / 100 / (cp * V) * dt; autoTank(u, Fin, Fin > 1e-3 ? aT / Fin : s.T, cp, V, dt) } s.boil = s.T > 100; if (s.boil) { const V0 = s.V; s.V = Math.max(0, s.V - (s.T - 100) * cp * V / 2257); s.evap = (s.evap || 0) + V0 - s.V; s.T = 100; if (chem && s.V > 20) for (const k of sp) s.cq[k] *= V0 / s.V }
    s.V += (Fin - Fout) * dt; if (u.fault && failed(u, "vleak")) { const l = Math.min(Math.max(0, s.V), u.fault.rate * dt); s.V -= l; s.leak = (s.leak || 0) + l } const Vm = vmax(u); s.over = s.V >= Vm; if (s.V > Vm) { s.spill = (s.spill || 0) + (s.V - Vm); s.V = Vm } if (s.V < 0) s.V = 0; s.empty = s.V <= 0.5
   }
   else { if (s.rup) { s.vent = (s.vent || 0) + (Fin - Fout) * dt + u.p.C * (s.P - PATM); s.P = PATM } else { s.P = clamp(s.P + (Fin - Fout) / u.p.C * dt, 0.05, 200); if (u.p.mawp > 0 && s.P - PATM > 1.5 * u.p.mawp) s.rup = true } }

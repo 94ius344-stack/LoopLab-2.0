@@ -65,7 +65,7 @@ export function sanitize(raw, opts = {}) {
   if (r && r.p) for (const k in orig) { const i = k.indexOf("|"); if (k.slice(0, i) === r.id) { r.p = { ...r.p }; if (orig[k] === null) delete r.p[k.slice(i + 1)]; else r.p[k.slice(i + 1)] = orig[k] } }
   if (!r || !TYPES[r.type] || !/^u\d+$/.test(r.id) || ids.has(r.id) || !isFinite(+r.x) || !isFinite(+r.y)) { drop++; continue }
   const D = TYPES[r.type].p, p = {}; for (const k in D) { const dv = D[k], rv = r.p ? r.p[k] : undefined; p[k] = rv === undefined ? dv : typeof dv === "number" ? (isFinite(+rv) ? limit({ type: r.type, p: { ...D, ...r.p } }, k, +rv) : dv) : typeof dv === "boolean" ? !!rv : dv === null ? (rv === null || rv === "" ? null : isFinite(+rv) ? +rv : null) : String(rv).slice(0, k === "txt" ? 600 : 40) }
-  if (r.type === "furnace" && p.ctl !== "T") p.ctl = "q";
+  if ("ctl" in D && p.ctl !== "T") p.ctl = "q";
   for (const k of ["st", "style", "pre", "ico", "fn", "dir", "ch", "fail", "tg", "chem", "mat", "dest", "role"]) if (r.p && typeof r.p[k] === "string") p[k] = r.p[k].slice(0, 40);
   for (const k of ["heater", "sw", "ind", "trk", "byp", "latch", "on", "cm", "nosp"]) if (r.p && typeof r.p[k] === "boolean") p[k] = r.p[k];
   for (const k of ["hh", "h", "l", "ll", "lim", "Fpd", "spd", "cp"]) if (r.p && r.p[k] !== undefined && !(k in D)) p[k] = r.p[k] === null ? null : isFinite(+r.p[k]) ? +r.p[k] : null;
