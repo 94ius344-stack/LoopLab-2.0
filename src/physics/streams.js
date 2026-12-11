@@ -8,10 +8,14 @@ import { valveDrop, strainerDrop } from "./valves.js";
 import { pumpRise, pumpRunning } from "./pumps.js";
 import { applyHeat } from "./heat-transfer.js";
 import { toMix, fromMix, DYN } from "../core/models.js";
-import { compOf } from "../core/substances.js";
+import { compOf, baseOf } from "../core/substances.js";
+import { pHOfE } from "../core/models.js";
+import { neutralise } from "../core/reactions.js";
 
 /* Heat capacity travels with the liquid: feeds set it, vessels and junctions mix it (volume-weighted, 1 kg/L). */
-const propsOf = u => u.type === "cstr" ? { T: u.s.o.T, c: u.s.o.c, x: u.s.o.x, cp: u.s.o.cp } : u.type === "feed" ? { T: u.p.T, c: cOf(u.p.pH), x: u.p.x, cp: u.p.cp || 4.18 } : { T: u.s.T, c: u.s.c, x: u.s.x, cp: u.s.cp || 4.18 };
+/* A feed whose composition holds a strong acid or base takes its pH from that composition, so pH and concentrations agree. */
+const feedC = u => { if (u.p.comp) { const e = baseOf(compOf(u)); if (e !== undefined) return cOf(pHOfE(e)) } return cOf(u.p.pH) };
+const propsOf = u => u.type === "cstr" ? { T: u.s.o.T, c: u.s.o.c, x: u.s.o.x, cp: u.s.o.cp } : u.type === "feed" ? { T: u.p.T, c: feedC(u), x: u.p.x, cp: u.p.cp || 4.18 } : { T: u.s.T, c: u.s.c, x: u.s.x, cp: u.s.cp || 4.18 };
 /* Concentrations, mol/L: pr.cq = {substance: value}. Only present on sheets with chemistry. Never changed in place. */
 const concOf = u => u.type === "feed" ? compOf(u) : u.type === "cstr" ? u.s.o.cq : u.s.cq || {};
 
@@ -68,10 +72,11 @@ export function propagate(segs, juncs, io, dt, model, sp = []) {
    g.out = pr
   }
   for (const j of juncs) {
-   let F = 0, T = 0, c = 0, x = 0, cp = 0, same = true; const cp0 = j.s.cp || 4.18;
-   for (const g of io[j.id].ins) { F += g.F; T += g.F * g.out.T; c += g.F * toMix(pm, g.out.c); x += g.F * g.out.x; cp += g.F * (g.out.cp || 4.18); if ((g.out.cp || 4.18) !== cp0) same = false }
-   if (F > 1e-6) { j.s.T = T / F; j.s.c = fromMix(pm, c / F); j.s.x = x / F; if (!same) j.s.cp = cp / F;
-    if (chem) { const q = {}; for (const k of sp) { let a = 0; for (const g of io[j.id].ins) a += g.F * (g.out.cq[k] || 0); q[k] = a / F } j.s.cq = q } }
+   let F = 0, T = 0, H = 0, c = 0, x = 0, cp = 0, same = true; const cp0 = j.s.cp || 4.18;
+   for (const g of io[j.id].ins) { const ci = g.out.cp || 4.18; F += g.F; T += g.F * g.out.T; H += g.F * ci * g.out.T; c += g.F * toMix(pm, g.out.c); x += g.F * g.out.x; cp += g.F * ci; if (ci !== cp0) same = false }
+   // liquids of different heat capacity mix by heat, not by volume (energy balance); with one heat capacity both are the same
+   if (F > 1e-6) { j.s.T = same ? T / F : H / cp; j.s.c = fromMix(pm, c / F); j.s.x = x / F; if (!same) j.s.cp = cp / F;
+    if (chem) { const q = {}; for (const k of sp) { let a = 0; for (const g of io[j.id].ins) a += g.F * (g.out.cq[k] || 0); q[k] = a / F } const h = neutralise(q); if (h) j.s.T += h / (j.s.cp || 4.18); j.s.cq = q } }
   }
  }
 }

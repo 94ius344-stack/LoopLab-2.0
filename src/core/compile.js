@@ -8,11 +8,11 @@
 import { VARS, KINDS } from "./constants.js";
 import { TYPES } from "./types.js";
 import { modelOf } from "./models.js";
-import { reactionOf, speciesOf } from "./reactions.js";
+import { reactionOf, speciesOf, instantFrom } from "./reactions.js";
 import { parseComp } from "./substances.js";
 
 /** Substances on a sheet, in a fixed order: what its sources contain and what its reactors can make. Empty without chemistry. */
-export function speciesIn(fs) { const s = new Set(); for (const u of fs.units) { if (u.type === "feed" && u.p.comp) for (const k in parseComp(u.p.comp)) s.add(k); const R = reactionOf(u); if (R) speciesOf(R).forEach(k => s.add(k)) } return [...s].sort() }
+export function speciesIn(fs) { const s = new Set(); for (const u of fs.units) { if (u.type === "feed" && u.p.comp) for (const k in parseComp(u.p.comp)) s.add(k); if (u.type === "tank" && u.p.comp0) for (const k in parseComp(u.p.comp0)) s.add(k); const R = reactionOf(u); if (R) speciesOf(R).forEach(k => s.add(k)) } for (const k of instantFrom(s)) s.add(k); return [...s].sort() }
 
 /* sources that stop with the utility Cooling water; only on sheets with a reactor, so that sheets from before it behave as they did */
 const waterSources = fs => new Set(fs.units.some(u => u.type === "cstr") ? fs.units.filter(u => u.type === "feed" && (u.p.chem ? u.p.chem === "coolw" : u.p.ico === "CW")).map(u => u.id) : []);

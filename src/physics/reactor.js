@@ -21,8 +21,8 @@
 import { PATM, clamp } from "../core/constants.js";
 import { vmax } from "../core/model.js";
 import { toMix, fromMix } from "../core/models.js";
-import { REACTIONS, reactionOf, kOf, RGAS } from "../core/reactions.js";
-import { SOLVENT } from "../core/substances.js";
+import { REACTIONS, reactionOf, kOf, RGAS, neutralise } from "../core/reactions.js";
+import { SOLVENT, oversat } from "../core/substances.js";
 import { failed } from "../core/faults.js";
 
 /** Mixing time without stirrer, s; share of the film in the heat resistance at full speed; lowest film coefficient (fraction). */
@@ -95,6 +95,8 @@ export function stepReactor(u, io, sp, dt, pm) {
  }
  for (let i = 0; i < N; i++) if (i % n !== 2 && i % n !== 3 && y[i] < 0) y[i] = 0;              // rounding only: amounts cannot be negative
  for (let z = 1; z < Z; z++) { const o = z * n; if (y[o] < 1e-6 && y[o] !== 0) for (let i = 0; i < n; i++) { y[i] += y[o + i]; y[o + i] = 0 } }
+ /* strong acid and base: complete at once in each zone (reactions.js INSTANT); the heat goes to that zone and counts as reaction heat */
+ let Qn = 0; if (m) for (let z = 0; z < Z; z++) { const o = z * n, V = y[o]; if (!(V > 1e-9)) continue; const c = {}; for (let i = 0; i < m; i++) c[sp[i]] = y[o + B + i] / V; const h = neutralise(c); if (!h) continue; for (let i = 0; i < m; i++) y[o + B + i] = c[sp[i]] * V; y[o + 2] += h * V; Qn += h * V / dt }
  /* boiling at the set pressure */
  const Tb = boilAt(PATM + P.Pg); s.boil = false;
  if (y[1] > 1e-6 && y[2] / y[1] > Tb) { const l = Math.min(y[0] * 0.5, (y[2] - Tb * y[1]) / 2257); y[0] -= l; y[1] = Math.max(1e-9, y[1] - 4.18 * l); y[2] = y[1] * Tb; s.evap += l; s.boil = true }
@@ -103,7 +105,7 @@ export function stepReactor(u, io, sp, dt, pm) {
  store(s, y, sp, pm, V);
  /* heat that the feed takes from the bulk as it is mixed in; feed that leaves unmixed, or is not mixed in yet, takes none */
  let Qm = 0; for (let z = 1; z < Z; z++) Qm += kx * (y[z * n + 1] * s.T - y[z * n + 2]);
- s.Fin = Fin; s.Fout = Fout; s.Qr = obs.Qr; s.Qj = obs.Qj; s.Qf = Qm; s.dT = 60 * (s.T - T0) / dt; s.r = obs.r; s.ua = kua * y[0]; s.empty = V <= 0.5
+ s.Fin = Fin; s.Fout = Fout; s.Qr = obs.Qr + Qn; s.Qj = obs.Qj; s.sat = oversat(s.cq); s.Qf = Qm; s.dT = 60 * (s.T - T0) / dt; s.r = obs.r; s.ua = kua * y[0]; s.empty = V <= 0.5
 }
 /* amounts → what instruments and outlets see */
 function store(s, y, sp, pm, V) {

@@ -45,11 +45,32 @@ export const REACTIONS = {
   notes: ["Published data of a control benchmark, not measurements.", "The acid catalyst is part of the constants and is not shown."]
  }
 };
+/* Reactions that are complete at once wherever the substances meet: in pipes, mixers, tanks and reactors. Proton transfer between a
+   strong acid and a strong base is faster than any mixing (about 1.4·10¹¹ L/(mol s)), so a rate would only make the model stiff.
+   dH is per mol of the step. It is the standard value at infinite dilution from the CODATA key values, ΔfH(H₂O,l) − ΔfH(OH⁻,aq) =
+   −285.830 − (−230.015) = −55.815 kJ per mol of water. Measured values at finite strength are about −57 kJ/mol; the difference is the
+   heat of dilution, which LoopLab does not model. For sulfuric acid the heat of its second step and of dilution are left out too. */
+export const INSTANT = {
+ neuhcl: { n: "Hydrochloric acid + sodium hydroxide", s: "Neutralisation", eq: "HCl + NaOH → NaCl + H₂O", nu: { hcl: -1, naoh: -1, nacl: 1, h2o: 1 }, dH: -55.815, src: "codata" },
+ neuh2so4: { n: "Sulfuric acid + sodium hydroxide", s: "Neutralisation", eq: "H₂SO₄ + 2 NaOH → Na₂SO₄ + 2 H₂O", nu: { h2so4: -1, naoh: -2, so4: 1, h2o: 2 }, dH: -111.63, src: "codata" }
+};
+const INST = Object.values(INSTANT);
+/** Runs the instant reactions to completion in c {key: mol/L} (changed in place). Returns the heat set free, kJ per litre. */
+export function neutralise(c) {
+ let q = 0;
+ for (const R of INST) {
+  let x = Infinity; for (const k in R.nu) if (R.nu[k] < 0) x = Math.min(x, Math.max(0, c[k] || 0) / -R.nu[k]); if (!(x > 1e-15)) continue;
+  for (const k in R.nu) if (k !== SOLVENT.key) c[k] = R.nu[k] < 0 ? Math.max(0, (c[k] || 0) + R.nu[k] * x) : (c[k] || 0) + R.nu[k] * x; q -= R.dH * x
+ }
+ return q
+}
+/** Products the instant reactions can make from substances s, and the substances on a sheet with them. */
+export const instantFrom = s => { const o = new Set(); for (const R of INST) if (Object.keys(R.nu).filter(k => R.nu[k] < 0).every(k => s.has(k))) for (const k in R.nu) if (R.nu[k] > 0 && k !== SOLVENT.key) o.add(k); return o };
 export const reactionOf = u => u && u.type === "cstr" && u.p.rx && Object.hasOwn(REACTIONS, u.p.rx) ? REACTIONS[u.p.rx] : null;
 /** Substances of a reaction that are tracked, reactants first. */
 export function speciesOf(R) { const s = new Set([R.key]); if (R.with) s.add(R.with); s.add(R.want); for (const q of R.steps) for (const k in q.nu) if (k !== SOLVENT.key) s.add(k); return [...s] }
 /** Reactions a substance takes part in. */
-export const reactionsWith = k => Object.entries(REACTIONS).filter(([, R]) => speciesOf(R).includes(k)).map(([id, R]) => ({ id, R }));
+export const reactionsWith = k => [...Object.entries(REACTIONS).filter(([, R]) => speciesOf(R).includes(k)), ...Object.entries(INSTANT).filter(([, R]) => k in R.nu)].map(([id, R]) => ({ id, R }));
 export const reactantsOf = R => R.with ? [R.key, R.with] : [R.key];
 /** Rate constant of a step at T °C. */
 export const kOf = (q, T) => q.k0 * Math.exp(-q.Ea / (RGAS * (T + 273.15)));
