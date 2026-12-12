@@ -32,7 +32,7 @@ export const TYPES = {
  ll:{n:"Lead-lag",cat:"ctl",pre:"FY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,0,"s","in"],["out",14,0,"s","out"]],p:{k:1,lead:0,lag:10}},
  hic:{n:"Hand station",cat:"ctl",pre:"HIC",sig:true,box:[-16,-16,16,16],ports:[["out",16,0,"s","out"]],p:{op:50}},
  esd:{n:"ESD button",cat:"ctl",pre:"HS",sig:true,box:[-16,-16,16,16],ports:[["out",16,0,"s","out"]],p:{on:false}},
- trip:{n:"Trip",cat:"ctl",pre:"I",sig:true,box:[-16,-16,16,16],ports:[["in",-16,0,"s","in"],["out",16,0,"s","out"]],p:{dir:">",lim:90,latch:true,byp:false}},
+ trip:{n:"Trip",cat:"ctl",pre:"I",sig:true,box:[-16,-16,16,16],ports:[["in",-16,0,"s","in"],["out",16,0,"s","out"],["rst",0,16,"s","in"]],p:{dir:">",lim:90,latch:true,byp:false}},
  pid:{n:"PID controller",cat:"ctl",sig:true,box:[-18,-18,18,18],ports:[["pv",-18,0,"s","in"],["sp",0,-18,"s","in"],["op",18,0,"s","out"]],p:{sp:50,kc:1,ti:30,td:0,action:"reverse",mode:"AUTO",op:50}},
  sum:{n:"Summer Σ",cat:"ctl",pre:"FY",sig:true,box:[-14,-14,14,14],ports:[["a",-14,-7,"s","in"],["b",-14,7,"s","in"],["out",14,0,"s","out"]],p:{ka:1,kb:1,b0:50}},
  gain:{n:"Gain / bias K",cat:"ctl",pre:"FY",sig:true,box:[-14,-14,14,14],ports:[["in",-14,0,"s","in"],["out",14,0,"s","out"]],p:{k:1,b:0}},

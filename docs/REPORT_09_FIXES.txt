@@ -1,0 +1,83 @@
+LoopLab 2.0, report 9: standby pumps, closed valves, furnace safety, descriptions, reset view
+Date: 2026-12-12. Built after 2.0.0-beta.15. Committed locally, not pushed.
+
+1. Standby pump: both pumps ran after the duty pump came back
+
+Cause. In CDU-101, PSL-101 starts P-101B on low pressure and is latched. When P-101A ran again the pressure
+came back, but the latch kept P-101B's start command on. Stop and start on P-101B did not release it. Only
+"Reset trips" on the Control tab did. A pump pair the user builds with a latched interlock or a Latch block
+had the same fault. A pair built with a NOT block did not.
+
+How it was found. Two scripted test runs, kept outside the repository:
+- 84 cases (stop, start, trips, repairs, faults, dynamic on and off). Before the fix, 12 ended with both pumps
+  running, all of them in CDU-101.
+- 272 cases: 9 pump-pair designs, 8 operating sequences, dynamic on and off, with and without the new
+  setting. After the fix: 0 cases with both running. A first count showed 4 cases where P-101B started
+  while P-101A was still running down; the counter was then made strict (a start counts as wrong only when
+  P-101A is at full speed) and these were not faults.
+
+Fix.
+- A trip block has a new Reset input. A rising edge releases a latched trip once the condition is gone.
+  A reset held high does nothing more, so a weak duty pump cannot make the standby cycle.
+- CDU-101: UZ-103 (delay 10 s) resets PSL-101 after P-101A has run for 10 s.
+- Pumps have a new field "Standby for". With it set, the standby pump runs only when its start signal is on
+  and returns to standby when the duty pump has run for 10 s.
+- Without the field: a pump with a start signal, in parallel with exactly one pump that has none, is found
+  as a standby pump. It returns to standby the same way.
+- Stopping a pump re-arms the interlocks and Latch blocks that start it. Safety trips are never reset by this.
+- Tests: tests/standby.test.js, 6 tests.
+
+2. Valve closed indicator
+
+A valve that is shut (opening 0.5 % or less, or a check valve with no flow) has a solid body and the label
+CLOSED. A tripped valve still shows TRIP. Seen in the browser preview on CDU-101: NRV-101B on the standby
+side shows the solid body and CLOSED; FV-101 at 20 % stays green.
+
+3. Furnace safety
+
+Why it looked fake. CDU-101 did not use the boiling-and-coking model, so bypassing FSLL-101 or losing the
+flame had no effect on the furnace. In the instant model, a fired coil with no flow stayed at the inlet
+temperature, so firing with no feed did no harm there either.
+
+What changed (boiling-and-coking model only; projects without it behave as before):
+- Firing with no feed: the oil held in the coil keeps heating at Q / (cp x V). A coil fired at 80 % with no
+  feed cokes and ruptures a tube in about 55 s (instant model) or 59 s (dynamic model).
+- Film coking: oil at the tube wall is hotter than the average. Film temperature difference is 20 °C x firing
+  at the design flow and rises as (design flow / flow)^0.8, at most 150 °C, with a 20 s lag. Coke forms at
+  the film temperature, so low flow cokes the coil before the average reaches 400 °C.
+- New fault "Flame touching the tubes": a hot spot of 150 °C x firing. Crew job "Adjust the burner".
+- Firebox: fuel that reaches the burner without a flame collects in the firebox; air purges it with a 30 s
+  time constant. A flame that lights with more than 3 s of full-firing fuel in the firebox explodes it.
+  Alarms: FIREBOX NOT PURGED, then FIREBOX EXPLOSION. The furnace stays wrecked until "Decoke and repair the
+  coil". The field check of the furnace reports a fuel smell when the firebox needs a purge.
+- CDU-101 now uses the model. New experiment "Flame touches the tubes". The brief says what the safeguards
+  prevent.
+- The numbers are teaching approximations chosen so the effects show in minutes. They are not a furnace
+  design and the app does not claim they are.
+
+Checked in tests/furnace-safety.test.js (7 tests): no feed in both models, the film and hot spot, CDU-101
+normal running and the low-low flow trip, impingement, a lost flame with the safeguard, and fuel without a
+flame with and without a purge before the relight.
+
+4. Equipment descriptions
+
+Every item in the Equipment panel has a one-line description. It shows in a line under the list when the
+pointer rests on an item (or the item has keyboard focus), in the tile tooltip, and in the Help table of
+equipment. The panel search also finds words in it.
+
+5. Reset view
+
+New button under Fit on the canvas, command "Reset view" (Ctrl+1), also on the Home tab and the canvas
+right-click menu. It sets the zoom to 100 % and puts the middle of the drawing in the middle of the canvas.
+Clicked in the browser preview: the status bar went from 64 % to 100 %.
+
+Checks
+- Full test suite: 646 tests, 646 pass, 0 fail (633 before, plus 6 standby and 7 furnace tests).
+- One existing test changed on purpose: tests/boiling.test.js expected CDU-101 to be without the
+  boiling-and-coking model. It now expects the model in CDU-101 and checks that every other example keeps
+  the model it was made with.
+- Simulation fingerprint of the 18 examples and the v1 accuracy figures: all equal to the earlier
+  fingerprint except CDU-101, which changed on purpose (UZ-103 and the furnace model).
+- Browser preview: valve indicator, description line, Reset view button; no console errors.
+- Not done by hand: a full manual run of every new furnace case in the app. They are covered by the unit
+  tests above.

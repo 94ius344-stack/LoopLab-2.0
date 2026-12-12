@@ -54,9 +54,12 @@ function coilHeat(e, g, pr, pass, dt, dyn, bo) {
  const real = te => water ? flash(te, bo.P, cp) : { T: te, vf: 0, te };
  let te;
  if (!dyn) {
-  const tg = F > 0.02 ? Math.min(TNUM, Tin + Qf / (cp * F)) : Tin;
-  te = e.type === "furnace" ? lagT(z, "L", tg, 40, pass, dt) : tg;
-  if (pass === 2) { const r = real(te); z.Th = r.T; z.vf = r.vf; wear(e, bo.kind, r.T, dt) }
+  // no flow but firing: the liquid held in the coil (vol, or the dynamic default) keeps heating at Q/(cp·V), as in the
+  // dynamic model. Up to 2.0.0-beta.15 it stayed at the inlet temperature, so a fired coil with no feed came to no harm.
+  const still = F <= 0.02 && Qf > 0, tg = F > 0.02 ? Math.min(TNUM, Tin + Qf / (cp * F)) : Tin;
+  if (still) { const V = Math.max(1, e.p.vol ?? DYN[e.type]), L0 = z.L ?? Tin, up = Math.min(TNUM, L0 + Qf * dt / (cp * V)); if (pass === 2) z.L = up; te = up }
+  else { te = e.type === "furnace" ? lagT(z, "L", tg, 40, pass, dt) : tg; if (e.type !== "furnace" && pass === 2) z.L = tg }
+  if (pass === 2) { const r = real(te); z.Th = r.T; z.vf = r.vf; wear(e, bo.kind, r.T, dt, F, cp) }
  } else {
   const V = Math.max(1, e.p.vol ?? DYN[e.type]); if (z.w === undefined || !isFinite(z.w)) z.w = 1;
   if (z.He === undefined || !isFinite(z.He)) z.He = F > 0.02 ? Math.min(TNUM, Tin + Qf / (cp * F)) : Tin;
@@ -68,7 +71,7 @@ function coilHeat(e, g, pr, pass, dt, dyn, bo) {
     const Ts = boilAt(bo.P), ex = cp * Math.max(COKE.dry, z.w) * (z.He - Ts);
     if (ex > 0 && z.w > COKE.dry) { const dm = Math.min(z.w - COKE.dry, ex / latent(Ts)); z.w -= dm; z.He = Ts + (ex - dm * latent(Ts)) / (cp * Math.max(COKE.dry, z.w)) }
    }
-   const r = z.w > COKE.dry || !water ? real(z.He) : { T: z.He, vf: 1 }; z.Th = r.T; z.vf = F > 0.02 ? r.vf : 0; wear(e, bo.kind, r.T, dt);
+   const r = z.w > COKE.dry || !water ? real(z.He) : { T: z.He, vf: 1 }; z.Th = r.T; z.vf = F > 0.02 ? r.vf : 0; wear(e, bo.kind, r.T, dt, F, cp);
    autoHeat(e, F, pr.T, r.T, cp, dt, V / Math.max(0.02, F))
   }
  }

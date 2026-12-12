@@ -6,7 +6,7 @@
 import { unitBy } from "../core/model.js";
 import { ports } from "./geometry.js";
 
-const LABEL = { pv: "PV", sp: "SP", op: "OP", ts: "Trip", run: "Run", rs: "Running", in: "In", out: "Out", a: "A", b: "B", r: "Ratio", q: "Heat %" };
+const LABEL = { pv: "PV", sp: "SP", op: "OP", ts: "Trip", run: "Run", rs: "Running", rst: "Reset", in: "In", out: "Out", a: "A", b: "B", r: "Ratio", q: "Heat %" };
 /** Short name of a signal port, as written next to it. The actuator input of a valve is not called OP: that is the controller's output. */
 export const portLabel = (u, p) => p.k !== "s" ? (u.type === "cstr" && p.n === "jin" ? "Jacket in" : u.type === "cstr" && p.n === "jout" ? "Jacket out" : "") : p.n === "op" && p.d === "in" ? (u.type === "valve" ? "Open %" : "Speed %") : p.n === "q" && u.type === "cooler" ? "Cool %" : LABEL[p.n] || p.n;
 

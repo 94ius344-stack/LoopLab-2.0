@@ -287,6 +287,7 @@ details{margin-top:12px;padding-top:4px;border-top:1px solid var(--line)}summary
 #cv [data-st=on] .impt,#cv [data-st=on] .fk{fill:var(--run);stroke:var(--run-bg)}
 #cv [data-st=on] .ln{stroke:var(--run)}
 #cv [data-st=stby].eq,#cv [data-st=stby] .eq{stroke:var(--warn);stroke-dasharray:4 2}
+#cv [data-st=shut].eq,#cv [data-st=shut] .eq{fill:var(--tx);stroke:var(--tx)}
 #cv [data-st=ilk].eq,#cv [data-st=ilk] .eq{fill:var(--warn-bg);stroke:var(--warn)}
 #cv [data-st=trip].eq,#cv [data-st=trip] .eq{fill:var(--crit-bg);stroke:var(--crit);stroke-dasharray:none}
 #cv [data-st=trip] .impt,#cv [data-st=trip] .fk{fill:var(--crit);stroke:var(--crit-bg)}

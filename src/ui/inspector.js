@@ -167,7 +167,7 @@ export function designHTML(u){/* build-only settings */
  case"drum":return MORE(NUM("Capacity L/bar","C",u,10)+NUM("MAWP barg","mawp",u,0.5));
  case"valve":return(u.p.st==="check"?"":MORE(NUM(szL(),"Gmax",u,stepOf(u.p.Gmax))+(MANV.has(u.p.st)?"":SEL("Trim","ch",u,[["lin","Linear"],["eq","Equal %"]])+SEL("Fail","fail",u,[["FC","Fail closed"],["FO","Fail open"]]))+(u.p.st==="orifice"?"":DNUM("Stroke time s","stroke",u,1))));
  case"psv":return NUM(u.p.st==="prv"?"Outlet barg":"Set barg","set",u,0.5)+MORE(NUM(szL(),"Gmax",u,1));
- case"pump":return MORE(u.p.st==="pd"?NUM("Rate L/s","Fpd",u,0.5):NUM("Head bar","head",u,0.5)+NUM("Max flow L/s","Fr",u,1)).replace("</details>",DNUM("Run-up time s","ramp",u,1)+"</details>");
+ case"pump":return SEL("Standby for","duty",{...u,p:{...u.p,duty:u.p.duty||""}},[["","None (duty pump)"],...ui.fs.units.filter(x=>(x.type==="pump"||x.type==="comp")&&x.id!==u.id).map(x=>[x.id,x.tag])])+MORE(u.p.st==="pd"?NUM("Rate L/s","Fpd",u,0.5):NUM("Head bar","head",u,0.5)+NUM("Max flow L/s","Fr",u,1)).replace("</details>",DNUM("Run-up time s","ramp",u,1)+"</details>");
  case"comp":return MORE(NUM("Head bar","head",u,0.5)+NUM("Max flow L/s","Fr",u,5)+DNUM("Run-up time s","ramp",u,1));
  case"hx":return MORE(NUM("UA kW/K","UA",u,1));
  case"ctower":return`<div class="sub">AIR</div>`+NUM("Wet bulb °C","Twb",u,1)+NUM("Dry bulb °C","Tdb",u,1)+MORE(NUM("Air at full fan kg/s","Gmax",u,1)+NUM("Natural draft, fan off %","nat",u,5)+NUM("Tower constant c (KaV/L = c·(L/G)^−n)","c",u,0.1)+NUM("Exponent n","n",u,0.05)+NUM("Drift % of the water","drift",u,0.01)+NUM("Basin area m²","area",u,0.5)+NUM("Basin height m","height",u,0.1)+NUM("Start level %","L0",u,5)+NUM("Start temperature °C","T0",u,1));

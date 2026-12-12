@@ -3,7 +3,7 @@
 /* Parts palette (Build mode) and drag-to-place. */
 import { TYPES } from "../engine.js";
 import { unitSvg } from "./symbols.js";
-import { ITEMS, SECTIONS,SHOWN } from "./library.js";
+import { ITEMS, SECTIONS,SHOWN,DESC } from "./library.js";
 import { ui, $, mobile, cv } from "./state.js";
 import { esc } from "./symbols.js";
 import { CHEMICALS } from "../core/chemicals.js";
@@ -19,8 +19,8 @@ const open=new Set([0]);let q="";
 const name=i=>{const h=SECTIONS[i][0];return h.charAt(0)+h.slice(1).toLowerCase()};
 /* tag prefix as on the sheet (ISA 5.1): TK, FV, PT …; none for streams and drawing objects */
 const pre=k=>{const I=ITEMS[k],p={...TYPES[I.t].p,...(I.p||{})};if(I.t==="feed"||I.t==="product"||TYPES[I.t].draw)return"";return I.t==="tx"?p.k||"":p.pre||(I.t==="tank"&&p.style==="reactor"?"R":TYPES[I.t].pre)||""};
-const tile=k=>`<button class="it" data-it="${k}" title="${esc(ITEMS[k].l)}: click to add, or drag onto the sheet"><i class="sym">${palIcon(k)}</i><span class="nm">${esc(ITEMS[k].l)}</span>${pre(k)?`<em class="pf">${esc(pre(k))}</em>`:""}</button>`;
-const find=s=>{const w=s.toLowerCase().split(/\s+/).filter(Boolean);return SHOWN.map(i=>[i,SECTIONS[i][1].filter(k=>{const t=`${ITEMS[k].l} ${name(i)} ${TYPES[ITEMS[k].t].n||""}`.toLowerCase();return w.every(x=>t.includes(x))})]).filter(([,L])=>L.length)};
+const tile=k=>`<button class="it" data-it="${k}" title="${esc(ITEMS[k].l)}. ${esc(DESC[k]||"")}\nClick to add, or drag onto the sheet"><i class="sym">${palIcon(k)}</i><span class="nm">${esc(ITEMS[k].l)}</span>${pre(k)?`<em class="pf">${esc(pre(k))}</em>`:""}</button>`;
+const find=s=>{const w=s.toLowerCase().split(/\s+/).filter(Boolean);return SHOWN.map(i=>[i,SECTIONS[i][1].filter(k=>{const t=`${ITEMS[k].l} ${name(i)} ${TYPES[ITEMS[k].t].n||""} ${DESC[k]||""}`.toLowerCase();return w.every(x=>t.includes(x))})]).filter(([,L])=>L.length)};
 /* the search is for equipment; say where fluids are chosen when the words name one */
 const fluid=s=>{const w=s.toLowerCase().split(/\s+/).filter(Boolean);return Object.values(CHEMICALS).some(c=>{const t=`${c.n} ${c.s||""} ${c.f||""} ${c.alt||""}`.toLowerCase();return w.every(x=>t.includes(x))})};
 function drawItems(){const el=$("its");
@@ -42,6 +42,9 @@ $("its").addEventListener("pointermove",e=>{if(!pdrag||pdrag.id!==e.pointerId)re
  const w=toWorld(e.clientX,e.clientY);$("ghost").innerHTML=`<g transform="translate(${w.x} ${w.y})" opacity=".6">${unitSvg(iconUnit(pdrag.it),false,true)}</g>`});
 export function palUp(e){if(!pdrag||pdrag.id!==e.pointerId)return;const d=pdrag;pdrag=null;$("ghost").innerHTML="";if(e.type==="pointercancel")return;
  if(!d.on){smartAdd(d.it);return}const r=cv.getBoundingClientRect();if(e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom){const w=toWorld(e.clientX,e.clientY);placeAt(d.it,w.x,w.y)}}
-$("its").addEventListener("pointerup",palUp);$("its").addEventListener("pointercancel",palUp);
+$("its").addEventListener("pointerup",palUp);
+/* description line under the list: what the item under the pointer (or with keyboard focus) does */
+const itd=e=>{const b=e.target.closest&&e.target.closest("[data-it]"),d=$("itd");if(!b||!d)return;const k=b.dataset.it;d.innerHTML=`<b>${esc(ITEMS[k].l)}</b>. ${esc(DESC[k]||"")}`};
+$("its").addEventListener("pointerover",itd);$("its").addEventListener("focusin",itd);$("its").addEventListener("pointercancel",palUp);
 
 /* ---------- canvas pointer ---------- */

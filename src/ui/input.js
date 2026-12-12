@@ -96,3 +96,8 @@ export function fit(){if(!ui.fs)return;const W=cv.clientWidth,Hh=cv.clientHeight
 $("zin").onclick=()=>zoomBy(1.25);
 $("zout").onclick=()=>zoomBy(1/1.25);
 $("zfit").onclick=fit;
+/** Reset view: zoom 100 %, the middle of the drawing in the middle of the canvas. */
+export function resetView(){if(!ui.fs)return;const W=cv.clientWidth,Hh=cv.clientHeight;if(!W||!Hh)return;let cx=0,cy=0;
+ if(ui.fs.units.length){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const u of ui.fs.units){const b=boxOf(u,24);x0=Math.min(x0,b[0]);y0=Math.min(y0,b[1]);x1=Math.max(x1,b[2]);y1=Math.max(y1,b[3])}cx=(x0+x1)/2;cy=(y0+y1)/2}
+ ui.cam={k:1,x:W/2-cx,y:Hh/2-cy};applyCam();if(building())ui.dirty=true;poke()}
+$("zrst").onclick=resetView;

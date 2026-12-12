@@ -41,7 +41,7 @@
        <div class="score" id="score"></div>
        <div class="pill" id="pill"><span id="pillT"></span><button id="pillX">Cancel</button></div>
        <div class="ebar" id="ebar" role="alert"></div>
-       <div class="zc"><button id="zin" aria-label="Zoom in" title="Zoom in (Ctrl+=)">+</button><button id="zout" aria-label="Zoom out" title="Zoom out (Ctrl+-)">−</button><button id="zfit" aria-label="Fit to window" title="Fit to window (Ctrl+0)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
+       <div class="zc"><button id="zin" aria-label="Zoom in" title="Zoom in (Ctrl+=)">+</button><button id="zout" aria-label="Zoom out" title="Zoom out (Ctrl+-)">−</button><button id="zfit" aria-label="Fit to window" title="Fit to window (Ctrl+0)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="zrst" aria-label="Reset view" title="Reset view: 100 %, centred on the drawing (Ctrl+1)"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/><circle cx="12" cy="12" r="1.6"/></svg></button></div>
       </div>
      </div>
      <div class="split h" data-split="bottom" title="Drag to resize"></div>
@@ -75,7 +75,7 @@
 
 <!-- Panels: moved into the docks by the workspace layout. -->
 <div id="pstore" hidden>
- <section class="pn" data-panel="palette"><div class="pal" id="pal"><div class="tabs" id="tabs"></div><div class="its" id="its"></div></div></section>
+ <section class="pn" data-panel="palette"><div class="pal" id="pal"><div class="tabs" id="tabs"></div><div class="its" id="its"></div><p class="itd" id="itd" aria-live="polite">Point at an item to see what it does.</p></div></section>
  <section class="pn" data-panel="explorer"><div class="plist" id="pExp"></div></section>
  <section class="pn" data-panel="tags"><div class="tags" id="tags"><div id="tagL"></div></div></section>
  <section class="pn" data-panel="task"><div id="taskP"></div><div class="empty" id="taskE">No lesson, scenario or exam is open. Open one from Learning or the start page.</div></section>

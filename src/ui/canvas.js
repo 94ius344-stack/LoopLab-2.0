@@ -82,13 +82,15 @@ export function updateDyn(){if(!ui.fs||!ui.cmp)return;const R=board();if(ui.fs.v
   case"column":{if(!z.st)break;liquid(u,io,clamp(z.LB,0,100)*0.3,20,110);const ld=document.getElementById("ld-"+u.id);if(ld){const h=16*clamp(z.LD,0,100)/100;ld.setAttribute("y",(-42-h).toFixed(1));ld.setAttribute("height",h.toFixed(1))}
    t=z.flood?"FLOODING":z.back?"BACKING UP":z.dry?"REBOILER DRY":z.venting?"VENTING":`${fq("T",z.st[1].T-273.15,0)} / ${fq("T",z.T,0)}`;break}
   case"drum":t=z.rup?"RUPTURED":`${fq("P",z.P-PATM,2)}`;break;
-  case"valve":setS("vb-"+u.id,z.trip?"trip":(u.p.st==="check"?(z.F||0)>0.005:(R?command(u):z.open)>0.5)?"on":"");/* a check valve is open while liquid passes */t=z.trip?"TRIP":u.p.st==="check"||u.p.st==="orifice"?`${fq("F",z.F,2)}`:`${fmt(z.open,0)}%`;break;
+  case"valve":{const ck=u.p.st==="check",o=ck?z.F:(R?command(u):z.open),open=ck?(o||0)>0.005:o>0.5;/* a check valve is open while liquid passes */
+  setS("vb-"+u.id,z.trip?"trip":open?"on":o===undefined||u.p.st==="orifice"?"":"shut");/* closed: solid body, the P&ID sign for a closed valve */
+  t=z.trip?"TRIP":u.p.st==="orifice"?`${fq("F",z.F,2)}`:ck?(open?`${fq("F",z.F,2)}`:"CLOSED"):!open&&z.open!==undefined?"CLOSED":`${fmt(z.open,0)}%`;break}
   case"psv":setS("vb-"+u.id,z.burst?"trip":z.open>0.5?"ilk":"");t=z.burst?"BURST":z.open>0.5?(u.p.st==="prv"||u.p.st==="bpr"?`${fmt(z.open,0)}%`:"OPEN"):`${fq("P",u.p.set,1)}`;break;
   case"pump":case"comp":{const on=!!(z.out&&z.out.rs>50);setS("pb-"+u.id,z.trip?"trip":on&&(!!R||(z.F||0)>0.01)?"on":u.p.on&&z.run===false?"stby":"");t=z.trip?"TRIP":!u.p.on?"STOP":z.run===false?"STANDBY":`${fq("F",z.F,2)}`+((z.spd??100)<99.5?` · ${fmt(z.spd,0)}%`:"");break}
   case"hx":t=`${fq("Q",Math.abs(z.Q||0),0)}`;break;
   case"ctower":{const k=R?boardLevel(u)??0:z.lvl||0;liquid(u,io,clamp(k,0,100)*0.18,40,60);t=`${fmt(z.lvl,0)}% · ${fq("T",z.T,1)}`+(z.L>1e-3?` · ${fq("Q",z.Q,0)}`:"")+((z.fanp||0)<1?" · FAN OFF":"");break}
   case"pfr":t=`${fq("T",z.Tout,0)} · max ${fq("T",z.Tmax,0)}`+(z.conv!==undefined?` · ${fmt(z.conv,0)}%`:"");break;
-  case"heater":case"furnace":{setS((u.type==="furnace"?"fz-":"hz-")+u.id,!z.trip&&z.q>1?"hot":"");if(u.type==="furnace")setS("fb-"+u.id,z.trip?"trip":"");const o=outS(u);t=z.fail?(u.type==="furnace"?"TUBE RUPTURED":"BURNT OUT"):z.trip?"TRIP":z.raw?"NO FLAME":`${fq("Q",z.Q,0)}`+(o?` · ${fq("T",o.s.T,0)}`:"")+(z.vf>0.001?` · ${fmt(z.vf*100,0)}% steam`:"")+(z.coke>0.02?` · ${fmt(z.coke*100,0)}% coked`:"");if(z.fail)setS((u.type==="furnace"?"fb-":"hz-")+u.id,"trip");break}
+  case"heater":case"furnace":{setS((u.type==="furnace"?"fz-":"hz-")+u.id,!z.trip&&z.q>1?"hot":"");if(u.type==="furnace")setS("fb-"+u.id,z.trip?"trip":"");const o=outS(u);t=z.fail?(z.boom?"EXPLOSION":u.type==="furnace"?"TUBE RUPTURED":"BURNT OUT"):z.trip?"TRIP":z.raw?"NO FLAME":`${fq("Q",z.Q,0)}`+(o?` · ${fq("T",o.s.T,0)}`:"")+(z.vf>0.001?` · ${fmt(z.vf*100,0)}% steam`:"")+(z.coke>0.02?` · ${fmt(z.coke*100,0)}% coked`:"");if(z.fail)setS((u.type==="furnace"?"fb-":"hz-")+u.id,"trip");break}
   case"cooler":{const o=outS(u);t=o?`${fq("T",o.s.T,0)}`:"";break}
   case"filter":t=`ΔP ${fmt(z.dP,2)}`;break;
   case"tx":{const V=VARS[u.p.v];t=z.bad||z.v===undefined?"BAD":`${fvU(V.u,z.v,V.d)} ${unU(V.u)}`;break}

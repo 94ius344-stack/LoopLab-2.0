@@ -6,6 +6,16 @@
 
 - The installer is stopped: a normal build makes the folder and the zip only. packaging/Setup.cs stays; build.ps1 -Setup still builds it.
 - Equipment panel: new group "Reactors & columns" with the reactor, the tubular reactor and the distillation column, the units whose outlet is a different material from the feed. It sits after Vessels; Vessels keeps the tanks and drums.
+- Standby pumps: when the duty pump starts again, the standby pump goes back to standby. Before, a latched start (CDU-101 PSL-101, or a user's latched interlock or Latch block) kept both pumps running until "Reset trips". A trip block has a new Reset input (rising edge only). Pumps have a new "Standby for" field; a standby pump wired to a start signal and in parallel with a pump that has none is found on its own. Stopping a pump re-arms the interlocks that start it; safety trips are never reset this way. CDU-101: UZ-103 resets PSL-101 after P-101A has run for 10 s. Checked on 356 scripted cases and in tests/standby.test.js.
+- Valves: a closed valve has a solid body and the label CLOSED (a check valve when nothing flows through it).
+- Furnace safety is real in the boiling-and-coking model:
+  - Firing with no feed heats the oil held in the coil, which cokes and ruptures a tube in about a minute, in the instant model too (before, the instant model kept the coil at the inlet temperature).
+  - Coke forms in the hot film at the tube wall. The film is hotter at low flow, so low flow cokes a coil whose average is still below 400 °C.
+  - New fault "Flame touching the tubes": a hot spot that cokes the coil. Crew job "Adjust the burner".
+  - Fuel without a flame collects in the firebox; air purges it in about 30 s. A relight with more than 3 s of full-firing fuel in the firebox explodes it (alarm FIREBOX EXPLOSION, the furnace is wrecked until "Decoke and repair the coil"). Alarm FIREBOX NOT PURGED in between.
+  - CDU-101 now uses this model, so its safeguards protect something; new experiment "Flame touches the tubes". The numbers are teaching approximations, not a furnace design.
+- Equipment panel: every item has a one-line description, shown under the list when the pointer rests on an item, used by the search, and listed in Help.
+- Canvas: a Reset view button under Fit (Ctrl+1): 100 %, centred on the drawing. Also on the Home tab and the canvas menu.
 
 ### Test release 2.0.0-beta.15 (2026-12-11)
 

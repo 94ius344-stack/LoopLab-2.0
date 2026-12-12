@@ -26,6 +26,7 @@ export const ACTIONS = {
  motor: { on: "comp", l: "Reset the motor and restart", done: "motor protection reset, compressor restarted", fixes: ["ctrip"] },
  element: { on: "heater", l: "Repair the heater", done: "heater repaired", fixes: ["hfail"] },
  relight: { on: "furnace", l: "Relight the burner", done: "burner relit", fixes: ["flame"] },
+ burner: { on: "furnace", l: "Adjust the burner", done: "burner lined up, the flame is clear of the tubes", fixes: ["impinge"] },
  plug: { on: "tank", l: "Repair the vessel shell", done: "shell inspected and repaired", fixes: ["vleak"] },
  stir: { on: "cstr", l: "Reset the stirrer motor", done: "stirrer motor reset and restarted", fixes: ["sfail"] },
  jacket: { on: "cstr", l: "Clean the jacket", done: "jacket cleaned", fixes: ["jfoul"] },
@@ -54,7 +55,7 @@ export function fieldReport(fs, cmp, u) {
   case "tank": return `Sight glass ${n(levelOf(u), 0)} %, contents ${n(z.T, 0)} °C${z.over ? "; overflowing" : ""}${f === "vleak" ? "; liquid on the ground under the shell" : ""}`;
   case "cstr": return `Sight glass ${n(z.V / vmax(u) * 100, 0)} %, contents ${n(z.T, 0)} °C, jacket ${n(z.Tj, 0)} °C; ${f === "sfail" ? "stirrer stands still, the motor breaker is open" : z.spd > 1 ? `stirrer turns at ${n(z.spd, 0)} %` : "stirrer stands still"}${f === "jfoul" ? "; deposits in the jacket return line" : ""}${z.over ? "; overflowing" : ""}`;
   case "heater": return z.fail ? "The element has burnt out" : (f === "hfail" ? "No current in the element" : `Element working, demand ${n(z.q, 0)} %`) + coilText(z);
-  case "furnace": return z.fail ? "A tube has ruptured: the coil burns in the firebox" : (f === "flame" ? "No flame at the burner" : `Flame steady, firing ${n(z.q, 0)} %`) + coilText(z);
+  case "furnace": return z.boom ? "The firebox has exploded: unburnt fuel lit at once. The furnace is wrecked" : z.fail ? "A tube has ruptured: the coil burns in the firebox" : (f === "flame" ? "No flame at the burner" : f === "impinge" ? `The flame touches the tubes, firing ${n(z.q, 0)} %` : `Flame steady, firing ${n(z.q, 0)} %`) + (z.ub > 0.5 && !(z.out && z.out.fl > 50) ? "; fuel smell in the firebox, it needs a purge" : "") + coilText(z);
   case "feed": return f === "supply" ? "Supply line has no pressure" : "Supply line is pressurised";
   case "pid": return f ? "Output terminal does not follow the controller" : `Output terminal at ${n(z.out && z.out.op, 0)} %`;
   case "drum": return z.rup ? "Shell is open: the vessel has ruptured" : `Local gauge ${n(z.P - PATM, 2)} barg`;
@@ -68,7 +69,7 @@ export function doJob(u, a) {
  const A = ACTIONS[a], f = u.fault && u.s.fon ? u.fault.k : null;
  if (a === "vessel") { const needed = !!u.s.rup; if (needed) initState(u, true); return { fixed: null, needed } }
  if (a === "disc") { const needed = !!u.s.burst; u.s.burst = false; return { fixed: null, needed } }
- if (a === "decoke" || a === "coil") { const needed = !!(u.s.fail || u.s.coke > 0.02); for (const k of ["coke", "fail", "hot", "Tw", "He", "Th", "w", "vf"]) delete u.s[k]; return { fixed: null, needed } }
+ if (a === "decoke" || a === "coil") { const needed = !!(u.s.fail || u.s.coke > 0.02); for (const k of ["coke", "fail", "hot", "Tw", "Tf", "He", "Th", "w", "vf", "boom", "ub"]) delete u.s[k]; return { fixed: null, needed } }
  if (f && A.fixes.includes(f)) { repair(u); return { fixed: f, needed: true } }
  if (a === "strainer") { const needed = (u.s.k ?? 1) < 0.9; u.s.k = 1; return { fixed: null, needed } }
  return { fixed: null, needed: false }

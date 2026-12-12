@@ -6,7 +6,7 @@ import { TYPES, FAULTS } from "../engine.js";
 import { CHEMICALS, CHEM_GROUPS } from "../core/chemicals.js";
 import { REACTIONS, rangeText, cmText } from "../core/reactions.js";
 import { PROPS, NOT_MODELLED, GAS_NOTE } from "../core/materials.js";
-import { ITEMS, SECTIONS, SHOWN } from "./library.js";
+import { ITEMS, SECTIONS, SHOWN, DESC } from "./library.js";
 import { $ } from "./state.js";
 import { esc } from "./symbols.js";
 import { ico } from "./icons.js";
@@ -103,8 +103,8 @@ function reactHelp() {
 <p>Example: <b>Cooled Reactor</b> on the start screen. Lessons 15 to 19 and assignments 21 to 24 use it.</p>`
 }
 function equipment() {
- return `<p class="lead">Every item in the Equipment panel. Defaults can be changed in Properties.</p>` + SHOWN.map(i => SECTIONS[i]).map(([h, list]) => `<h3>${esc(h[0] + h.slice(1).toLowerCase())}</h3><table class="ktab"><tr><th>Item</th><th>Type</th><th>Tag prefix</th><th>Faults</th></tr>${list.map(id => { const it = ITEMS[id], T = TYPES[it.t] || {}; const f = Object.values(FAULTS).filter(x => x.on === it.t).map(x => x.l).join(", ");
-  return `<tr><td>${esc(it.l)}</td><td>${esc(T.n || it.t)}</td><td>${esc((it.p && it.p.pre) || T.pre || "—")}</td><td class="g">${esc(f || "—")}</td></tr>` }).join("")}</table>`).join("")
+ return `<p class="lead">Every item in the Equipment panel. Defaults can be changed in Properties.</p>` + SHOWN.map(i => SECTIONS[i]).map(([h, list]) => `<h3>${esc(h[0] + h.slice(1).toLowerCase())}</h3><table class="ktab"><tr><th>Item</th><th>What it does</th><th>Type</th><th>Tag prefix</th><th>Faults</th></tr>${list.map(id => { const it = ITEMS[id], T = TYPES[it.t] || {}; const f = Object.values(FAULTS).filter(x => x.on === it.t).map(x => x.l).join(", ");
+  return `<tr><td>${esc(it.l)}</td><td>${esc(DESC[id] || "")}</td><td>${esc(T.n || it.t)}</td><td>${esc((it.p && it.p.pre) || T.pre || "—")}</td><td class="g">${esc(f || "—")}</td></tr>` }).join("")}</table>`).join("")
 }
 function keysRef() {
  const L = C.all().filter(c => C.keyOf(c.id)).sort((a, b) => (a.group || "").localeCompare(b.group || "") || a.label.localeCompare(b.label));

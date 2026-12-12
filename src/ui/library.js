@@ -33,6 +33,31 @@ export const ITEMS={
 for(const[k,c]of Object.entries(CHEMICALS))ITEMS["chem:"+k]={t:"feed",p:{mode:"P",P:3,pH:c.pH,cp:c.cp,T:c.T,chem:k,pre:c.pre,ico:c.ico,...(c.comp?{comp:c.comp}:{})},l:c.s};
 Object.assign(ITEMS,{fuelgas:{t:"feed",p:{mode:"P",P:3,T:20,chem:"natgas",cp:CHEMICALS.natgas.cp,pH:7,pre:"FG",ico:"FG"},l:"Fuel gas"},fueloil:{t:"feed",p:{mode:"P",P:5,T:40,chem:"oil",cp:CHEMICALS.oil.cp,pH:7,pre:"FO",ico:"FO"},l:"Fuel oil"}});
 Object.assign(ITEMS,{dose:{t:"pump",p:{st:"pd",Fpd:2,pre:"P"},l:"Dosing pump"},mixtank:{t:"tank",p:{style:"reactor",heater:false,pre:"TK"},l:"Mix tank"},phc:{t:"pid",p:{pre:"AIC"},l:"pH ctrl"}});
+/* One-line description of each item: shown when the pointer rests on a tile, found by the panel search, listed in Help. */
+export const DESC={
+ feed:"Brings material in at a set flow or pressure.",product:"Takes material out of the sheet.",flare:"Burns gas sent to it, at atmospheric pressure.",drain:"Takes liquid away to the drain.",
+ tank:"Open vertical tank. Holds liquid; the level follows in minus out.",htank:"Tank lying on its side. Level and volume are not proportional.",stank:"Spherical tank. Level and volume are not proportional.",
+ ctank:"Tank with a cone bottom, so it drains fully.",btank:"Closed tank with a gas blanket above the liquid.",reactor:"Tank with a heater.",mixtank:"Tank that blends what flows in.",
+ ctower:"Cools water by evaporation into air.",drum:"Closed vessel under pressure: gas and liquid.",bullet:"Horizontal pressure vessel, for liquefied gas.",sphere:"Spherical pressure vessel, for gas or liquefied gas.",
+ cstr:"Stirred reactor: the reaction turns feed into product, with a jacket for heating or cooling.",pfr:"Tubular reactor: the reaction runs along the length of the tube.",column:"Distillation column: splits the feed into a light top and a heavy bottom product.",
+ mixer:"Joins two streams into one.",splitter:"Divides one stream into two.",filter:"Strainer: catches solids. It can block.",
+ valve:"Control valve: a signal sets the opening.",bfly:"Butterfly valve: large flow, low pressure drop.",xv:"Shut-off valve: fully open or fully closed.",gate:"Gate valve, for isolation. Open or shut, not for throttling.",
+ globe:"Globe valve, set by hand. Good for throttling.",ball:"Ball valve: quarter turn, open or shut.",plug:"Plug valve: quarter turn, open or shut.",diaph:"Diaphragm valve, for slurries and corrosive liquid.",
+ needle:"Needle valve: fine adjustment of a small flow.",check:"Check valve: lets flow pass one way only.",orifice:"Orifice plate: a fixed restriction, used to measure flow.",
+ psv:"Relief valve: opens at its set pressure and closes again.",rd:"Rupture disk: bursts at its set pressure and stays open.",bpr:"Back-pressure regulator: holds the pressure upstream.",prv:"Pressure reducer: holds the pressure downstream.",
+ trip:"Trip: stops equipment when a measurement crosses its limit.",esd:"Emergency shutdown: puts the equipment wired to it in its safe state.",
+ pump:"Centrifugal pump: flow falls as the pressure rises.",pdpump:"Positive displacement pump: fixed flow whatever the pressure.",dose:"Small positive displacement pump for chemicals.",comp:"Compressor: raises gas pressure.",blower:"Blower: moves air at low pressure.",
+ hx:"Shell and tube exchanger: heat passes from the hot stream to the cold one.",plate:"Plate exchanger: compact, high heat transfer.",heater:"Electric heater: adds heat to the stream.",steamh:"Heater that uses steam.",
+ cooler:"Water cooler: takes heat out of the stream.",aircool:"Air cooler: fans blow air over the tubes.",furnace:"Fired heater: burns fuel to heat the stream in its tubes. No flow while firing cokes the tubes.",
+ "tx:FT":"Measures flow.","tx:LT":"Measures level.","tx:PT":"Measures pressure.","tx:TT":"Measures temperature.","tx:pH":"Measures pH.","tx:x":"Measures composition.","tx:c":"Measures concentration.",
+ lsw:"Switch: on when the level passes its set point.",psw:"Switch: on when the pressure passes its set point.",tsw:"Switch: on when the temperature passes its set point.",fsw:"Switch: on when the flow passes its set point.",
+ pg:"Local pressure gauge: read in the field, no signal.",tg:"Local thermometer: read in the field, no signal.",lg:"Level glass: read in the field, no signal.",
+ pid:"PID controller: moves its output to hold the measurement at the set point.",phc:"pH controller.",hic:"Hand station: the operator sets the output.",ratio:"Ratio: output is a set ratio of the input.",
+ sum:"Adds signals and a bias.",gain:"Multiplies a signal.",split:"Split range: one signal drives two valves in turn.",hs:"High select: passes the higher signal.",ls:"Low select: passes the lower signal.",
+ ll:"Lead-lag: shapes a signal in time.",dead:"Dead time: delays a signal.",rlim:"Rate limiter: limits how fast a signal changes.",wave:"Makes a test signal.",onoff:"On/off controller: output fully on or fully off.",diff:"Difference of two signals.",
+ ilk:"Interlock: on when a measurement crosses its limit. Starts or stops equipment.",and:"On when all inputs are on.",or:"On when any input is on.",not:"On when its input is off.",latch:"Set turns it on, reset turns it off.",delay:"Passes on/off after a delay.",
+ note:"Text on the sheet.",area:"Box to group part of the sheet.",arrow:"Arrow to point at something.",gen:"Drawing of other equipment. It does not simulate.",
+ fuelgas:"Fuel gas supply for a furnace burner.",fueloil:"Fuel oil supply for a furnace burner."};
 export const SECTIONS=[["STREAMS",["feed","product","flare","drain"]],["VESSELS",["tank","htank","stank","ctank","btank","reactor","mixtank","ctower","drum","bullet","sphere"]],
  ["VALVES",["valve","bfly","xv","globe","gate","ball","plug","diaph","needle","check","orifice","filter"]],["MOVERS",["pump","pdpump","dose","comp","blower"]],
  ["HEAT",["hx","plate","heater","steamh","cooler","aircool","furnace"]],["SAFETY",["psv","rd","bpr","prv","trip","esd"]],

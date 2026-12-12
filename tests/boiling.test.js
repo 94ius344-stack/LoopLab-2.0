@@ -79,8 +79,12 @@ test("furnace: coke chokes the coil and cuts the heat that reaches the oil", () 
  const { f, c, H } = cdu(), T0 = H.s.Th; H.s.coke = 0.5; E.run(f, c, 60);
  assert.ok(H.s.Th < T0 - 20, `less heat reaches the oil: ${T0} → ${H.s.Th}`); assert.ok(H.s.Tw > H.s.Th + 30, `hot tube wall: ${H.s.Tw} / ${H.s.Th}`)
 });
-test("models: new projects boil and coke; the flag survives modelOf; examples keep their model", () => {
+test("models: new projects boil and coke; the flag survives modelOf; examples keep their model", async () => {
  assert.equal(E.MODEL_NEW.boil, true);
  const f = E.newSheet("t"); f.model = { ...E.MODEL_NEW }; assert.equal(E.modelOf(f).boil, true);
- assert.equal(crudeCharge().model.boil, undefined)
+ // CDU-101 is the furnace safety example: after 2.0.0-beta.15 it uses the model, so its safeguards protect something real.
+ // Every other example keeps the model it was made with.
+ assert.equal(crudeCharge().model.boil, true);
+ const { ALL_SCN } = await import("../src/scenarios/catalog.js");
+ for (const s of ALL_SCN) if (!["cdu", "column", "pfr"].includes(s.id)) assert.equal(s.build().model?.boil, undefined, s.id)   // column and pfr were built with it
 });

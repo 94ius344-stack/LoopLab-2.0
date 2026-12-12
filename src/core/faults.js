@@ -50,6 +50,7 @@ export const FAULTS = {
  ctrip:    { on: "comp", l: "Compressor tripped", p: {} },
  hfail:    { on: "heater", l: "Heater failed", p: {} },
  flame:    { on: "furnace", l: "Burner flame lost", p: {} },
+ impinge:  { on: "furnace", l: "Flame touching the tubes", p: {} },   // a hot spot on the coil (physics/coil.js); boiling-and-coking model only
  sfail:    { on: "cstr", l: "Stirrer stopped", p: {} },
  jfoul:    { on: "cstr", l: "Dirty jacket", p: { min: 0.3, tau: 600 } },
  vleak:    { on: "tank", l: "Vessel leaking", p: { rate: 1 } },           // L/s
