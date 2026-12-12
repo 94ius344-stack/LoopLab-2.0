@@ -1,15 +1,17 @@
 # LoopLab release
 
-Version 2.0.0-beta.14. Beta: not a finished release.
+Version 2.0.0-beta.16. Beta: not a finished release.
 
 - LoopLab.exe: the Windows app on its own. Download and run it. Windows 10 or 11 with Microsoft Edge. No installation, no internet.
-- LoopLab-2.0.0-beta.14.zip: the same app with README.txt, FONT-LICENCE.txt and both user manuals. Unzip and run LoopLab.exe.
-- LoopLab_Manual_EN.pdf: user manual in English (DEMO).
-- LoopLab_Manual_AR.pdf: user manual in Arabic (DEMO).
+- LoopLab-2.0.0-beta.16.zip: the same app with README.txt, FONT-LICENCE.txt and both user manuals. Unzip and run LoopLab.exe.
+- LoopLab_Manual_EN.pdf: user manual in English (DEMO). It describes 2.0.0-beta.14.
+- LoopLab_Manual_AR.pdf: user manual in Arabic (DEMO). It describes 2.0.0-beta.14.
 - FONT-LICENCE.txt: licence of the IBM Plex fonts built into the app.
+
+What is new since 2.0.0-beta.14: see CHANGELOG.md, sections 2.0.0-beta.15 and 2.0.0-beta.16.
 
 © 2026 Nour Mustafa. All rights reserved.
 
 SHA-256
-- LoopLab.exe: C9B5DEB0BB5017A9D75A9E18D74CC12D52D073D21B88322B613A1C1F64E40C1D
-- LoopLab-2.0.0-beta.14.zip: 2FB79F0C4B77CF28029885146222E898A2D9EE770649F3FD9947ECFE65A23AF1
+- LoopLab.exe: EB6FBCBA366EE4C6E1ECA864C92AAE4165C5E036FDFA412F32298CA29DE35B01
+- LoopLab-2.0.0-beta.16.zip: 839BCB1CD7C1CA53A095290ED5F3CA41522D52C46500F2D3F23E27296457169D
