@@ -2,6 +2,10 @@
 
 ## [Unreleased] — 2.0 in progress
 
+### After 2.0.0-beta.15
+
+- Equipment panel: new group "Reactors & columns" with the reactor, the tubular reactor and the distillation column, the units whose outlet is a different material from the feed. It sits after Vessels; Vessels keeps the tanks and drums.
+
 ### Test release 2.0.0-beta.15 (2026-12-11)
 
 Reports for each part: docs/REPORT_01_RESEARCH.txt to docs/REPORT_08_FINAL.txt.
