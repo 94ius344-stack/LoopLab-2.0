@@ -1,9 +1,10 @@
 ﻿# Copyright (c) 2026 Nour Mustafa. All rights reserved.
 # Builds dist\LoopLab\ (LoopLab.exe with the whole app inside, README.txt, FONT-LICENCE.txt, manuals), dist\LoopLab-<version>.zip
-# and the installer dist\LoopLab-Setup-<version>.exe (Setup.cs).
+# With -Setup it also builds the installer dist\LoopLab-Setup-<version>.exe (Setup.cs). It is off by default: the owner
+# stopped the installer on 2026-12-12, so a normal build ships the folder and the zip only.
 # Uses only what ships with Windows: PowerShell and the .NET Framework 4 C# compiler.
 # -Dist <folder>: build there instead of dist\ (for a trial build that leaves the release folder alone).
-param([string]$Dist)
+param([string]$Dist, [switch]$Setup)
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $here = $PSScriptRoot; $proj = Split-Path $here -Parent
@@ -51,10 +52,8 @@ TEST VERSION
         This copy is for testing. LoopLab is proprietary software. Please do not change it, remove the
         copyright notice, or pass it on without permission from Nour Mustafa.
 
-Start:  Either install it: run LoopLab-Setup-$version.exe and press Install. It installs for your
-        Windows user only (no administrator rights), adds LoopLab to the Start menu and, if you
-        choose, the desktop. Remove it in Settings > Apps > Installed apps > LoopLab.
-        Or use it without installing: extract the zip file first, then double-click LoopLab.exe.
+Start:  1. Extract the zip file first.
+        2. Double-click LoopLab.exe. No installation is needed.
         Windows may say "Windows protected your PC", because the program has no paid code-signing
         certificate. If you received it directly from Nour Mustafa: More info > Run anyway.
 
@@ -75,7 +74,8 @@ The IBM Plex fonts inside LoopLab belong to IBM Corp. and have their own licence
 "@ | Set-Content (Join-Path $out "README.txt") -Encoding utf8
 
 New-Item -ItemType Directory -Force $dist | Out-Null
-# the installer: Uninstall.exe (Setup.cs with no files inside), then LoopLab-Setup-<version>.exe with the folder's files and Uninstall.exe
+# the installer (only with -Setup): Uninstall.exe (Setup.cs with no files inside), then LoopLab-Setup-<version>.exe with the folder's files and Uninstall.exe
+if ($Setup) {
 $setup = Join-Path $stage "LoopLab-Setup-$version.exe"
 [IO.File]::WriteAllText("$stage\SetupInfo.cs", "[assembly: System.Reflection.AssemblyInformationalVersion(`"$version`")]", $utf8)
 $common = @("/nologo", "/target:winexe", "/optimize+", "/platform:anycpu", "/codepage:65001", "/win32icon:$(Join-Path $here 'LoopLab.ico')", "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll")
@@ -86,6 +86,7 @@ $res = @(Get-ChildItem $out -File | ForEach-Object { "/resource:$($_.FullName),f
 & "$fw\csc.exe" @common @res "/out:$setup" @srcs
 if ($LASTEXITCODE -ne 0) { throw "compile failed (installer)" }
 Copy-Item $setup $dist -Force
+}
 
 $z = Join-Path $dist "LoopLab-$version.zip"; if (Test-Path $z) { Remove-Item $z -Force }
 [IO.Compression.ZipFile]::CreateFromDirectory($out, $z, [IO.Compression.CompressionLevel]::Optimal, $true)
@@ -94,5 +95,5 @@ try { Copy-Item (Join-Path $out "LoopLab.exe") $final -Force; $done = $true } ca
 if ($done) { Copy-Item (Join-Path $out "*") $final -Force; "built $final ($($files.Count) app files inside LoopLab.exe)" }
 else { Write-Warning "$final was not updated: LoopLab.exe is running. Close it and build again, or use the zip." }
 Remove-Item $stage -Recurse -Force
-$s = Join-Path $dist "LoopLab-Setup-$version.exe"; "built $s : $([Math]::Round((Get-Item $s).Length / 1KB)) KB, SHA-256 $((Get-FileHash $s).Hash)"
+if ($Setup) { $s = Join-Path $dist "LoopLab-Setup-$version.exe"; "built $s : $([Math]::Round((Get-Item $s).Length / 1KB)) KB, SHA-256 $((Get-FileHash $s).Hash)" }
 "built $z : $([Math]::Round((Get-Item $z).Length / 1KB)) KB, SHA-256 $((Get-FileHash $z).Hash)"
