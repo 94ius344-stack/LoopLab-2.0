@@ -2,7 +2,10 @@
 
 ## [Unreleased] — 2.0 in progress
 
-### After 2.0.0-beta.15
+### Test release 2.0.0-beta.16 (2026-12-12)
+
+The user manuals still describe 2.0.0-beta.14.
+
 
 - The installer is stopped: a normal build makes the folder and the zip only. packaging/Setup.cs stays; build.ps1 -Setup still builds it.
 - Equipment panel: new group "Reactors & columns" with the reactor, the tubular reactor and the distillation column, the units whose outlet is a different material from the feed. It sits after Vessels; Vessels keeps the tanks and drums.
